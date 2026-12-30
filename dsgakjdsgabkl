@@ -133,7 +133,11 @@ local Library = {
     _textObjects  = setmetatable({}, { __mode = "k" }),
     _layouts      = setmetatable({}, { __mode = "k" }),
     _panels       = setmetatable({}, { __mode = "k" }),
+    _scrolls      = setmetatable({}, { __mode = "k" }),
     _edges        = { cards = {}, tabs = {}, controls = {}, headers = {} },
+    TooltipsEnabled = true,
+    RowHoverEnabled = true,
+    NotifyCorner  = "Top Right",
     CornerScale   = 1,
     TextScale     = 1,
     SpacingScale  = 1,
@@ -747,7 +751,7 @@ local function getTip()
 end
 
 local function attachTooltip(obj, text)
-    if not text or text == "" then return end
+    if not text or text == "" or not Library.TooltipsEnabled then return end
     obj.MouseEnter:Connect(function()
         local t = getTip()
         if Library._tipHide then
@@ -882,6 +886,7 @@ local function makeColumn(page, side)
         Parent = page,
     })
     themed(sc, "ScrollBarImageColor3", "Accent")
+    Library._scrolls[sc] = true
     pad(sc, 0, 6, 0, 22)
     vlist(sc, 12)
     return sc
@@ -913,7 +918,9 @@ local function rowHover(r)
     themed(r, "BackgroundColor3", "CardHover")
     r.BackgroundTransparency = 1
     r.MouseEnter:Connect(function()
-        tween(r, { BackgroundTransparency = 0.55 }, Anim.Quick)
+        if Library.RowHoverEnabled ~= false then
+            tween(r, { BackgroundTransparency = 0.55 }, Anim.Quick)
+        end
     end)
     r.MouseLeave:Connect(function()
         tween(r, { BackgroundTransparency = 1 }, Anim.Quick)
@@ -1489,6 +1496,7 @@ function Group:AddDropdown(idx, opts)
         Parent = popup,
     })
     themed(scroll, "ScrollBarImageColor3", "Accent")
+    Library._scrolls[scroll] = true
     vlist(scroll, DROP_ROW_GAP)
 
     local emptyLbl = new("TextLabel", {
@@ -2821,15 +2829,26 @@ local function notifyHolderFrame()
         return Library._notifyHolder
     end
     Library._notifyGui = screenGui("HollowoodzNotify", 800)
+    local anchor = Vector2.new(1, 0)
+    local npos = UDim2.new(1, -16, 0, 16)
+    local align = Enum.HorizontalAlignment.Right
+    if Library.NotifyCorner == "Bottom Right" then
+        anchor = Vector2.new(1, 1)
+        npos = UDim2.new(1, -16, 1, -16)
+    elseif Library.NotifyCorner == "Top Left" then
+        anchor = Vector2.new(0, 0)
+        npos = UDim2.fromOffset(16, 16)
+        align = Enum.HorizontalAlignment.Left
+    end
     Library._notifyHolder = new("Frame", {
         BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(1, 0),
+        AnchorPoint = anchor,
         Size = UDim2.new(0, 300, 1, -24),
-        Position = UDim2.new(1, -16, 0, 16),
+        Position = npos,
         Parent = Library._notifyGui,
     })
     local layout = vlist(Library._notifyHolder, 8)
-    layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    layout.HorizontalAlignment = align
     return Library._notifyHolder
 end
 
@@ -3237,6 +3256,49 @@ function Library:applyBuilderOptions(d)
             if obj.Parent then pcall(function() obj.Font = f end) end
         end
     end
+
+    -- Extra builder options
+    if d.WindowOpacity ~= nil then
+        self.WindowOpacity = d.WindowOpacity
+        win._outer.BackgroundTransparency = math.clamp(d.WindowOpacity, 0, 0.7)
+    end
+    if d.ScrollThickness ~= nil then
+        self.ScrollThickness = d.ScrollThickness
+        for sc in pairs(self._scrolls) do
+            if sc.Parent then sc.ScrollBarThickness = d.ScrollThickness end
+        end
+    end
+    if d.TooltipsEnabled ~= nil then
+        self.TooltipsEnabled = d.TooltipsEnabled and true or false
+    end
+    if d.RowHoverEnabled ~= nil then
+        self.RowHoverEnabled = d.RowHoverEnabled and true or false
+    end
+    if d.HeaderAlign and Enum.TextXAlignment[d.HeaderAlign] then
+        win._pageTitle.TextXAlignment = Enum.TextXAlignment[d.HeaderAlign]
+        win._pageSub.TextXAlignment = Enum.TextXAlignment[d.HeaderAlign]
+    end
+    if d.NotifyCorner then
+        self.NotifyCorner = d.NotifyCorner
+        local h = self._notifyHolder
+        if h and h.Parent then
+            if d.NotifyCorner == "Bottom Right" then
+                h.AnchorPoint = Vector2.new(1, 1)
+                h.Position = UDim2.new(1, -16, 1, -16)
+            elseif d.NotifyCorner == "Top Left" then
+                h.AnchorPoint = Vector2.new(0, 0)
+                h.Position = UDim2.fromOffset(16, 16)
+            else
+                h.AnchorPoint = Vector2.new(1, 0)
+                h.Position = UDim2.new(1, -16, 0, 16)
+            end
+            local lay = h:FindFirstChildOfClass("UIListLayout")
+            if lay then
+                lay.HorizontalAlignment = (d.NotifyCorner == "Top Left")
+                    and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right
+            end
+        end
+    end
 end
 
 function Library:SetWaves(enabled)
@@ -3576,6 +3638,9 @@ function Library:BuildCustomizeSection(target)
             ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
             ShowStatus = true, ShowHint = true, CardBorders = true,
             Uppercase = false, RoundedDock = true,
+            WindowOpacity = 0, ScrollThickness = 3,
+            TooltipsEnabled = true, RowHoverEnabled = true,
+            NotifyCorner = "Top Right", HeaderAlign = "Left",
         }
     end
 
@@ -3708,6 +3773,9 @@ function Library:BuildCustomizeSection(target)
             ShowWinButtons = draft.ShowWinButtons, CardBorders = draft.CardBorders,
             Uppercase = draft.Uppercase, RoundedDock = draft.RoundedDock,
             Width = draft.Width, Height = draft.Height, SideW = draft.SideW,
+            WindowOpacity = draft.WindowOpacity, ScrollThickness = draft.ScrollThickness,
+            TooltipsEnabled = draft.TooltipsEnabled, RowHoverEnabled = draft.RowHoverEnabled,
+            NotifyCorner = draft.NotifyCorner, HeaderAlign = draft.HeaderAlign,
         }
         if statusLbl then statusLbl.Text = ("Applied  ·  menu rebuilt") end
         self:Notify("Custom UI applied", 2, "success")
@@ -4105,7 +4173,8 @@ function Library:BuildCustomizeSection(target)
     end
 
     -- ------------------------------------------------------------
-    -- Editor controls
+    -- ------------------------------------------------------------
+    -- Builder studio shell
     -- ------------------------------------------------------------
     local recipes = {
         {
@@ -4159,80 +4228,341 @@ function Library:BuildCustomizeSection(target)
         },
     }
 
-    local editor = tab:AddLeftGroupbox("Build controls", "bolt")
-    statusLbl = editor:AddLabel("Editing a preview  ·  real menu unchanged",
-        { Color = "TextMuted", Wrap = true })
-    editor:AddButton({
-        Text = "USE CUSTOMIZED UI",
-        Func = function() applyDraft() statusLbl.Text = ("Applied  ·  menu rebuilt") end,
-    })
-    editor:AddButton({
-        Text = "Discard changes",
-        Func = function() discard() end,
-    })
 
-    local buildBox = tab:AddLeftGroupbox("Shell & layout", "sliders")
-    controls.Layout = buildBox:AddDropdown("EditLayout", {
-        Text = "Layout", Values = layouts, Default = draft.Layout,
-        Callback = function(v) draft.Layout = v refreshPreview() markDirty() end,
-    })
-    controls.HeaderStyle = buildBox:AddDropdown("EditHeaderStyle", {
-        Text = "Header style", Values = headers, Default = draft.HeaderStyle,
-        Callback = function(v) draft.HeaderStyle = v refreshPreview() markDirty() end,
-    })
-    controls.Font = buildBox:AddDropdown("EditFont", {
-        Text = "Font", Values = fonts, Default = draft.Font,
-        Callback = function(v) draft.Font = v refreshPreview() markDirty() end,
-    })
-    controls.CardStyle = buildBox:AddDropdown("EditCardStyle", {
-        Text = "Card style", Values = cardStyles, Default = draft.CardStyle,
-        Callback = function(v) draft.CardStyle = v refreshPreview() markDirty() end,
-    })
-    controls.ToggleStyle = buildBox:AddDropdown("EditToggleStyle", {
-        Text = "Toggle style", Values = toggleStyles, Default = draft.ToggleStyle,
-        Callback = function(v) draft.ToggleStyle = v refreshPreview() markDirty() end,
-    })
-    controls.ButtonStyle = buildBox:AddDropdown("EditButtonStyle", {
-        Text = "Button style", Values = buttonStyles, Default = draft.ButtonStyle,
-        Callback = function(v) draft.ButtonStyle = v refreshPreview() markDirty() end,
-    })
-    controls.NavStyle = buildBox:AddDropdown("EditNavStyle", {
-        Text = "Tab indicator", Values = { "Accent bar", "Underline", "None" },
-        Default = draft.NavStyle,
-        Callback = function(v) draft.NavStyle = v refreshPreview() markDirty() end,
-    })
+    -- ------------------------------------------------------------
+    -- Builder studio shell: toolbar, category pills, big preview,
+    -- and a spacious category grid below (no cramped mega-scroll).
+    -- ------------------------------------------------------------
+    if tab._leftCol then tab._leftCol.Visible = false end
+    if tab._rightCol then tab._rightCol.Visible = false end
+    local page = tab._page
 
+    local function studioBtn(parent, text, x, width, accent)
+        local b = new("TextButton", {
+            Size = UDim2.fromOffset(width, 30),
+            Position = UDim2.fromOffset(x, 10),
+            Text = text,
+            Font = Library.FontBold,
+            TextSize = 10,
+            AutoButtonColor = false,
+            BorderSizePixel = 0,
+            BackgroundTransparency = accent and 0 or 0.65,
+            ZIndex = 3,
+            Parent = parent,
+        })
+        themed(b, "BackgroundColor3", accent and "Accent" or "CardHover")
+        themed(b, "TextColor3", accent and "Knob" or "Text")
+        corner(b, 4)
+        stroke(b, accent and "Accent" or "Border", 1, accent and 0.2 or 0.5)
+        b.MouseEnter:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.35 }, Anim.Quick) end)
+        b.MouseLeave:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.65 }, Anim.Quick) end)
+        return b
+    end
+
+    -- Toolbar
+    local toolbar = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 50),
+        BackgroundTransparency = 1,
+        Parent = page,
+    })
+    textLabel(toolbar, "UI BUILDER", "Text", UDim2.new(0, 150, 0, 18),
+        UDim2.fromOffset(14, 12), 13, Library.FontBold).TextTransparency = 0.1
+    statusLbl = pvText(toolbar, "Editing a preview  ·  real menu unchanged", Theme.TextMuted,
+        UDim2.new(1, -520, 0, 16), UDim2.fromOffset(14, 30), 9, Library.FontMedium)
+    local applyBtn = studioBtn(toolbar, "USE CUSTOMIZED UI", 18, 156, true)
+    applyBtn.Position = UDim2.new(1, -172, 0, 10)
+    local discardBtn = studioBtn(toolbar, "Discard", 18, 78, false)
+    discardBtn.Position = UDim2.new(1, -258, 0, 10)
+    local saveBtn = studioBtn(toolbar, "Save build", 18, 86, false)
+    saveBtn.Position = UDim2.new(1, -352, 0, 10)
+    local loadBtn = studioBtn(toolbar, "Load build", 18, 86, false)
+    loadBtn.Position = UDim2.new(1, -446, 0, 10)
+    local resetBtn = studioBtn(toolbar, "Reset", 18, 62, false)
+    resetBtn.Position = UDim2.new(1, -516, 0, 10)
+    local buildName = new("TextBox", {
+        Size = UDim2.fromOffset(110, 30),
+        Position = UDim2.new(1, -634, 0, 10),
+        Text = tostring(self.AutoLoadName or "default"),
+        PlaceholderText = "build name",
+        ClearTextOnFocus = false,
+        Font = Library.FontMedium,
+        TextSize = 10,
+        BorderSizePixel = 0,
+        Parent = toolbar,
+    })
+    themed(buildName, "BackgroundColor3", "Field")
+    themed(buildName, "TextColor3", "Text")
+    themed(buildName, "PlaceholderColor3", "TextMuted")
+    corner(buildName, 4)
+    stroke(buildName, "FieldBorder", 1, 0.5)
+    pad(buildName, 8, 0, 8, 0)
+
+    local tbRule = new("Frame", {
+        Size = UDim2.new(1, -32, 0, 1),
+        Position = UDim2.fromOffset(16, 49),
+        BackgroundTransparency = 0.35,
+        BorderSizePixel = 0,
+        Parent = toolbar,
+    })
+    themed(tbRule, "BackgroundColor3", "Border")
+
+    -- Category pills
+    local categories = { "Shell", "Colours", "Edges", "Styles", "Chrome", "Extras", "Recipes" }
+    local catBar = new("Frame", {
+        Size = UDim2.new(1, -32, 0, 34),
+        Position = UDim2.fromOffset(16, 56),
+        BackgroundTransparency = 1,
+        Parent = page,
+    })
+    local catLayout = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        Padding = UDim.new(0, 6),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = catBar,
+    })
+    local catBtns = {}
+    local categoryFrames = {}
+    for i, name in ipairs(categories) do
+        local b = new("TextButton", {
+            Size = UDim2.fromOffset(92, 28),
+            Text = name,
+            Font = Library.FontMedium,
+            TextSize = 11,
+            AutoButtonColor = false,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            LayoutOrder = i,
+            Parent = catBar,
+        })
+        themed(b, "TextColor3", "TextDim")
+        corner(b, 4)
+        catBtns[name] = b
+
+        local f = new("Frame", {
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            Visible = (i == 1),
+            Parent = page,
+        })
+        local gl = new("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            Padding = UDim.new(0, 10),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = f,
+        })
+        categoryFrames[name] = f
+    end
+
+    -- Big preview stage
+    local previewStage = new("Frame", {
+        Size = UDim2.new(1, -32, 0, 264),
+        Position = UDim2.fromOffset(16, 98),
+        BorderSizePixel = 0,
+        Parent = page,
+    })
+    themed(previewStage, "BackgroundColor3", "Card")
+    corner(previewStage, Radius.Card)
+    stroke(previewStage, "Border", 1, 0.22)
+    textLabel(previewStage, "LIVE PREVIEW", "Text", UDim2.new(0.4, 0, 0, 14),
+        UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
+    textLabel(previewStage, "Preview only — press USE CUSTOMIZED UI to build this look",
+        "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.fromOffset(12, 246), 9, Library.FontMedium)
+
+    -- Reparent the existing preview holder into the new stage
+    holder.Parent = previewStage
+    holder.Size = UDim2.new(1, -24, 1, -46)
+    holder.Position = UDim2.fromOffset(12, 26)
+    stage:Destroy()
+
+    -- Category controls live in a roomy scrolling grid below the preview
+    local controlsStage = new("ScrollingFrame", {
+        Size = UDim2.new(1, -32, 1, -374),
+        Position = UDim2.fromOffset(16, 370),
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 3,
+        ClipsDescendants = true,
+        Parent = page,
+    })
+    themed(controlsStage, "ScrollBarImageColor3", "Accent")
+    Library._scrolls[controlsStage] = true
+    local controlsRow = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        Parent = controlsStage,
+    })
+    new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        Padding = UDim.new(0, 10),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = controlsRow,
+    })
+    for _, name in ipairs(categories) do
+        categoryFrames[name].Parent = controlsRow
+    end
+
+    local function selectCategory(name)
+        for n, b in pairs(catBtns) do
+            local on = (n == name)
+            themedTween(b, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
+            b.BackgroundTransparency = on and 0 or 1
+            themed(b, "BackgroundColor3", "AccentSoft")
+            categoryFrames[n].Visible = on
+        end
+        controlsStage.CanvasPosition = Vector2.new()
+    end
+    for _, name in ipairs(categories) do
+        catBtns[name].MouseButton1Click:Connect(function() selectCategory(name) end)
+    end
+    selectCategory(categories[1])
+
+    local function addCard(cat, title, iconName, cols)
+        local f = categoryFrames[cat]
+        local g = makeGroup(f, title, iconName, tab)
+        g.Card.Size = UDim2.new(1 / cols, -10 / cols, 0, 0)
+        g.Card.LayoutOrder = #f:GetChildren()
+        return g
+    end
+
+    local function enc(v)
+        if typeof(v) == "Color3" then
+            return { __c = true, r = v.R, g = v.G, b = v.B }
+        elseif type(v) == "table" then
+            local o = {}
+            for k, x in pairs(v) do o[k] = enc(x) end
+            return o
+        end
+        return v
+    end
+    local function dec(v)
+        if type(v) == "table" and v.__c then
+            return Color3.new(v.r or 0, v.g or 0, v.b or 0)
+        elseif type(v) == "table" then
+            local o = {}
+            for k, x in pairs(v) do o[k] = dec(x) end
+            return o
+        end
+        return v
+    end
+
+    applyBtn.MouseButton1Click:Connect(function()
+        applyDraft()
+        statusLbl.Text = ("Applied  ·  menu rebuilt")
+    end)
+    discardBtn.MouseButton1Click:Connect(function() discard() end)
+    resetBtn.MouseButton1Click:Connect(function()
+        local r = recipes[1]
+        for k, v in pairs(r) do
+            if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
+        end
+        local p = Presets[r.Preset]
+        if p then for k, v in pairs(p) do if draft[k] ~= nil then draft[k] = v end end end
+        syncControls()
+        refreshPreview()
+        markDirty()
+    end)
+    saveBtn.MouseButton1Click:Connect(function()
+        if not Env.CanWriteFiles then
+            self:Notify("Your executor cannot write files", 3, "error")
+            return
+        end
+        if Env.CanMakeFolder then pcall(makefolder, "HollowoodzBuilds") end
+        local name = tostring(buildName.Text)
+        if name == "" then name = "default" end
+        local ok = pcall(function()
+            writefile("HollowoodzBuilds/" .. name .. ".json", HttpService:JSONEncode(enc(draft)))
+        end)
+        self:Notify(ok and ("Saved build: " .. name) or "Save failed", 2, ok and "success" or "error")
+    end)
+    loadBtn.MouseButton1Click:Connect(function()
+        if not Env.CanReadFiles then
+            self:Notify("Your executor cannot read files", 3, "error")
+            return
+        end
+        local name = tostring(buildName.Text)
+        local path = "HollowoodzBuilds/" .. name .. ".json"
+        if not isfile(path) then
+            self:Notify("Build not found: " .. name, 3, "error")
+            return
+        end
+        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+        if ok and type(data) == "table" then
+            local d = dec(data)
+            for k, v in pairs(d) do
+                if draft[k] ~= nil then draft[k] = v end
+            end
+            syncControls()
+            refreshPreview()
+            markDirty()
+            self:Notify("Loaded build: " .. name, 2, "success")
+        else
+            self:Notify("Build is corrupt", 3, "error")
+        end
+    end)
+
+    -- ------------------------------------------------------------
+    -- Category cards
+    -- ------------------------------------------------------------
     local vpLim = viewport()
     local maxW = math.max(560, math.floor(vpLim.X - 24))
     local maxH = math.max(400, math.floor(vpLim.Y - 24))
-    local winBox = tab:AddLeftGroupbox("Size & space", "sliders")
-    controls.Width = winBox:AddSlider("EditWidth", {
+
+    -- Shell
+    local sh = addCard("Shell", "Layout", "diamond", 3)
+    controls.Layout = sh:AddDropdown("EditLayout", {
+        Text = "Layout", Values = layouts, Default = draft.Layout,
+        Callback = function(v) draft.Layout = v refreshPreview() markDirty() end,
+    })
+    controls.HeaderStyle = sh:AddDropdown("EditHeaderStyle", {
+        Text = "Header style", Values = headers, Default = draft.HeaderStyle,
+        Callback = function(v) draft.HeaderStyle = v refreshPreview() markDirty() end,
+    })
+    controls.HeaderAlign = sh:AddDropdown("EditHeaderAlign", {
+        Text = "Header align", Values = { "Left", "Center" }, Default = draft.HeaderAlign,
+        Callback = function(v) draft.HeaderAlign = v refreshPreview() markDirty() end,
+    })
+    local sz = addCard("Shell", "Size", "sliders", 3)
+    controls.Width = sz:AddSlider("EditWidth", {
         Text = "Width", Min = 560, Max = maxW, Default = math.min(draft.Width, maxW), Rounding = 0, Suffix = "px",
         Callback = function(v) draft.Width = v refreshPreview() markDirty() end,
     })
-    controls.Height = winBox:AddSlider("EditHeight", {
+    controls.Height = sz:AddSlider("EditHeight", {
         Text = "Height", Min = 400, Max = maxH, Default = math.min(draft.Height, maxH), Rounding = 0, Suffix = "px",
         Callback = function(v) draft.Height = v refreshPreview() markDirty() end,
     })
-    controls.SideW = winBox:AddSlider("EditSideW", {
+    controls.SideW = sz:AddSlider("EditSideW", {
         Text = "Sidebar width", Min = 140, Max = 280, Default = draft.SideW, Rounding = 0, Suffix = "px",
         Callback = function(v) draft.SideW = v refreshPreview() markDirty() end,
     })
-    controls.SpacingScale = winBox:AddSlider("EditSpacing", {
-        Text = "Spacing", Min = 0.6, Max = 1.6, Default = draft.SpacingScale, Rounding = 2, Suffix = "x",
-        Callback = function(v) draft.SpacingScale = v refreshPreview() markDirty() end,
+    controls.WindowOpacity = sz:AddSlider("EditWinOpacity", {
+        Text = "Window opacity", Min = 0, Max = 0.6, Default = draft.WindowOpacity, Rounding = 2,
+        Callback = function(v) draft.WindowOpacity = v refreshPreview() markDirty() end,
     })
-    controls.TextScale = winBox:AddSlider("EditTextSize", {
-        Text = "Text size", Min = 0.8, Max = 1.3, Default = draft.TextScale, Rounding = 2, Suffix = "x",
-        Callback = function(v) draft.TextScale = v refreshPreview() markDirty() end,
+    local we = addCard("Shell", "Window edges", "sliders", 3)
+    controls.WinRadius = we:AddSlider("EditWinRadius", {
+        Text = "Window corner", Min = 0, Max = 16, Default = draft.WinRadius, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.WinRadius = v refreshPreview() markDirty() end,
     })
-    controls.Opacity = winBox:AddSlider("EditOpacity", {
-        Text = "Panel transparency", Min = 0, Max = 0.5, Default = draft.Opacity, Rounding = 2,
-        Callback = function(v) draft.Opacity = v refreshPreview() markDirty() end,
+    controls.WinEdgeThick = we:AddSlider("EditWinThick", {
+        Text = "Window border", Min = 1, Max = 3, Default = draft.WinEdgeThick, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.WinEdgeThick = v refreshPreview() markDirty() end,
+    })
+    controls.WinEdgeTrans = we:AddSlider("EditWinTrans", {
+        Text = "Border visibility", Min = 0, Max = 0.8, Default = draft.WinEdgeTrans, Rounding = 2,
+        Callback = function(v) draft.WinEdgeTrans = v refreshPreview() markDirty() end,
+    })
+    controls.RoundedDock = we:AddToggle("EditRoundedDock", {
+        Text = "Pill dock", Default = draft.RoundedDock,
+        Callback = function(v) draft.RoundedDock = v refreshPreview() markDirty() end,
     })
 
-    local themeBox = tab:AddLeftGroupbox("Colours", "eye")
-    controls.Preset = themeBox:AddDropdown("EditPreset", {
+    -- Colours
+    local th = addCard("Colours", "Palette", "eye", 2)
+    controls.Preset = th:AddDropdown("EditPreset", {
         Text = "Preset", Values = presets, Default = draft.Preset,
         Callback = function(name)
             local p = Presets[name]
@@ -4253,7 +4583,7 @@ function Library:BuildCustomizeSection(target)
         { "Field", "EditField" },
     }) do
         local key, flag = spec[1], spec[2]
-        controls[key] = themeBox:AddColorPicker(flag, {
+        controls[key] = th:AddColorPicker(flag, {
             Text = key, Default = draft[key],
             Callback = function(c)
                 draft[key] = c
@@ -4264,50 +4594,31 @@ function Library:BuildCustomizeSection(target)
         })
     end
 
-    -- Right column
-    local chrome = tab:AddRightGroupbox("Chrome & visibility", "dot")
-    local chromeToggles = {
-        { "ShowBrand", "EditBrand", "Brand block" },
-        { "ShowNavCaption", "EditNavCaption", "Navigation caption" },
-        { "ShowHeaderRule", "EditHeaderRule", "Header divider" },
-        { "ShowBreadcrumb", "EditBreadcrumb", "Breadcrumb" },
-        { "ShowWinButtons", "EditWinButtons", "Window buttons" },
-        { "ShowIcons", "EditNavIcons", "Navigation icons" },
-        { "ShowStatus", "EditStatusDot", "Status dot" },
-        { "ShowHint", "EditKeyHint", "Toggle key hint" },
-        { "CardBorders", "EditCardBorders", "Card borders" },
-        { "CardDividers", "EditCardDividers", "Card dividers" },
-        { "Uppercase", "EditUppercase", "Uppercase headers" },
-        { "RoundedDock", "EditRoundedDock", "Pill dock" },
-    }
-    for _, t in ipairs(chromeToggles) do
-        local key, flag, label = t[1], t[2], t[3]
-        controls[key] = chrome:AddToggle(flag, {
-            Text = label, Default = draft[key],
-            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
-        })
-    end
-
-    local winEdges = tab:AddRightGroupbox("Window edges", "sliders")
-    controls.WinRadius = winEdges:AddSlider("EditWinRadius", {
-        Text = "Window corner", Min = 0, Max = 16, Default = draft.WinRadius, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.WinRadius = v refreshPreview() markDirty() end,
-    })
-    controls.WinEdgeThick = winEdges:AddSlider("EditWinThick", {
-        Text = "Window border", Min = 1, Max = 3, Default = draft.WinEdgeThick, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.WinEdgeThick = v refreshPreview() markDirty() end,
-    })
-    controls.WinEdgeTrans = winEdges:AddSlider("EditWinTrans", {
-        Text = "Border visibility", Min = 0, Max = 0.8, Default = draft.WinEdgeTrans, Rounding = 2,
-        Callback = function(v) draft.WinEdgeTrans = v refreshPreview() markDirty() end,
-    })
-
-    local edgeBox = tab:AddRightGroupbox("Groupbox, tab & control edges", "sliders")
-    local edgeSliders = {
+    -- Edges
+    local ge = addCard("Edges", "Groupbox edges", "sliders", 3)
+    for _, sp in ipairs({
         { "CardRadius", "EditCardRadius", "Groupbox corner", 0, 14, "px" },
         { "CardEdgeThick", "EditCardThick", "Groupbox border", 1, 3, "px" },
-        { "CardEdgeTrans", "EditCardTrans", "Groupbox border fade", 0, 0.9, "" },
-        { "CardHeaderH", "EditCardHeader", "Groupbox header", 34, 56, "px" },
+        { "CardEdgeTrans", "EditCardTrans", "Border fade", 0, 0.9, "" },
+        { "CardHeaderH", "EditCardHeader", "Header height", 34, 56, "px" },
+        { "CardDividers", "EditCardDividers", "Dividers", nil, nil, nil },
+    }) do
+        local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
+        if mn then
+            controls[key] = ge:AddSlider(flag, {
+                Text = label, Min = mn, Max = mx, Default = draft[key],
+                Rounding = mx > 20 and 0 or 2, Suffix = suf,
+                Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+            })
+        else
+            controls[key] = ge:AddToggle(flag, {
+                Text = label, Default = draft[key],
+                Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+            })
+        end
+    end
+    local te = addCard("Edges", "Tab & control edges", "sliders", 3)
+    for _, sp in ipairs({
         { "TabRadius", "EditTabRadius", "Tab corner", 0, 12, "px" },
         { "TabHeight", "EditTabHeight", "Tab height", 28, 48, "px" },
         { "TabGap", "EditTabGap", "Tab spacing", 0, 10, "px" },
@@ -4315,18 +4626,86 @@ function Library:BuildCustomizeSection(target)
         { "ControlEdgeThick", "EditCtrlThick", "Control border", 1, 3, "px" },
         { "ControlEdgeTrans", "EditCtrlTrans", "Control border fade", 0, 1, "" },
         { "SliderThick", "EditSliderThick", "Slider thickness", 4, 10, "px" },
-    }
-    for _, sp in ipairs(edgeSliders) do
+    }) do
         local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
-        controls[key] = edgeBox:AddSlider(flag, {
-            Text = label, Min = mn, Max = mx, Default = draft[key], Rounding = mx > 20 and 0 or 2, Suffix = suf,
+        controls[key] = te:AddSlider(flag, {
+            Text = label, Min = mn, Max = mx, Default = draft[key],
+            Rounding = mx > 20 and 0 or 2, Suffix = suf,
             Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
         })
     end
 
-    local recipeBox = tab:AddRightGroupbox("Build recipes", "diamond")
-    for _, r in ipairs(recipes) do
-        recipeBox:AddButton({
+    -- Styles
+    local sty = addCard("Styles", "Component styles", "diamond", 3)
+    for _, sp in ipairs({
+        { "CardStyle", "EditCardStyle", "Card style", cardStyles },
+        { "ToggleStyle", "EditToggleStyle", "Toggle style", toggleStyles },
+        { "ButtonStyle", "EditButtonStyle", "Button style", buttonStyles },
+        { "NavStyle", "EditNavStyle", "Tab indicator", { "Accent bar", "Underline", "None" } },
+        { "Font", "EditFont", "Font", fonts },
+    }) do
+        local key, flag, label, vals = sp[1], sp[2], sp[3], sp[4]
+        controls[key] = sty:AddDropdown(flag, {
+            Text = label, Values = vals, Default = draft[key],
+            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+        })
+    end
+    local fin = addCard("Styles", "Fine tuning", "sliders", 3)
+    for _, sp in ipairs({
+        { "SpacingScale", "EditSpacing", "Spacing", 0.6, 1.6, "x" },
+        { "TextScale", "EditTextSize", "Text size", 0.8, 1.3, "x" },
+        { "Opacity", "EditOpacity", "Panel transparency", 0, 0.5, "" },
+        { "ScrollThickness", "EditScroll", "Scrollbar width", 1, 8, "px" },
+    }) do
+        local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
+        controls[key] = fin:AddSlider(flag, {
+            Text = label, Min = mn, Max = mx, Default = draft[key], Rounding = mx > 20 and 0 or 2, Suffix = suf,
+            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+        })
+    end
+    controls.Uppercase = fin:AddToggle("EditUppercase", {
+        Text = "Uppercase labels", Default = draft.Uppercase,
+        Callback = function(v) draft.Uppercase = v refreshPreview() markDirty() end,
+    })
+    controls.CardBorders = fin:AddToggle("EditCardBorders", {
+        Text = "Card borders", Default = draft.CardBorders,
+        Callback = function(v) draft.CardBorders = v refreshPreview() markDirty() end,
+    })
+
+    -- Chrome
+    local ch = addCard("Chrome", "Visibility", "dot", 3)
+    for _, t in ipairs({
+        { "ShowBrand", "EditBrand", "Brand block" },
+        { "ShowNavCaption", "EditNavCaption", "Nav caption" },
+        { "ShowHeaderRule", "EditHeaderRule", "Header divider" },
+        { "ShowBreadcrumb", "EditBreadcrumb", "Breadcrumb" },
+        { "ShowWinButtons", "EditWinButtons", "Window buttons" },
+        { "ShowIcons", "EditNavIcons", "Nav icons" },
+        { "ShowStatus", "EditStatusDot", "Status dot" },
+        { "ShowHint", "EditKeyHint", "Toggle key hint" },
+        { "TooltipsEnabled", "EditTooltips", "Tooltips" },
+        { "RowHoverEnabled", "EditRowHover", "Row hover" },
+    }) do
+        local key, flag, label = t[1], t[2], t[3]
+        controls[key] = ch:AddToggle(flag, {
+            Text = label, Default = draft[key],
+            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+        })
+    end
+
+    -- Extras
+    local ex = addCard("Extras", "Behaviour", "bolt", 2)
+    controls.NotifyCorner = ex:AddDropdown("EditNotifyCorner", {
+        Text = "Notifications", Values = { "Top Right", "Bottom Right", "Top Left" },
+        Default = draft.NotifyCorner,
+        Callback = function(v) draft.NotifyCorner = v markDirty() end,
+    })
+    ex:AddLabel("Build name above the toolbar is used by Save / Load build.", { Color = "TextMuted", Wrap = true })
+
+    -- Recipes
+    local rc = addCard("Recipes", "Complete looks", "diamond", 4)
+    for i, r in ipairs(recipes) do
+        local b = rc:AddButton({
             Text = r.Name,
             Func = function()
                 for k, v in pairs(r) do
@@ -4344,8 +4723,9 @@ function Library:BuildCustomizeSection(target)
                 self:Notify("Recipe loaded: " .. r.Name .. " (preview only)", 2, "info")
             end,
         })
+        b.Button.LayoutOrder = i
     end
-    recipeBox:AddLabel("Pick a recipe, then tweak anything above.", { Color = "TextMuted", Wrap = true })
+    rc:AddLabel("Pick a full look, then tweak any category.", { Color = "TextMuted", Wrap = true })
 
     tab._refreshPreview = refreshPreview
     refreshPreview()
