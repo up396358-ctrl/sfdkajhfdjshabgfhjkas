@@ -776,6 +776,8 @@ function Icons.draw(parent, kind, size, key)
         Parent = parent,
     })
 
+    local T = math.max(1, size * 0.11)
+
     local function fill(w, h, x, y, rot, radius)
         local f = new("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -790,58 +792,74 @@ function Icons.draw(parent, kind, size, key)
         return f
     end
 
-    local function outline(w, h, x, y, radius, thick)
+    local function line(w, h, x, y, rot)
+        return fill(w, h, x, y, rot, T * 0.5)
+    end
+
+    local function dot(d, x, y)
+        return fill(d, d, x, y, 0, d * 0.5)
+    end
+
+    local function outline(w, h, x, y, radius, rot)
         local f = new("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.new(0.5, x or 0, 0.5, y or 0),
             Size = UDim2.fromOffset(w, h),
+            Rotation = rot or 0,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = holder,
         })
         corner(f, radius or 999)
-        stroke(f, key, thick or 1.5, 0)
+        stroke(f, key, T, 0)
         return f
     end
 
     if kind == "diamond" then
-        fill(size * 0.6, size * 0.6, 0, 0, 45, 2)
+        outline(size * 0.62, size * 0.62, 0, 0, 1, 45)
+        dot(T * 1.2, 0, 0)
     elseif kind == "crosshair" then
-        outline(size * 0.8, size * 0.8, 0, 0, size, 1.5)
-        fill(1.5, size, 0, 0)
-        fill(size, 1.5, 0, 0)
+        outline(size * 0.76, size * 0.76, 0, 0, size)
+        local r = size * 0.38
+        line(T, size * 0.2, 0, -r - size * 0.1)
+        line(T, size * 0.2, 0, r + size * 0.1)
+        line(size * 0.2, T, -r - size * 0.1, 0)
+        line(size * 0.2, T, r + size * 0.1, 0)
+        dot(T * 1.2, 0, 0)
     elseif kind == "eye" then
-        outline(size, size * 0.6, 0, 0, size, 1.5)
-        fill(size * 0.32, size * 0.32, 0, 0, 0, size)
+        outline(size * 0.92, size * 0.52, 0, 0, size * 0.26)
+        dot(size * 0.24, 0, 0)
     elseif kind == "people" then
-        fill(size * 0.36, size * 0.36, 0, -size * 0.2, 0, size)
-        outline(size * 0.7, size * 0.45, 0, size * 0.26, size * 0.3, 1.5)
+        dot(size * 0.32, 0, -size * 0.2)
+        outline(size * 0.72, size * 0.4, 0, size * 0.26, size * 0.2)
     elseif kind == "sliders" then
-        fill(size, 1.5, 0, -size * 0.3)
-        fill(size, 1.5, 0, 0)
-        fill(size, 1.5, 0, size * 0.3)
-        fill(size * 0.24, size * 0.24, -size * 0.2, -size * 0.3, 0, size)
-        fill(size * 0.24, size * 0.24, size * 0.2, 0, 0, size)
-        fill(size * 0.24, size * 0.24, -size * 0.1, size * 0.3, 0, size)
+        line(size * 0.9, T, 0, -size * 0.3)
+        line(size * 0.9, T, 0, 0)
+        line(size * 0.9, T, 0, size * 0.3)
+        dot(size * 0.22, -size * 0.22, -size * 0.3)
+        dot(size * 0.22, size * 0.2, 0)
+        dot(size * 0.22, -size * 0.06, size * 0.3)
     elseif kind == "chevron" then
-        fill(size * 0.6, 1.6, -size * 0.15, 0, 45)
-        fill(size * 0.6, 1.6, size * 0.15, 0, -45)
+        line(size * 0.38, T, -size * 0.11, -size * 0.03, 45)
+        line(size * 0.38, T, size * 0.11, -size * 0.03, -45)
     elseif kind == "minus" then
-        fill(size, 2.2, 0, 0)
+        line(size * 0.72, T * 1.25, 0, 0)
     elseif kind == "close" then
-        fill(size, 2.2, 0, 0, 45)
-        fill(size, 2.2, 0, 0, -45)
+        line(size * 0.72, T * 1.25, 0, 0, 45)
+        line(size * 0.72, T * 1.25, 0, 0, -45)
     elseif kind == "check" then
-        fill(size * 0.42, 1.8, -size * 0.14, size * 0.1, 45)
-        fill(size * 0.74, 1.8, size * 0.1, -size * 0.04, -48)
+        line(size * 0.38, T * 1.25, -size * 0.14, size * 0.08, 48)
+        line(size * 0.66, T * 1.25, size * 0.08, -size * 0.06, -46)
     elseif kind == "bolt" then
-        fill(size * 0.3, size * 0.9, -size * 0.08, 0, 20)
-        fill(size * 0.3, size * 0.9, size * 0.08, 0, 20)
+        line(size * 0.38, T, size * 0.08, -size * 0.26)
+        line(size * 0.58, T, 0, 0, -55)
+        line(size * 0.34, T, -size * 0.08, size * 0.26)
     elseif kind == "bell" then
-        outline(size * 0.6, size * 0.6, 0, -size * 0.05, size, 1.5)
-        fill(size * 0.6, 1.5, 0, size * 0.22)
+        outline(size * 0.58, size * 0.58, 0, -size * 0.06, size * 0.29)
+        line(size * 0.62, T, 0, size * 0.24)
+        dot(T * 1.4, 0, size * 0.34)
     else
-        fill(size * 0.5, size * 0.5, 0, 0, 0, size)
+        dot(size * 0.46, 0, 0)
     end
 
     return holder
@@ -1115,12 +1133,7 @@ local function makeGroup(col, title, iconName, tab)
     })
     table.insert(Library._edges.headers, header)
 
-    local textX = 18
-    if iconName then
-        local ic = icon(header, iconName, 15, "Accent")
-        ic.Position = UDim2.fromOffset(18, 13)
-        textX = 44
-    end
+    local textX = 16
     local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 44), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
 
     local chevron = icon(header, "chevron", 10, "TextMuted")
@@ -2944,7 +2957,6 @@ function Library:CreateWindow(config)
     function window:AddTab(name, iconName, subtitle)
         name = tostring(name)
         local tab = { Name = name, Subtitle = subtitle, _cards = {}, _groupCards = {}, _index = #self.Tabs + 1 }
-        local glyph = iconName or DefaultTabIcons[name] or "diamond"
 
         local btn = new("TextButton", {
             Size = UDim2.new(1, 0, 0, 36),
@@ -2968,12 +2980,14 @@ function Library:CreateWindow(config)
         themed(bar, "BackgroundColor3", "Accent")
         tab._navBar = bar
 
-        local tic = icon(btn, glyph, 14, "TextMuted")
-        tic.Position = isMobile and UDim2.new(0.5, -7, 0.5, -7) or UDim2.fromOffset(14, 11)
-        table.insert(window._navIcons, tic)
         local tabText = textLabel(btn, name, "TextMuted",
-            UDim2.new(1, -40, 1, 0), UDim2.fromOffset(36, 0), 12, Library.FontMedium)
-        tabText.Visible = not isMobile
+            isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -28, 1, 0),
+            isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(14, 0),
+            isMobile and 9 or 12, Library.FontMedium)
+        if isMobile then
+            tabText.TextXAlignment = Enum.TextXAlignment.Center
+            tabText.TextTruncate = Enum.TextTruncate.AtEnd
+        end
         table.insert(Library._edges.tabs, { btn = btn, corner = navCorner, bar = bar, label = tabText })
 
         -- Mirrored buttons for Top Bar / Floating Dock layouts
@@ -2989,10 +3003,8 @@ function Library:CreateWindow(config)
                 Parent = host,
             })
             corner(ab, Radius.Tab)
-            local aic = icon(ab, glyph, 12, "TextMuted")
-            aic.Position = UDim2.fromOffset(12, 9)
             local atxt = textLabel(ab, name, "TextMuted",
-                UDim2.new(1, -26, 1, 0), UDim2.fromOffset(24, 0), 11, Library.FontMedium)
+                UDim2.new(1, -20, 1, 0), UDim2.fromOffset(10, 0), 11, Library.FontMedium)
             local aul = new("Frame", {
                 Size = UDim2.new(1, -16, 0, 2),
                 Position = UDim2.new(0, 8, 1, -2),
@@ -3003,7 +3015,7 @@ function Library:CreateWindow(config)
             })
             themed(aul, "BackgroundColor3", "Accent")
             ab.MouseButton1Click:Connect(function() window:SelectTab(tab) end)
-            table.insert(alt, { btn = ab, label = atxt, icon = aic, underline = aul })
+            table.insert(alt, { btn = ab, label = atxt, underline = aul })
         end
         tab._altButtons = alt
 
@@ -3023,7 +3035,6 @@ function Library:CreateWindow(config)
             themedTween(btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
             btn.BackgroundTransparency = on and 0 or 1
             themedTween(tabText, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
-            retint(tic, on and "AccentGlow" or "TextMuted")
             local style = window._navStyle or "Accent bar"
             bar.Visible = on and style ~= "None"
             if style == "Underline" then
@@ -3038,7 +3049,6 @@ function Library:CreateWindow(config)
                 themedTween(a.btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
                 a.btn.BackgroundTransparency = on and 0 or 1
                 themedTween(a.label, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
-                retint(a.icon, on and "AccentGlow" or "TextMuted")
                 a.underline.BackgroundTransparency = on and 0 or 1
             end
         end
