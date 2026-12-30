@@ -1,3 +1,68 @@
+--[[
+    Hollowoodz UI Library v13 — FINAL
+    ======================================================================
+    Clean, engineered workspace UI with a Linoria-compatible API.
+
+    v13 — UI editor + auto-configs
+        * Fixed left navigation sidebar with active accent bar.
+        * Header bar with page title, breadcrumb, and crisp window controls.
+        * Customize tab: staged UI editor with a LIVE PREVIEW that repaints
+          on every change, but does not touch the real menu until
+          "USE CUSTOMIZED UI" is pressed. Edit theme colours, window size,
+          sidebar width, corner radius, borders, spacing, text size,
+          nav style, toggle shape, visibility toggles and more.
+        * Settings tab: Configs + Auto config (auto load on start, debounced
+          auto save). Applied Customize looks save with configs too.
+        * Quick Bind: press any key, click any control, no setup needed.
+        * 10 complete theme presets, accessible from Customize.
+        * Two-column content canvas with flat, compact group cards.
+        * Sharp geometry, hairline borders, restrained graphite + violet.
+        * No bounce, springs, ripples, shadows, particles or decorative
+          motion: short colour fades only.
+        * Original control implementations and public library methods retained.
+
+    Layout
+        Left sidebar with brand block, vertical navigation, and status footer.
+        Top bar with active page title and breadcrumb.
+        Two scrolling columns per tab, filled with collapsible cards.
+        Static subtle sky tint inside the window.
+
+    Controls
+        Label, Divider, Button (optionally risky), Toggle, Slider,
+        Dropdown (single or multi, searchable), Input (text or numeric),
+        ColorPicker (SV square + hue strip), KeyPicker (Toggle / Hold / Always).
+        Any control can depend on a toggle with Depends = { toggle, value }.
+
+    Extras
+        Notifications with progress bars, a keybind list panel, a watermark
+        with FPS, config save / load / delete, and theme presets.
+
+    Everything is drawn with frames, so no glyphs or asset IDs are needed.
+
+    Quick start
+        local Library = loadstring(game:HttpGet("YOUR_URL"))()
+        local Window = Library:CreateWindow({
+            Title = "Hollowoodz", Status = "ready", Width = 900, Height = 610,
+        })
+        local Rage = Window:AddTab("Rage", "crosshair", "Aim assistance")
+        local Aim  = Rage:AddLeftGroupbox("Aimbot", "crosshair")
+
+        local Enabled = Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
+        Aim:AddSlider("FOV", { Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" })
+        Aim:AddDropdown("Mode", { Text = "Mode", Values = { "Single", "Multishot" }, Default = 2 })
+        Aim:AddKeyPicker("AimKey", { Text = "Aim key", Default = "E", Mode = "Hold",
+            Callback = function(held) print("aim", held) end })
+        Aim:AddToggle("Silent", { Text = "Silent aim", Depends = { Enabled, true } })
+
+        Library:BuildConfigSection(Window:AddTab("Settings", "sliders", "Save and load"))
+        Library:ShowKeybindList(true)
+        Library:SetWatermark("Hollowoodz  |  {fps} fps")
+        Library:Notify("Loaded", 3, "success")
+]]
+
+--------------------------------------------------------------------
+-- 1. Services and environment
+--------------------------------------------------------------------
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -617,6 +682,9 @@ connect(UserInputService.InputEnded, function(input)
     end
 end)
 
+-- Forward declaration so Quick Bind capture can refresh the keybind list
+local refreshKeyList
+
 -- Captures the next control click while Quick Bind is armed.
 function Library:_tryCaptureControl(label, activate)
     if not self._bindArmed or not self._bindKey then return false end
@@ -630,6 +698,7 @@ function Library:_tryCaptureControl(label, activate)
     end
     table.insert(self.QuickBinds, { Key = key, Label = label, Activate = activate })
     if self._refreshQuickBinds then self._refreshQuickBinds() end
+    if refreshKeyList then refreshKeyList() end
     self:Notify("Bound [" .. key .. "] to " .. label, 2.5, "success")
     return true
 end
@@ -1068,11 +1137,20 @@ local function makeGroup(col, title, iconName, tab)
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         LayoutOrder = 3,
-        ClipsDescendants = true,
+        ClipsDescendants = false,
         Parent = card,
     })
-    pad(body, 16, 12, 16, 14)
+    pad(body, 16, 12, 16, 16)
     vlist(body, 11)
+    -- Guarantees bottom breathing room even when UIPadding is ignored by
+    -- AutomaticSize / UIListLayout on some Roblox builds.
+    new("Frame", {
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 8),
+        LayoutOrder = 100000,
+        Parent = body,
+    })
 
     local open = true
     header.MouseButton1Click:Connect(function()
@@ -1214,7 +1292,7 @@ function Group:AddToggle(idx, opts)
 
     local obj = newValue("Toggle", idx, opts.Default and true or false, opts.Callback)
 
-    local r = newRow(self, 26, true)
+    local r = newRow(self, 26)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -60, 1, 0))
@@ -1253,7 +1331,17 @@ function Group:AddToggle(idx, opts)
     r.MouseLeave:Connect(function()
         themedTween(label, "TextColor3", "Text", Anim.Quick)
     end)
-    r.MouseButton1Click:Connect(function()
+    -- Only the switch itself toggles; clicking the label does nothing
+    local hit = new("TextButton", {
+        Size = UDim2.fromOffset(42, 22),
+        Position = UDim2.new(1, -42, 0.5, -11),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 4,
+        Parent = r,
+    })
+    hit.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             obj:SetValue(not obj.Value)
         end) then return end
@@ -2190,9 +2278,6 @@ end
 --------------------------------------------------------------------
 -- 14. Keybinds, plus the keybind list panel
 --------------------------------------------------------------------
--- Refreshes the keybind list panel (defined in section 18)
-local refreshKeyList
-
 -- opts: Text, Default, Mode ("Toggle" | "Hold" | "Always"), Callback, ChangedCallback, Tooltip, Depends
 function Group:AddKeyPicker(idx, opts)
     if type(idx) == "table" then
@@ -2516,6 +2601,7 @@ function Library:CreateWindow(config)
     local function windowButton(glyph, offset, hoverKey, tip)
         local btn = new("TextButton", {
             Size = UDim2.fromOffset(30, 30),
+            AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, offset, 0, 13),
             BackgroundTransparency = 1,
             Text = "",
@@ -3085,6 +3171,24 @@ refreshKeyList = function()
             modeL.TextXAlignment = Enum.TextXAlignment.Right
             table.insert(Library._keyListRows, rowFrame)
         end
+    end
+    for _, qb in ipairs(Library.QuickBinds) do
+        count = count + 1
+        local rowFrame = new("Frame", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 18),
+            LayoutOrder = count,
+            Parent = keyListRowsFolder,
+        })
+        textLabel(rowFrame, qb.Label or "Quick bind", "Text",
+            UDim2.new(1, -90, 1, 0), nil, 12)
+        local keyL = textLabel(rowFrame, string.format("[%s]", tostring(qb.Key)), "Accent",
+            UDim2.new(0, 50, 1, 0), UDim2.new(1, -86, 0, 0), 11, Library.FontBold)
+        keyL.TextXAlignment = Enum.TextXAlignment.Right
+        local modeL = textLabel(rowFrame, "Bind", "TextMuted",
+            UDim2.new(0, 32, 1, 0), UDim2.new(1, -32, 0, 0), 10)
+        modeL.TextXAlignment = Enum.TextXAlignment.Right
+        table.insert(Library._keyListRows, rowFrame)
     end
     keyListFrame.Visible = Library._keyListEnabled and count > 0
 end
@@ -5586,6 +5690,7 @@ function Library:BuildSettingsSection(target)
                     end
                 end
                 refreshBinds()
+                if refreshKeyList then refreshKeyList() end
             end)
         end
         if not self._bindArmed then
