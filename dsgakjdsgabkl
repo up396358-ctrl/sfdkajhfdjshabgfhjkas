@@ -692,33 +692,33 @@ function Library:CreateWindow(config)
     local LeftScroll = Create("ScrollingFrame", {
         Name = "Left",
         BackgroundTransparency = 1,
-        Size = UDim2.new(0.5, -14, 1, -12),
-        Position = UDim2.fromOffset(14, 4),
+        Size = UDim2.new(0.5, -18, 1, -16),
+        Position = UDim2.fromOffset(16, 8),
         ScrollBarThickness = 0,
         ScrollBarImageTransparency = 1,
-        CanvasSize = UDim2.new(),
+        CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         BorderSizePixel = 0,
-        ClipsDescendants = true,
+        ClipsDescendants = false,
         Parent = Content,
     })
-    Pad(LeftScroll, 2, 4, 6, 16)
+    Pad(LeftScroll, 0, 0, 4, 20)
     List(LeftScroll, 12)
 
     local RightScroll = Create("ScrollingFrame", {
         Name = "Right",
         BackgroundTransparency = 1,
-        Size = UDim2.new(0.5, -14, 1, -12),
-        Position = UDim2.new(0.5, 4, 0, 4),
+        Size = UDim2.new(0.5, -18, 1, -16),
+        Position = UDim2.new(0.5, 6, 0, 8),
         ScrollBarThickness = 0,
         ScrollBarImageTransparency = 1,
-        CanvasSize = UDim2.new(),
+        CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         BorderSizePixel = 0,
-        ClipsDescendants = true,
+        ClipsDescendants = false,
         Parent = Content,
     })
-    Pad(RightScroll, 2, 4, 6, 16)
+    Pad(RightScroll, 0, 0, 4, 20)
     List(RightScroll, 12)
 
     local Window = {
@@ -866,35 +866,23 @@ function Library:CreateWindow(config)
         local pageRight = {}
 
         local function activate()
-            if activeTab == Tab then return end
             activeTab = Tab
 
             for _, t in ipairs(Window.Tabs) do
+                local isActive = (t == Tab)
                 if t._btn then
                     Tween(t._btn, {
-                        BackgroundTransparency = 1,
-                        TextColor3 = Theme.TextDim,
+                        BackgroundTransparency = isActive and 0.12 or 1,
+                        TextColor3 = isActive and Theme.Text or Theme.TextDim,
                     }, 0.15)
                     if t._btnStroke then
-                        Tween(t._btnStroke, { Transparency = 1 }, 0.15)
+                        Tween(t._btnStroke, { Transparency = isActive and 0.55 or 1 }, 0.15)
                     end
                 end
                 for _, box in ipairs(t._boxes) do
                     if box._wrap then
-                        box._wrap.Visible = false
+                        box._wrap.Visible = isActive
                     end
-                end
-            end
-
-            Tween(btn, {
-                BackgroundTransparency = 0.12,
-                TextColor3 = Theme.Text,
-            }, 0.15)
-            Tween(btnStroke, { Transparency = 0.55 }, 0.15)
-
-            for _, box in ipairs(Tab._boxes) do
-                if box._wrap then
-                    box._wrap.Visible = true
                 end
             end
         end
@@ -922,7 +910,7 @@ function Library:CreateWindow(config)
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 40),
                 AutomaticSize = Enum.AutomaticSize.Y,
-                Visible = false,
+                Visible = (activeTab == Tab),
                 Parent = parent,
             })
             Pad(wrap, 1, 1, 1, 1)
@@ -1008,6 +996,9 @@ function Library:CreateWindow(config)
                 _wrap = wrap,
             }
             table.insert(Tab._boxes, GB)
+            if activeTab == Tab then
+                wrap.Visible = true
+            end
 
             local function Row(h)
                 return Create("Frame", {
