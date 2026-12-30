@@ -114,23 +114,23 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(11, 11, 17),
-    Sidebar     = Color3.fromRGB(14, 14, 22),
-    Card        = Color3.fromRGB(20, 20, 30),
-    CardHover   = Color3.fromRGB(26, 26, 38),
-    Border      = Color3.fromRGB(48, 42, 72),
-    Accent      = Color3.fromRGB(145, 98, 255),
-    AccentSoft  = Color3.fromRGB(42, 32, 72),
-    AccentGlow  = Color3.fromRGB(186, 148, 255),
-    Text        = Color3.fromRGB(245, 245, 252),
-    TextDim     = Color3.fromRGB(158, 158, 180),
-    TextMuted   = Color3.fromRGB(105, 105, 128),
-    Field       = Color3.fromRGB(24, 24, 36),
-    FieldBorder = Color3.fromRGB(52, 48, 78),
-    ToggleOff   = Color3.fromRGB(48, 48, 64),
-    KnobOff     = Color3.fromRGB(170, 170, 186),
+    Background  = Color3.fromRGB(10, 10, 16),
+    Sidebar     = Color3.fromRGB(13, 13, 20),
+    Card        = Color3.fromRGB(18, 18, 28),
+    CardHover   = Color3.fromRGB(24, 24, 36),
+    Border      = Color3.fromRGB(46, 40, 70),
+    Accent      = Color3.fromRGB(139, 92, 255),
+    AccentSoft  = Color3.fromRGB(40, 30, 70),
+    AccentGlow  = Color3.fromRGB(180, 140, 255),
+    Text        = Color3.fromRGB(242, 242, 250),
+    TextDim     = Color3.fromRGB(155, 155, 175),
+    TextMuted   = Color3.fromRGB(100, 100, 122),
+    Field       = Color3.fromRGB(22, 22, 34),
+    FieldBorder = Color3.fromRGB(50, 46, 76),
+    ToggleOff   = Color3.fromRGB(46, 46, 62),
+    KnobOff     = Color3.fromRGB(165, 165, 180),
     Knob        = Color3.fromRGB(255, 255, 255),
-    SliderTrack = Color3.fromRGB(38, 38, 54),
+    SliderTrack = Color3.fromRGB(36, 36, 52),
     Risk        = Color3.fromRGB(255, 80, 100),
     Success     = Color3.fromRGB(70, 210, 120),
     Warning     = Color3.fromRGB(255, 190, 60),
@@ -154,11 +154,12 @@ local Radius = { Window = 18, Card = 15, Control = 9, Tab = 11, Tiny = 7, Popup 
 local GUTTER = 14
 
 local Anim = {
-    Quick  = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Smooth = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Slow   = TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Spring = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    Pop    = TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    Quick  = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Smooth = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Slow   = TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Spring = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0),
+    Pop    = TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    Soft   = TweenInfo.new(0.34, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
     Linear = TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
 }
 
@@ -958,10 +959,10 @@ function Group:AddToggle(idx, opts)
     local function paint(on, animate)
         local pos = on and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3)
         if animate then
-            themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Smooth)
-            themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Smooth)
-            tween(knob, { Position = pos, Size = UDim2.fromOffset(24, 18) }, Anim.Quick)
-            task.delay(0.1, function()
+            themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Soft)
+            themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Soft)
+            tween(knob, { Position = pos, Size = UDim2.fromOffset(22, 18) }, Anim.Quick)
+            task.delay(0.09, function()
                 if knob.Parent then
                     tween(knob, { Size = UDim2.fromOffset(18, 18) }, Anim.Spring)
                 end
@@ -2302,12 +2303,20 @@ function Library:CreateWindow(config)
         Library:_closePopup()
         if self.Visible then
             outer.Visible = true
-            outerScale.Scale = 0.92
-            tween(outerScale, { Scale = 1 }, Anim.Pop)
+            outerScale.Scale = 0.94
+            outer.BackgroundTransparency = 0.08
+            outer.BackgroundTransparency = 0.06
+    tween(outerScale, { Scale = 1 }, Anim.Pop)
+    tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
+            tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
         else
-            tween(outerScale, { Scale = 0.92 }, Anim.Smooth)
-            task.delay(0.25, function()
-                if not self.Visible then outer.Visible = false end
+            tween(outerScale, { Scale = 0.94 }, Anim.Soft)
+            tween(outer, { BackgroundTransparency = 0.08 }, Anim.Soft)
+            task.delay(0.28, function()
+                if not self.Visible then
+                    outer.Visible = false
+                    outer.BackgroundTransparency = 0
+                end
             end)
         end
     end
@@ -2368,7 +2377,8 @@ function Library:CreateWindow(config)
         if instant then
             pill.Position = UDim2.fromOffset(12, y)
         else
-            tween(pill, { Position = UDim2.fromOffset(12, y) }, Anim.Spring)
+            tween(pill, { Position = UDim2.fromOffset(12, y) },
+                TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
         end
     end
 
@@ -2382,11 +2392,12 @@ function Library:CreateWindow(config)
         end
         tween(titleLbl, { TextTransparency = 1 }, Anim.Quick)
         tween(subLbl, { TextTransparency = 1 }, Anim.Quick)
-        task.delay(0.12, function()
+        task.delay(0.14, function()
+            if Library.Unloaded then return end
             titleLbl.Text = titleText
             subLbl.Text = tab.Subtitle or ""
-            tween(titleLbl, { TextTransparency = 0 }, Anim.Smooth)
-            tween(subLbl, { TextTransparency = 0 }, Anim.Smooth)
+            tween(titleLbl, { TextTransparency = 0 }, Anim.Soft)
+            tween(subLbl, { TextTransparency = 0 }, Anim.Soft)
         end)
     end
 
@@ -2451,11 +2462,17 @@ function Library:CreateWindow(config)
 
         local function staggerCards()
             for i, c in ipairs(tab._cards) do
-                c.scale.Scale = 0.94
+                c.scale.Scale = 0.92
+                c.card.BackgroundTransparency = 0.2
                 TweenService:Create(
                     c.scale,
-                    TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.045),
+                    TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.055),
                     { Scale = 1 }
+                ):Play()
+                TweenService:Create(
+                    c.card,
+                    TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.055),
+                    { BackgroundTransparency = 0 }
                 ):Play()
             end
         end
@@ -2466,8 +2483,10 @@ function Library:CreateWindow(config)
             if on then
                 page.Visible = true
                 if not instant then
-                    page.Position = UDim2.fromOffset(28, 0)
-                    tween(page, { Position = UDim2.new() }, Anim.Slow)
+                    page.Position = UDim2.fromOffset(22, 0)
+                    tween(page, { Position = UDim2.new() }, Anim.Soft)
+                else
+                    page.Position = UDim2.new()
                 end
                 staggerCards()
             else
@@ -2478,13 +2497,13 @@ function Library:CreateWindow(config)
         btn.MouseEnter:Connect(function()
             if window.ActiveTab ~= tab then
                 themedTween(nameLbl, "TextColor3", "Text", Anim.Quick)
-                tween(ic, { Position = UDim2.fromOffset(18, 12) }, Anim.Quick)
+                tween(ic, { Position = UDim2.fromOffset(18, 12) }, Anim.Soft)
             end
         end)
         btn.MouseLeave:Connect(function()
             if window.ActiveTab ~= tab then
                 themedTween(nameLbl, "TextColor3", "TextDim", Anim.Quick)
-                tween(ic, { Position = UDim2.fromOffset(16, 12) }, Anim.Quick)
+                tween(ic, { Position = UDim2.fromOffset(16, 12) }, Anim.Soft)
             end
         end)
         btn.MouseButton1Click:Connect(function()
@@ -2523,7 +2542,9 @@ function Library:CreateWindow(config)
         return tab
     end
 
+    outer.BackgroundTransparency = 0.06
     tween(outerScale, { Scale = 1 }, Anim.Pop)
+    tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
 
     table.insert(self._windows, window)
     self.Window = window
