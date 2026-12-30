@@ -1,63 +1,15 @@
 --[[
     Hollowoodz UI Library v2
     ======================================================================
-    A dashboard-style UI library with a Linoria-compatible API.
+    Minimal workspace-style interface with a Linoria-compatible API.
 
-    v12 — Hollowoodz workspace redesign
-        * New easing set (Snap / Quick / Smooth / Drift / Pop / Bounce).
-        * Cards collapse and expand with real accordion height animation.
-        * Buttons have a click ripple + shimmer, toggles pop and glow,
-          sliders have a halo that follows the thumb, inputs color-shift
-          on focus, color picker swatches pop on hover.
-        * Dropdowns bounce open, notifications slide/pop in and shrink out.
-        * Tab pages slide in the direction of travel, titles slide-swap,
-          and the pill stretches as it moves.
-        * Background is a northern-lights scene: soft green/teal/cyan and
-          violet aurora curtains with shifting vertical rays, a deep
-          indigo night sky, a twinkling starfield, and smoky horizon glow.
-        * Shooting stars pass by occasionally, and a small spaceship
-          flies through once at menu open and then every 5 minutes.
-        * Window rim is a single clean stroke with a soft top gloss.
-
-    Layout
-        Sidebar with a sliding tab pill, a MENU label and a status footer.
-        Top bar with the active tab's title and subtitle.
-        Two scrolling columns per tab, filled with collapsible cards.
-        Minimal workspace shell with a horizontal tab switcher.
-
-    Controls
-        Label, Divider, Button (optionally risky), Toggle, Slider,
-        Dropdown (single or multi, searchable), Input (text or numeric),
-        ColorPicker (SV square + hue strip), KeyPicker (Toggle / Hold / Always).
-        Any control can depend on a toggle with Depends = { toggle, value }.
-
-    Extras
-        Notifications with progress bars, a keybind list panel, a watermark
-        with FPS, config save / load / delete, and theme presets.
-
-    Everything is drawn with frames, so no glyphs or asset IDs are needed.
-
-    Quick start
-        local Library = loadstring(game:HttpGet("YOUR_URL"))()
-        local Window = Library:CreateWindow({
-            Title = "Seraph", Status = "ready", Width = 860, Height = 580,
-        })
-        local Rage = Window:AddTab("Rage", "crosshair", "Aim assistance")
-        local Aim  = Rage:AddLeftGroupbox("Aimbot", "crosshair")
-
-        local Enabled = Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
-        Aim:AddSlider("FOV", { Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" })
-        Aim:AddDropdown("Mode", { Text = "Mode", Values = { "Single", "Multishot" }, Default = 2 })
-        Aim:AddKeyPicker("AimKey", { Text = "Aim key", Default = "E", Mode = "Hold",
-            Callback = function(held) print("aim", held) end })
-        Aim:AddToggle("Silent", { Text = "Silent aim", Depends = { Enabled, true } })
-
-        Library:BuildConfigSection(Window:AddTab("Settings", "sliders", "Save and load"))
-        Library:ShowKeybindList(true)
-        Library:SetWatermark("Seraph  |  {fps} fps")
-        Library:Notify("Loaded", 3, "success")
+    v12 — Full workspace layout redesign
+        * Slim brand rail and horizontal page navigation.
+        * Workspace header with page context and window controls.
+        * Two-column content canvas with compact group cards.
+        * Restrained graphite palette with subtle violet active states.
+        * Original control implementations and public library methods retained.
 ]]
-
 --------------------------------------------------------------------
 -- 1. Services and environment
 --------------------------------------------------------------------
