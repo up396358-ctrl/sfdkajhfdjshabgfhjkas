@@ -69,6 +69,7 @@ local UserInputService = game:GetService("UserInputService")
 local RunService       = game:GetService("RunService")
 local CoreGui          = game:GetService("CoreGui")
 local HttpService      = game:GetService("HttpService")
+local TextService      = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -2494,19 +2495,63 @@ function Library:CreateWindow(config)
     })
     themed(brandRule, "BackgroundColor3", "Border")
 
-    -- Serif wordmark (rendered glyphs, no script Unicode fallback boxes)
-    local brandName = new("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = isMobile and UDim2.new(1, -4, 0, 24) or UDim2.new(1, -56, 0, 28),
-        Position = isMobile and UDim2.fromOffset(2, 16) or UDim2.fromOffset(14, 15),
-        Font = Enum.Font.Antique or Library.FontBold,
-        TextSize = isMobile and 11 or 17,
-        TextXAlignment = isMobile and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        Text = "Hollowoodz",
+    -- Frame-by-frame lettering: writes "Hollowoodz" one character at a time
+    -- with a moving caret, holds, then starts over. No decorative lines.
+    local brandWord = "Hollowoodz"
+    local brandFont = Enum.Font.Code or Library.FontBold
+    local brandSize = isMobile and 9 or 15
+    local charW = brandSize * 0.62
+    local okW, measured = pcall(function()
+        return TextService:GetTextSize("M", brandSize, brandFont, Vector2.new(200, 100)).X
+    end)
+    if okW and type(measured) == "number" and measured > 0 then charW = measured end
+    local startX = isMobile and math.max(4, math.floor((64 - #brandWord * charW) / 2)) or 14
+    local letters = {}
+    for i = 1, #brandWord do
+        local l = new("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(charW + 2, 24),
+            Position = UDim2.fromOffset(startX + (i - 1) * charW, 16),
+            Font = brandFont,
+            TextSize = brandSize,
+            Text = brandWord:sub(i, i),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextTransparency = 1,
+            Parent = brand,
+        })
+        themed(l, "TextColor3", "Text")
+        letters[i] = l
+    end
+    local caret = new("Frame", {
+        Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.8),
+        Position = UDim2.fromOffset(startX, 21),
+        BackgroundTransparency = 0.5,
+        BorderSizePixel = 0,
         Parent = brand,
     })
-    themed(brandName, "TextColor3", "Text")
+    themed(caret, "BackgroundColor3", "TextDim")
+
+    task.spawn(function()
+        while not Library.Unloaded and brand.Parent do
+            for _, l in ipairs(letters) do l.TextTransparency = 1 end
+            caret.Position = UDim2.fromOffset(startX, 21)
+            caret.BackgroundTransparency = 0.4
+            task.wait(0.3)
+            for i, l in ipairs(letters) do
+                if Library.Unloaded or not brand.Parent then break end
+                l.TextTransparency = 0
+                caret.Position = UDim2.fromOffset(startX + i * charW + 1, 21)
+                task.wait(0.055)
+            end
+            for b = 1, 6 do
+                if Library.Unloaded or not brand.Parent then break end
+                caret.BackgroundTransparency = (b % 2 == 0) and 0.35 or 1
+                task.wait(0.28)
+            end
+            task.wait(1.4)
+        end
+    end)
 
     if not isMobile then
         local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
