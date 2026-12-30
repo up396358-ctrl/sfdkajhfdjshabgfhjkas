@@ -2522,16 +2522,29 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local brandSize = isMobile and 9 or 15
-        local charW = brandSize * 0.62
-        local okW, measured = pcall(function()
-            return TextService:GetTextSize("M", brandSize, brandFont, Vector2.new(200, 100)).X
-        end)
-        if okW and type(measured) == "number" and measured > 0 then charW = measured end
+        local baseSize = isMobile and 9 or 15
+        local railW = isMobile and 64 or sideW
+        local avail = railW - (isMobile and 8 or 28)
         local longest = 0
         for _, w in ipairs(words) do if #w > longest then longest = #w end end
-        local railW = isMobile and 64 or sideW
-        charW = math.min(charW, (railW - 24) / math.max(longest, 1))
+
+        local function measureWidth(size)
+            local ok, res = pcall(function()
+                return TextService:GetTextSize("M", size, brandFont, Vector2.new(200, 100)).X
+            end)
+            if ok and type(res) == "number" and res > 0 then return res end
+            return size * 0.62
+        end
+
+        -- Scale both the font size and character spacing so long words fit
+        -- cleanly inside the sidebar without overlapping or clipping.
+        local brandSize = baseSize
+        local charW = measureWidth(brandSize)
+        if longest * charW > avail and longest > 0 then
+            brandSize = math.max(7, math.floor(brandSize * (avail / (longest * charW))))
+            charW = measureWidth(brandSize)
+            if longest * charW > avail then charW = avail / longest end
+        end
         local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 14
 
         local letters = {}
@@ -2601,12 +2614,6 @@ function Library:CreateWindow(config)
 
     buildBrandTypewriter(config.Brand or self.Brand)
     self._brandRefresh = buildBrandTypewriter
-
-    if not isMobile then
-        local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
-            UDim2.fromOffset(34, 10), UDim2.new(1, -44, 0, 24), 8, Library.FontMedium)
-        brandVer.TextXAlignment = Enum.TextXAlignment.Right
-    end
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
         UDim2.new(1, -24, 0, 12), UDim2.fromOffset(14, 74), 8, Library.FontBold)
