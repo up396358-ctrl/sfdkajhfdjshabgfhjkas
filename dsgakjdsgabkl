@@ -148,7 +148,7 @@ local Presets = {
     Rose   = Color3.fromRGB(255, 96, 146),
 }
 
-local Radius = { Window = 22, Card = 16, Control = 10, Tab = 12, Tiny = 8, Popup = 12 }
+local Radius = { Window = 24, Card = 16, Control = 10, Tab = 12, Tiny = 8, Popup = 12 }
 
 -- Space between a card and the column scrollbar
 local GUTTER = 14
@@ -1997,32 +1997,40 @@ function Group:AddKeyPicker(idx, opts)
 end
 
 --------------------------------------------------------------------
--- 15. Ribbon waves (background motif)
+-- 15. Ribbon waves (smooth flowing bands — reference style)
 --------------------------------------------------------------------
--- Ribbons are rows of short rotated segments. The path follows a moving sine
--- curve. A wide soft band and a bright core give the flowing light look.
+-- Dense capsule segments + soft layered widths read as continuous ribbons,
+-- not a chain of blocks. Path uses low-frequency sines only (no hard kinks).
 local function buildWaves(outer)
     local layer = new("Frame", {
         Name = "Waves",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
         ZIndex = 0,
         Parent = outer,
     })
 
-    -- Three stacked layers per ribbon: a wide soft halo, a body, and a bright core.
-    -- Segments are square-ended and overlap slightly, so the ribbon reads as one
-    -- continuous stroke instead of a chain of beads.
-    local SEG = 36
+    -- High segment count + full-round capsules hide seams.
+    local SEG = 96
     local LAYERS = {
-        { thick = 42, transp = 0.88, key = "Accent" },
-        { thick = 16, transp = 0.52, key = "Accent" },
-        { thick = 3.5,  transp = 0.08, key = "AccentGlow" },
+        -- wide soft halo
+        { thick = 56, transp = 0.92, key = "Accent" },
+        -- mid body
+        { thick = 28, transp = 0.78, key = "Accent" },
+        -- brighter inner band
+        { thick = 12, transp = 0.55, key = "AccentGlow" },
+        -- thin core highlight
+        { thick = 3,  transp = 0.25, key = "AccentGlow" },
     }
     local ribbons = {
-        { phase = 0.0, amp = 0.09, base = 0.76, lift = 0.32, speed = 0.42, start = 0.22, dim = 1.0 },
-        { phase = 2.1, amp = 0.07, base = 0.90, lift = 0.22, speed = 0.58, start = 0.36, dim = 0.7 },
-        { phase = 4.0, amp = 0.05, base = 0.98, lift = 0.14, speed = 0.33, start = 0.48, dim = 0.4 },
+        -- primary big sweep (matches reference bottom-right glow)
+        { phase = 0.2,  amp = 0.11, base = 0.72, lift = 0.38, speed = 0.28, start = 0.05, dim = 1.00 },
+        -- secondary higher band
+        { phase = 2.4,  amp = 0.08, base = 0.58, lift = 0.30, speed = 0.36, start = 0.12, dim = 0.70 },
+        -- soft far band
+        { phase = 4.1,  amp = 0.06, base = 0.88, lift = 0.22, speed = 0.22, start = 0.18, dim = 0.45 },
     }
 
     for _, rb in ipairs(ribbons) do
@@ -2036,27 +2044,31 @@ local function buildWaves(outer)
                     Parent = layer,
                 })
                 themed(f, "BackgroundColor3", L.key)
-                -- Fade in from the left edge; the right side stays strongest
+                -- Fully round ends → capsule; seams disappear when overlapped
+                corner(f, math.floor(L.thick / 2 + 0.5))
                 local tt = (i - 1) / SEG
-                local transp = L.transp + (1 - L.transp) * 0.9 * (1 - tt)
-                f.BackgroundTransparency = math.clamp(1 - (1 - transp) * rb.dim, 0, 1)
+                -- Fade left, keep right stronger (reference glow bias)
+                local edge = L.transp + (1 - L.transp) * 0.75 * (1 - tt)
+                f.BackgroundTransparency = math.clamp(1 - (1 - edge) * rb.dim, 0, 1)
                 rb.frames[li][i] = f
             end
         end
     end
 
     local function point(rb, t, W, H, time)
-        local x = W * (rb.start + (1.25 - rb.start) * t)
-        local wave = math.sin(t * math.pi * 2.1 + rb.phase + time * rb.speed)
-        local ripple = 0.35 * math.sin(t * math.pi * 4.6 - time * rb.speed * 1.7 + rb.phase)
-        local y = H * (rb.base - rb.lift * t + rb.amp * (wave + ripple))
+        -- Smooth path only — low frequency, no sharp ripple kinks
+        local x = W * (rb.start + (1.15 - rb.start) * t)
+        local wave = math.sin(t * math.pi * 1.35 + rb.phase + time * rb.speed)
+        local slow = 0.22 * math.sin(t * math.pi * 0.55 - time * rb.speed * 0.6 + rb.phase * 0.5)
+        local y = H * (rb.base - rb.lift * t + rb.amp * (wave + slow))
         return Vector2.new(x, y)
     end
 
     local function placeSegment(frame, a, b, thickness)
         local dx, dy = b.X - a.X, b.Y - a.Y
         local len = math.sqrt(dx * dx + dy * dy)
-        frame.Size = UDim2.fromOffset(len + 3, thickness)
+        -- Heavy overlap so capsules blend into one continuous ribbon
+        frame.Size = UDim2.fromOffset(math.max(len + thickness * 0.85, thickness), thickness)
         frame.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
         frame.Rotation = math.deg(math.atan2(dy, dx))
     end
@@ -2074,7 +2086,6 @@ local function buildWaves(outer)
         local time = os.clock() - startTime
 
         for _, rb in ipairs(ribbons) do
-            -- Sample the path once per ribbon, then reuse the points for every layer
             local pts = {}
             for i = 0, SEG do
                 pts[i] = point(rb, i / SEG, W, H, time)
@@ -2119,17 +2130,30 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
-    stroke(outer, "Accent", 1.6, 0.35)
+    -- Outer edge: soft purple rim (reference)
+    stroke(outer, "Accent", 1.5, 0.4)
     local outerScale = new("UIScale", { Scale = 0.92, Parent = outer })
 
     buildWaves(outer)
 
-    -- Soft top edge highlight (subtle, premium)
-    local topLine = new("Frame", {
-        Size = UDim2.new(1, -36, 0, 1),
-        Position = UDim2.fromOffset(18, 0),
+    -- Inner rim so corners stay clean / not square
+    local innerRim = new("Frame", {
+        Size = UDim2.new(1, -2, 1, -2),
+        Position = UDim2.fromOffset(1, 1),
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.25,
+        ZIndex = 5,
+        Parent = outer,
+    })
+    corner(innerRim, math.max(Radius.Window - 1, 1))
+    stroke(innerRim, "Border", 1, 0.55)
+
+    -- Soft top edge highlight (fades at corners so edges stay round)
+    local topLine = new("Frame", {
+        Size = UDim2.new(1, -48, 0, 1),
+        Position = UDim2.fromOffset(24, 1),
+        BorderSizePixel = 0,
+        BackgroundTransparency = 0.35,
         ZIndex = 6,
         Parent = outer,
     })
@@ -2137,7 +2161,7 @@ function Library:CreateWindow(config)
     new("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0.2),
+            NumberSequenceKeypoint.new(0.5, 0.15),
             NumberSequenceKeypoint.new(1, 1),
         }),
         Parent = topLine,
