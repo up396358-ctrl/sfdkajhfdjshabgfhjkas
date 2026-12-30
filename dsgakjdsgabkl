@@ -3,9 +3,11 @@
     ======================================================================
     Clean, engineered workspace UI with a Linoria-compatible API.
 
-    v3 — layout rebuild
+    v3 — layout rebuild + settings
         * Fixed left navigation sidebar with active accent bar.
-        * Header bar with page title, breadcrumb, and window controls.
+        * Header bar with page title, breadcrumb, and crisp window controls.
+        * Auto-added Settings tab: 10 complete theme presets, custom
+          accent picker, keybind list toggle, config manager, toggle key.
         * Two-column content canvas with flat, compact group cards.
         * Sharp geometry, hairline borders, restrained graphite + violet.
         * No bounce, springs, ripples, shadows, particles or decorative
@@ -149,14 +151,95 @@ local Theme = {
 }
 Library.Theme = Theme
 
--- Named accent presets for Library:SetPreset()
+-- Complete named theme presets for Library:SetPreset() / the Settings tab.
+-- Each preset supplies a cohesive palette, not just an accent colour.
+local function mix(a, b, t)
+    return Color3.new(
+        a.R + (b.R - a.R) * t,
+        a.G + (b.G - a.G) * t,
+        a.B + (b.B - a.B) * t
+    )
+end
+
+local function makePreset(bg, sidebar, card, cardHover, border, accent, field, fieldBorder, slider)
+    local white = Color3.new(1, 1, 1)
+    return {
+        Background  = bg,
+        Sidebar     = sidebar,
+        Card        = card,
+        CardHover   = cardHover,
+        Border      = border,
+        Accent      = accent,
+        AccentSoft  = mix(bg, accent, 0.20),
+        AccentGlow  = mix(accent, white, 0.28),
+        Field       = field or bg,
+        FieldBorder = fieldBorder or border,
+        SliderTrack = slider or border,
+        ToggleOff   = mix(border, white, 0.10),
+    }
+end
+
 local Presets = {
-    Violet = Color3.fromRGB(139, 92, 255),
-    Blue   = Color3.fromRGB(80, 140, 255),
-    Cyan   = Color3.fromRGB(60, 200, 220),
-    Green  = Color3.fromRGB(70, 210, 120),
-    Amber  = Color3.fromRGB(255, 176, 64),
-    Rose   = Color3.fromRGB(255, 96, 146),
+    Violet = makePreset(
+        Color3.fromRGB(12, 13, 16), Color3.fromRGB(16, 17, 21),
+        Color3.fromRGB(20, 21, 26), Color3.fromRGB(26, 27, 33),
+        Color3.fromRGB(38, 40, 48), Color3.fromRGB(151, 132, 222),
+        Color3.fromRGB(15, 16, 20), Color3.fromRGB(44, 46, 56),
+        Color3.fromRGB(42, 44, 52)),
+    Blue = makePreset(
+        Color3.fromRGB(10, 13, 20), Color3.fromRGB(14, 18, 27),
+        Color3.fromRGB(18, 23, 34), Color3.fromRGB(24, 30, 44),
+        Color3.fromRGB(36, 45, 62), Color3.fromRGB(91, 140, 255),
+        Color3.fromRGB(12, 16, 24), Color3.fromRGB(42, 52, 70),
+        Color3.fromRGB(39, 49, 66)),
+    Cyan = makePreset(
+        Color3.fromRGB(9, 16, 18), Color3.fromRGB(12, 20, 23),
+        Color3.fromRGB(16, 25, 28), Color3.fromRGB(21, 32, 36),
+        Color3.fromRGB(34, 50, 55), Color3.fromRGB(58, 208, 208),
+        Color3.fromRGB(11, 18, 21), Color3.fromRGB(39, 57, 62),
+        Color3.fromRGB(36, 54, 58)),
+    Green = makePreset(
+        Color3.fromRGB(10, 16, 13), Color3.fromRGB(13, 20, 16),
+        Color3.fromRGB(17, 25, 20), Color3.fromRGB(22, 32, 26),
+        Color3.fromRGB(35, 50, 40), Color3.fromRGB(78, 214, 128),
+        Color3.fromRGB(12, 18, 15), Color3.fromRGB(40, 57, 46),
+        Color3.fromRGB(37, 54, 43)),
+    Amber = makePreset(
+        Color3.fromRGB(17, 14, 11), Color3.fromRGB(21, 18, 14),
+        Color3.fromRGB(26, 22, 17), Color3.fromRGB(33, 28, 22),
+        Color3.fromRGB(51, 43, 34), Color3.fromRGB(240, 171, 72),
+        Color3.fromRGB(19, 16, 13), Color3.fromRGB(58, 49, 38),
+        Color3.fromRGB(54, 46, 36)),
+    Rose = makePreset(
+        Color3.fromRGB(18, 11, 16), Color3.fromRGB(23, 14, 20),
+        Color3.fromRGB(28, 18, 24), Color3.fromRGB(36, 23, 31),
+        Color3.fromRGB(55, 36, 48), Color3.fromRGB(240, 104, 158),
+        Color3.fromRGB(20, 13, 18), Color3.fromRGB(62, 41, 54),
+        Color3.fromRGB(58, 39, 50)),
+    Crimson = makePreset(
+        Color3.fromRGB(17, 11, 12), Color3.fromRGB(22, 14, 15),
+        Color3.fromRGB(27, 18, 19), Color3.fromRGB(35, 23, 25),
+        Color3.fromRGB(54, 37, 39), Color3.fromRGB(228, 82, 94),
+        Color3.fromRGB(19, 13, 14), Color3.fromRGB(61, 42, 44),
+        Color3.fromRGB(57, 40, 42)),
+    Nord = makePreset(
+        Color3.fromRGB(32, 35, 43), Color3.fromRGB(38, 42, 51),
+        Color3.fromRGB(44, 48, 58), Color3.fromRGB(52, 57, 68),
+        Color3.fromRGB(61, 67, 79), Color3.fromRGB(136, 192, 208),
+        Color3.fromRGB(37, 41, 50), Color3.fromRGB(68, 75, 88),
+        Color3.fromRGB(64, 71, 84)),
+    ["Tokyo Night"] = makePreset(
+        Color3.fromRGB(20, 21, 32), Color3.fromRGB(25, 26, 39),
+        Color3.fromRGB(30, 32, 47), Color3.fromRGB(37, 40, 57),
+        Color3.fromRGB(47, 51, 70), Color3.fromRGB(122, 162, 247),
+        Color3.fromRGB(23, 24, 36), Color3.fromRGB(53, 58, 79),
+        Color3.fromRGB(50, 55, 75)),
+    Monochrome = makePreset(
+        Color3.fromRGB(13, 13, 15), Color3.fromRGB(17, 17, 20),
+        Color3.fromRGB(22, 22, 25), Color3.fromRGB(28, 28, 32),
+        Color3.fromRGB(42, 42, 48), Color3.fromRGB(222, 222, 230),
+        Color3.fromRGB(16, 16, 19), Color3.fromRGB(50, 50, 57),
+        Color3.fromRGB(48, 48, 55)),
 }
 
 local Radius = { Window = 6, Card = 5, Control = 4, Tab = 4, Tiny = 3, Popup = 6 }
@@ -535,10 +618,10 @@ function Icons.draw(parent, kind, size, key)
         fill(size * 0.6, 1.6, -size * 0.15, 0, 45)
         fill(size * 0.6, 1.6, size * 0.15, 0, -45)
     elseif kind == "minus" then
-        fill(size, 1.6, 0, 0)
+        fill(size, 2, 0, 0)
     elseif kind == "close" then
-        fill(size, 1.6, 0, 0, 45)
-        fill(size, 1.6, 0, 0, -45)
+        fill(size, 2, 0, 0, 45)
+        fill(size, 2, 0, 0, -45)
     elseif kind == "check" then
         fill(size * 0.42, 1.8, -size * 0.14, size * 0.1, 45)
         fill(size * 0.74, 1.8, size * 0.1, -size * 0.04, -48)
@@ -2016,12 +2099,14 @@ local function buildBackdrop(outer, railW, panelW)
         ZIndex = 0,
         Parent = outer,
     })
+    -- Subtle top tint that follows the active theme preset
+    themed(surface, "BackgroundColor3", "Accent")
     new("UIGradient", {
         Rotation = 90,
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0.00, Color3.fromRGB(19, 18, 34)),
-            ColorSequenceKeypoint.new(0.38, Color3.fromRGB(15, 16, 24)),
-            ColorSequenceKeypoint.new(1.00, Color3.fromRGB(13, 14, 18)),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.00, 0.92),
+            NumberSequenceKeypoint.new(0.45, 0.98),
+            NumberSequenceKeypoint.new(1.00, 1.00),
         }),
         Parent = surface,
     })
@@ -2159,6 +2244,13 @@ function Library:CreateWindow(config)
     statusLbl.Visible = not isMobile
     Library._status = { dot = statusDot, label = statusLbl }
 
+    if not isMobile then
+        local keyHint = textLabel(sidebar, "RSHIFT  ·  TOGGLE", "TextMuted",
+            UDim2.new(1, -24, 0, 10), UDim2.fromOffset(14, -18), 8, Library.FontMedium)
+        keyHint.Text = (self.ToggleKeybind and self.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
+        self._keyHint = keyHint
+    end
+
     if isMobile then
         statusDot.Position = UDim2.fromOffset(29, -30)
     end
@@ -2200,7 +2292,7 @@ function Library:CreateWindow(config)
     })
     themed(topRule, "BackgroundColor3", "Border")
 
-    local function windowButton(glyph, offset, hoverKey)
+    local function windowButton(glyph, offset, hoverKey, tip)
         local btn = new("TextButton", {
             Size = UDim2.fromOffset(26, 26),
             Position = UDim2.new(1, offset, 0, 15),
@@ -2218,7 +2310,8 @@ function Library:CreateWindow(config)
         })
         corner(bg, 4)
         themed(bg, "BackgroundColor3", hoverKey)
-        local ic = icon(btn, glyph, 10, "TextMuted")
+        local ic = icon(btn, glyph, glyph == "close" and 11 or 10, "TextMuted")
+        attachTooltip(btn, tip)
         btn.MouseEnter:Connect(function()
             tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
             retint(ic, hoverKey)
@@ -2230,8 +2323,9 @@ function Library:CreateWindow(config)
         return btn
     end
 
-    local closeBtn = windowButton("close", -16, "Risk")
-    local minBtn = windowButton("minus", -48, "AccentSoft")
+    local closeBtn = windowButton("close", -16, "Risk", "Unload")
+    local minBtn = windowButton("minus", -48, "AccentSoft", "Minimize")
+    local setBtn = windowButton("sliders", -80, "Accent", "Settings")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
@@ -2270,6 +2364,11 @@ function Library:CreateWindow(config)
     minBtn.MouseButton1Click:Connect(function()
         window:SetVisible(false)
         Library:Notify("Press " .. (Library.ToggleKeybind and Library.ToggleKeybind.Name or "your toggle key") .. " to show the menu", 3, "info")
+    end)
+    setBtn.MouseButton1Click:Connect(function()
+        if not window:SelectTab("Settings") then
+            Library:BuildSettingsSection(window)
+        end
     end)
 
     if isMobile then
@@ -2439,6 +2538,7 @@ function Library:CreateWindow(config)
 
     table.insert(self._windows, window)
     self.Window = window
+    Library:BuildSettingsSection(window)
     return window
 end
 
@@ -2689,22 +2789,43 @@ function Library:_applyTheme()
     end
 end
 
+Library.CurrentPreset = "Violet"
+
 function Library:SetAccent(color)
     if typeof(color) ~= "Color3" then return end
     Theme.Accent = color
-    Theme.AccentGlow = Util.lerpColor(color, Color3.new(1, 1, 1), 0.25)
-    Theme.AccentSoft = Util.lerpColor(Theme.Background, color, 0.22)
+    Theme.AccentGlow = Util.lerpColor(color, Color3.new(1, 1, 1), 0.28)
+    Theme.AccentSoft = Util.lerpColor(Theme.Background, color, 0.20)
+    self.CurrentPreset = "Custom"
     self:_applyTheme()
 end
 
--- Applies a named accent: "Violet", "Blue", "Cyan", "Green", "Amber", "Rose"
+-- Returns the available preset names (for a dropdown)
+function Library:GetPresets()
+    local out = {}
+    for name in pairs(Presets) do
+        table.insert(out, name)
+    end
+    table.sort(out)
+    return out
+end
+
+-- Applies a complete named theme preset, or a raw Color3 accent.
 function Library:SetPreset(name)
-    local c = Presets[name]
-    if c then
-        self:SetAccent(c)
+    if typeof(name) == "Color3" then
+        self:SetAccent(name)
         return true
     end
-    return false
+    local p = Presets[name]
+    if not p then return false end
+    for k, c in pairs(p) do
+        if Theme[k] ~= nil then
+            Theme[k] = c
+        end
+    end
+    self.CurrentPreset = name
+    self:_applyTheme()
+    return true
 end
 
 function Library:SetTheme(key, color)
@@ -2889,6 +3010,89 @@ function Library:BuildMenuSection(tab)
     return box
 end
 
+-- Creates (or reuses) a complete Settings tab with theme presets,
+-- custom accent, keybind list toggle, configs, menu controls and info.
+function Library:BuildSettingsSection(target)
+    local tab
+    if target and target.AddLeftGroupbox then
+        tab = target
+    elseif target and target.AddTab then
+        for _, t in ipairs(target.Tabs) do
+            if t.Name == "Settings" then tab = t break end
+        end
+        tab = tab or target:AddTab("Settings", "sliders", "Preferences")
+    elseif self.Window then
+        for _, t in ipairs(self.Window.Tabs) do
+            if t.Name == "Settings" then tab = t break end
+        end
+        tab = tab or self.Window:AddTab("Settings", "sliders", "Preferences")
+    end
+    if not tab or tab._settingsBuilt then return tab end
+    tab._settingsBuilt = true
+
+    local appearance = tab:AddLeftGroupbox("Appearance", "eye")
+    appearance:AddDropdown("ThemePreset", {
+        Text = "Theme preset",
+        Values = self:GetPresets(),
+        Default = self.CurrentPreset or "Violet",
+        Callback = function(name)
+            self:SetPreset(name)
+        end,
+    })
+    appearance:AddColorPicker("CustomAccent", {
+        Text = "Custom accent",
+        Default = Theme.Accent,
+        Callback = function(c)
+            self:SetAccent(c)
+        end,
+    })
+    appearance:AddToggle("ShowKeybinds", {
+        Text = "Show keybind list",
+        Default = false,
+        Callback = function(on)
+            self:ShowKeybindList(on)
+        end,
+    })
+
+    self:BuildConfigSection(tab)
+
+    local menu = tab:AddRightGroupbox("Menu", "sliders")
+    menu:AddKeyPicker("MenuToggleKey", {
+        Text = "Toggle menu",
+        Default = self.ToggleKeybind and self.ToggleKeybind.Name or "RightShift",
+        ChangedCallback = function(name)
+            if name == "None" then
+                self.ToggleKeybind = nil
+                return
+            end
+            local ok, key = pcall(function() return Enum.KeyCode[name] end)
+            if ok and key then
+                self.ToggleKeybind = key
+            end
+            if self._keyHint then
+                self._keyHint.Text = (self.ToggleKeybind and self.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
+            end
+        end,
+    })
+    menu:AddButton({
+        Text = "Unload",
+        Risky = true,
+        Func = function() self:Unload() end,
+    })
+
+    local info = tab:AddRightGroupbox("Information", "dot")
+    info:AddLabel("Hollowoodz UI  ·  v" .. tostring(self.Version), { Color = "Text" })
+    info:AddLabel("Linoria-compatible API")
+    info:AddLabel("Built entirely from frames — no assets")
+
+    return tab
+end
+
+-- Alias for creating a standalone settings tab
+function Library:AddSettingsTab(window)
+    return self:BuildSettingsSection(window or self.Window)
+end
+
 --------------------------------------------------------------------
 -- 21. Visibility, popups, callbacks, lifecycle
 --------------------------------------------------------------------
@@ -2966,6 +3170,7 @@ function Library:Unload()
     self._tip = nil
     self._keyList = nil
     self._status = nil
+    self._keyHint = nil
     self.Window = nil
 end
 
