@@ -48,7 +48,7 @@ local Theme = {
     Main             = Color3.fromRGB(16, 16, 23),
     Card             = Color3.fromRGB(22, 22, 31),
     CardHover        = Color3.fromRGB(28, 28, 40),
-    CardBorder       = Color3.fromRGB(52, 42, 88),
+    CardBorder       = Color3.fromRGB(58, 48, 98),
     Accent           = Color3.fromRGB(139, 92, 255),
     AccentHover      = Color3.fromRGB(165, 125, 255),
     AccentDim        = Color3.fromRGB(72, 48, 140),
@@ -60,7 +60,7 @@ local Theme = {
     ToggleOff        = Color3.fromRGB(48, 48, 64),
     Knob             = Color3.fromRGB(255, 255, 255),
     Field            = Color3.fromRGB(18, 18, 26),
-    FieldBorder      = Color3.fromRGB(58, 52, 92),
+    FieldBorder      = Color3.fromRGB(64, 58, 102),
     SliderTrack      = Color3.fromRGB(38, 38, 54),
     SliderFill       = Color3.fromRGB(139, 92, 255),
     Risk             = Color3.fromRGB(255, 72, 92),
@@ -724,8 +724,8 @@ function Library:CreateWindow(config)
             or UDim2.fromOffset(80, 80),
         Parent = ScreenGui,
     })
-    Corner(Outer, 16)
-    local outerStroke = Stroke(Outer, Theme.CardBorder, 1, 0.22)
+    Corner(Outer, 20)
+    local outerStroke = Stroke(Outer, Theme.CardBorder, 1.2, 0.18)
     Library:AddToRegistry(Outer, { BackgroundColor3 = "Background" })
     Library:AddToRegistry(outerStroke, { Color = "CardBorder" })
 
@@ -735,12 +735,24 @@ function Library:CreateWindow(config)
         BackgroundTransparency = 1,
         Image = "rbxassetid://5028857084",
         ImageColor3 = Theme.Accent,
-        ImageTransparency = 0.88,
-        Size = UDim2.new(1, 80, 1, 80),
-        Position = UDim2.fromOffset(-40, -40),
+        ImageTransparency = 0.86,
+        Size = UDim2.new(1, 100, 1, 100),
+        Position = UDim2.fromOffset(-50, -50),
         ZIndex = 0,
         Parent = Outer,
     })
+
+    -- Inner highlight rim (premium edge)
+    local rim = Create("Frame", {
+        Name = "Rim",
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -2, 1, -2),
+        Position = UDim2.fromOffset(1, 1),
+        ZIndex = 2,
+        Parent = Outer,
+    })
+    Corner(rim, 19)
+    Stroke(rim, Color3.fromRGB(255, 255, 255), 1, 0.94)
 
     ----------------------------------------------------------------
     -- Background texture layer (optional)
@@ -755,7 +767,7 @@ function Library:CreateWindow(config)
         ImageTransparency = 1,
         Parent = Outer,
     })
-    Corner(BgImage, 16)
+    Corner(BgImage, 20)
 
     ----------------------------------------------------------------
     -- SIDEBAR
@@ -792,13 +804,13 @@ function Library:CreateWindow(config)
     if logoText ~= "" then
         LogoBadge = Create("Frame", {
             BackgroundColor3 = Theme.Accent,
-            Size = UDim2.fromOffset(30, 30),
-            Position = UDim2.fromOffset(2, 11),
+            Size = UDim2.fromOffset(28, 28),
+            Position = UDim2.fromOffset(4, 12),
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = LogoRow,
         })
-        Corner(LogoBadge, 9)
+        Corner(LogoBadge, 10)
         Library:AddToRegistry(LogoBadge, { BackgroundColor3 = "Accent" })
         Create("TextLabel", {
             BackgroundTransparency = 1,
@@ -858,7 +870,7 @@ function Library:CreateWindow(config)
         ZIndex = 5,
         Parent = StatusRow,
     })
-    Corner(StatusDot, 4)
+    Corner(StatusDot, 5)
     -- pulse
     task.spawn(function()
         while StatusDot.Parent and not Library.Unloaded do
@@ -936,9 +948,9 @@ function Library:CreateWindow(config)
         ZIndex = 6,
         Parent = TopBar,
     })
-    Corner(SearchBox, 8)
-    Stroke(SearchBox, Theme.FieldBorder, 1, 0.45)
-    Padding(SearchBox, 10, 0, 10, 0)
+    Corner(SearchBox, 14)
+    Stroke(SearchBox, Theme.FieldBorder, 1, 0.5)
+    Padding(SearchBox, 12, 0, 12, 0)
 
     local MinBtn = Create("TextButton", {
         BackgroundTransparency = 1,
@@ -1146,7 +1158,7 @@ function Library:CreateWindow(config)
             ZIndex = 5,
             Parent = TabList,
         })
-        Corner(btn, 10)
+        Corner(btn, 12)
 
         local iconLbl = Create("TextLabel", {
             BackgroundTransparency = 1,
@@ -1261,18 +1273,30 @@ function Library:CreateWindow(config)
                 ZIndex = 5,
                 Parent = parent,
             })
-            Corner(card, 12)
-            local cardStroke = Stroke(card, Theme.CardBorder, 1, 0.32)
-            Padding(card, 14, 12, 14, 12)
+            Corner(card, 16)
+            local cardStroke = Stroke(card, Theme.CardBorder, 1, 0.38)
+            Padding(card, 16, 14, 16, 14)
             Library:AddToRegistry(card, { BackgroundColor3 = "Card" })
             Library:AddToRegistry(cardStroke, { Color = "CardBorder" })
 
-            -- subtle border brighten on hover (reference cards stay calm)
+            -- soft top sheen
+            local sheen = Create("Frame", {
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 0.97,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 28),
+                ZIndex = 5,
+                Parent = card,
+            })
+            Corner(sheen, 16)
+
             card.MouseEnter:Connect(function()
-                Tween(cardStroke, { Transparency = 0.15 }, 0.14)
+                Tween(cardStroke, { Transparency = 0.18, Color = Theme.Accent }, 0.16)
+                Tween(card, { BackgroundColor3 = Theme.CardHover }, 0.16)
             end)
             card.MouseLeave:Connect(function()
-                Tween(cardStroke, { Transparency = 0.32 }, 0.14)
+                Tween(cardStroke, { Transparency = 0.38, Color = Theme.CardBorder }, 0.16)
+                Tween(card, { BackgroundColor3 = Theme.Card }, 0.16)
             end)
 
             -- Header: accent pip + title (reference style)
@@ -1439,8 +1463,8 @@ function Library:CreateWindow(config)
                     ZIndex = 8,
                     Parent = r,
                 })
-                Corner(b, 9)
-                local bs = Stroke(b, Theme.FieldBorder, 1, 0.4)
+                Corner(b, 12)
+                local bs = Stroke(b, Theme.FieldBorder, 1, 0.45)
                 b.MouseEnter:Connect(function()
                     Tween(b, { BackgroundColor3 = Theme.AccentDim }, 0.12)
                     Tween(bs, { Color = Theme.Accent, Transparency = 0.25 }, 0.12)
@@ -1480,29 +1504,28 @@ function Library:CreateWindow(config)
 
                 local track = Create("Frame", {
                     BackgroundColor3 = default and Theme.ToggleOn or Theme.ToggleOff,
-                    Size = UDim2.fromOffset(40, 22),
-                    Position = UDim2.new(1, -40, 0.5, -11),
+                    Size = UDim2.fromOffset(44, 24),
+                    Position = UDim2.new(1, -44, 0.5, -12),
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(track, 11)
+                Corner(track, 12)
                 Library:AddToRegistry(track, {}) -- updated via visual
 
                 local knob = Create("Frame", {
                     BackgroundColor3 = Theme.Knob,
-                    Size = UDim2.fromOffset(16, 16),
-                    Position = default and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3),
+                    Size = UDim2.fromOffset(18, 18),
+                    Position = default and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
                     ZIndex = 10,
                     Parent = track,
                 })
-                Corner(knob, 8)
-                -- subtle shadow under knob
-                local knobStroke = Stroke(knob, Color3.new(0, 0, 0), 1, 0.7)
+                Corner(knob, 9)
+                Stroke(knob, Color3.fromRGB(0, 0, 0), 1, 0.75)
 
                 local hit = Create("TextButton", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.fromOffset(40, 22),
-                    Position = UDim2.new(1, -40, 0.5, -11),
+                    Size = UDim2.fromOffset(44, 24),
+                    Position = UDim2.new(1, -44, 0.5, -12),
                     Text = "",
                     AutoButtonColor = false,
                     ZIndex = 11,
@@ -1510,10 +1533,10 @@ function Library:CreateWindow(config)
                 })
 
                 obj._visual = function(v)
-                    Spring(track, { BackgroundColor3 = v and Theme.ToggleOn or Theme.ToggleOff }, 0.16)
+                    Spring(track, { BackgroundColor3 = v and Theme.ToggleOn or Theme.ToggleOff }, 0.18)
                     Spring(knob, {
-                        Position = v and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3),
-                    }, 0.16)
+                        Position = v and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
+                    }, 0.18)
                 end
 
                 hit.MouseButton1Click:Connect(function()
@@ -1567,17 +1590,17 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(chip, 6)
-                Stroke(chip, Theme.FieldBorder, 1, 0.45)
+                Corner(chip, 10)
+                Stroke(chip, Theme.FieldBorder, 1, 0.5)
 
                 local track = Create("Frame", {
                     BackgroundColor3 = Theme.SliderTrack,
-                    Size = UDim2.new(1, 0, 0, 6),
-                    Position = UDim2.fromOffset(0, 30),
+                    Size = UDim2.new(1, 0, 0, 8),
+                    Position = UDim2.fromOffset(0, 28),
                     ZIndex = 8,
                     Parent = r,
                 })
-                Corner(track, 3)
+                Corner(track, 4)
 
                 local fill = Create("Frame", {
                     BackgroundColor3 = Theme.SliderFill,
@@ -1586,18 +1609,18 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = track,
                 })
-                Corner(fill, 3)
+                Corner(fill, 4)
                 Library:AddToRegistry(fill, { BackgroundColor3 = "SliderFill" })
 
                 local knob = Create("Frame", {
                     BackgroundColor3 = Theme.Knob,
-                    Size = UDim2.fromOffset(14, 14),
-                    Position = UDim2.fromOffset(-7, -4),
+                    Size = UDim2.fromOffset(16, 16),
+                    Position = UDim2.fromOffset(-8, -4),
                     ZIndex = 10,
                     Parent = track,
                 })
-                Corner(knob, 7)
-                Stroke(knob, Theme.Accent, 1, 0.3)
+                Corner(knob, 8)
+                Stroke(knob, Theme.Accent, 1.5, 0.25)
 
                 local function roundVal(v)
                     if rounding <= 0 then return math.floor(v + 0.5) end
@@ -1608,7 +1631,7 @@ function Library:CreateWindow(config)
                 local function applyVisual(v)
                     local rel = math.clamp((v - minV) / math.max(maxV - minV, 1e-9), 0, 1)
                     fill.Size = UDim2.new(rel, 0, 1, 0)
-                    knob.Position = UDim2.new(rel, -7, 0.5, -7)
+                    knob.Position = UDim2.new(rel, -8, 0.5, -8)
                     chip.Text = tostring(v) .. suffix
                 end
                 applyVisual(default)
@@ -1695,8 +1718,8 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(box, 8)
-                local boxStroke = Stroke(box, Theme.FieldBorder, 1, 0.4)
+                Corner(box, 12)
+                local boxStroke = Stroke(box, Theme.FieldBorder, 1, 0.45)
 
                 local arrow = Create("TextLabel", {
                     BackgroundTransparency = 1,
@@ -1719,8 +1742,8 @@ function Library:CreateWindow(config)
                     ClipsDescendants = true,
                     Parent = r,
                 })
-                Corner(drop, 10)
-                Stroke(drop, Theme.Accent, 1, 0.3)
+                Corner(drop, 14)
+                Stroke(drop, Theme.Accent, 1, 0.28)
 
                 local dropScroll = Create("ScrollingFrame", {
                     BackgroundTransparency = 1,
@@ -1869,9 +1892,9 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(box, 8)
-                local bs = Stroke(box, Theme.FieldBorder, 1, 0.4)
-                Padding(box, 10, 0, 10, 0)
+                Corner(box, 12)
+                local bs = Stroke(box, Theme.FieldBorder, 1, 0.45)
+                Padding(box, 12, 0, 12, 0)
 
                 box.Focused:Connect(function()
                     Tween(bs, { Color = Theme.Accent, Transparency = 0.2 }, 0.12)
@@ -1915,15 +1938,15 @@ function Library:CreateWindow(config)
                 })
                 local swatch = Create("TextButton", {
                     BackgroundColor3 = default,
-                    Size = UDim2.fromOffset(22, 22),
-                    Position = UDim2.new(1, -22, 0.5, -11),
+                    Size = UDim2.fromOffset(24, 24),
+                    Position = UDim2.new(1, -24, 0.5, -12),
                     Text = "",
                     AutoButtonColor = false,
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(swatch, 11)
-                Stroke(swatch, Theme.CardBorder, 1, 0.25)
+                Corner(swatch, 12)
+                Stroke(swatch, Color3.fromRGB(255, 255, 255), 1, 0.85)
 
                 local pickerOpen = false
                 local pickerPanel = nil
@@ -1991,8 +2014,8 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(keyBtn, 7)
-                local ks = Stroke(keyBtn, Theme.FieldBorder, 1, 0.4)
+                Corner(keyBtn, 10)
+                local ks = Stroke(keyBtn, Theme.FieldBorder, 1, 0.45)
 
                 local listening = false
                 keyBtn.MouseButton1Click:Connect(function()
