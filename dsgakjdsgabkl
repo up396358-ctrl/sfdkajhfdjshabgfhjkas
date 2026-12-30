@@ -155,19 +155,19 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(11, 12, 16),
-    Sidebar     = Color3.fromRGB(15, 16, 21),
-    Card        = Color3.fromRGB(20, 21, 27),
-    CardHover   = Color3.fromRGB(27, 28, 36),
-    Border      = Color3.fromRGB(40, 42, 52),
-    Accent      = Color3.fromRGB(154, 134, 232),
-    AccentSoft  = Color3.fromRGB(39, 34, 60),
-    AccentGlow  = Color3.fromRGB(196, 184, 246),
-    Text        = Color3.fromRGB(240, 242, 247),
-    TextDim     = Color3.fromRGB(170, 174, 187),
-    TextMuted   = Color3.fromRGB(110, 115, 129),
-    Field       = Color3.fromRGB(14, 15, 20),
-    FieldBorder = Color3.fromRGB(47, 49, 60),
+    Background  = Color3.fromRGB(10, 11, 15),
+    Sidebar     = Color3.fromRGB(14, 15, 20),
+    Card        = Color3.fromRGB(19, 20, 26),
+    CardHover   = Color3.fromRGB(26, 27, 35),
+    Border      = Color3.fromRGB(38, 40, 50),
+    Accent      = Color3.fromRGB(156, 136, 238),
+    AccentSoft  = Color3.fromRGB(38, 33, 59),
+    AccentGlow  = Color3.fromRGB(198, 186, 250),
+    Text        = Color3.fromRGB(242, 244, 249),
+    TextDim     = Color3.fromRGB(170, 174, 188),
+    TextMuted   = Color3.fromRGB(108, 113, 128),
+    Field       = Color3.fromRGB(13, 14, 19),
+    FieldBorder = Color3.fromRGB(46, 48, 59),
     ToggleOff   = Color3.fromRGB(54, 57, 68),
     KnobOff     = Color3.fromRGB(190, 193, 202),
     Knob        = Color3.fromRGB(250, 250, 253),
@@ -222,11 +222,11 @@ local LightText = {
 
 local Presets = {
     Violet = makePreset(
-        Color3.fromRGB(11, 12, 16), Color3.fromRGB(15, 16, 21),
-        Color3.fromRGB(20, 21, 27), Color3.fromRGB(27, 28, 36),
-        Color3.fromRGB(40, 42, 52), Color3.fromRGB(154, 134, 232),
-        Color3.fromRGB(14, 15, 20), Color3.fromRGB(47, 49, 60),
-        Color3.fromRGB(43, 45, 55)),
+        Color3.fromRGB(10, 11, 15), Color3.fromRGB(14, 15, 20),
+        Color3.fromRGB(19, 20, 26), Color3.fromRGB(26, 27, 35),
+        Color3.fromRGB(38, 40, 50), Color3.fromRGB(156, 136, 238),
+        Color3.fromRGB(13, 14, 19), Color3.fromRGB(46, 48, 59),
+        Color3.fromRGB(41, 43, 53)),
     Blue = makePreset(
         Color3.fromRGB(8, 14, 28), Color3.fromRGB(12, 21, 40),
         Color3.fromRGB(16, 27, 50), Color3.fromRGB(23, 37, 66),
@@ -402,7 +402,7 @@ local PresetStyles = {
     }),
 }
 
-local Radius = { Window = 6, Card = 5, Control = 4, Tab = 4, Tiny = 3, Popup = 6 }
+local Radius = { Window = 7, Card = 6, Control = 4, Tab = 4, Tiny = 3, Popup = 7 }
 
 -- Space between a card and the column scrollbar
 local GUTTER = 14
@@ -688,7 +688,7 @@ end)
 local refreshKeyList
 
 -- Captures the next control click while Quick Bind is armed.
-function Library:_tryCaptureControl(label, activate)
+function Library:_tryCaptureControl(label, activate, meta)
     if not self._bindArmed or not self._bindKey then return false end
     local key = self._bindKey
     self._bindArmed = false
@@ -698,7 +698,11 @@ function Library:_tryCaptureControl(label, activate)
             table.remove(self.QuickBinds, i)
         end
     end
-    table.insert(self.QuickBinds, { Key = key, Label = label, Activate = activate })
+    meta = meta or {}
+    table.insert(self.QuickBinds, {
+        Key = key, Label = label, Activate = activate,
+        Target = meta.Idx, ControlType = meta.Type,
+    })
     if self._refreshQuickBinds then self._refreshQuickBinds() end
     if refreshKeyList then refreshKeyList() end
     self:Notify("Bound [" .. key .. "] to " .. label, 2.5, "success")
@@ -1042,7 +1046,7 @@ local function makeColumn(page, side)
     })
     themed(sc, "ScrollBarImageColor3", "Accent")
     Library._scrolls[sc] = true
-    pad(sc, 7, 6, 0, 22)
+    pad(sc, 7, 8, 7, 22)
     vlist(sc, 12)
     return sc
 end
@@ -1112,7 +1116,7 @@ local function makeGroup(col, title, iconName, tab)
     themed(card, "BackgroundColor3", "Card")
     panel(card)
     local cardCorner = corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1, 0.16)
+    local cardStroke = stroke(card, "Border", 1, 0.14)
     -- Contextual draws the stroke inside the card so no edge gets clipped
     cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     vlist(card, 0)
@@ -1127,20 +1131,20 @@ local function makeGroup(col, title, iconName, tab)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        Size = UDim2.new(1, 0, 0, 42),
+        Size = UDim2.new(1, 0, 0, 40),
         LayoutOrder = 1,
         Parent = card,
     })
     table.insert(Library._edges.headers, header)
 
     local textX = 16
-    local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 44), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
+    local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 40), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
 
-    local chevron = icon(header, "chevron", 10, "TextMuted")
-    chevron.Position = UDim2.new(1, -30, 0.5, -5)
+    local chevron = icon(header, "chevron", 9, "TextMuted")
+    chevron.Position = UDim2.new(1, -26, 0.5, -4.5)
 
     local divider = new("Frame", {
-        BackgroundTransparency = 0.22,
+        BackgroundTransparency = 0.20,
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 1),
         LayoutOrder = 2,
@@ -1157,14 +1161,14 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = false,
         Parent = card,
     })
-    pad(body, 16, 12, 16, 0)
-    vlist(body, 11)
+    pad(body, 16, 11, 16, 0)
+    vlist(body, 10)
     -- Explicit trailing spacer: Roblox's AutomaticSize often ignores bottom
     -- UIPadding, so a real child guarantees space above the outlined border.
     new("Frame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 24),
+        Size = UDim2.new(1, 0, 0, 22),
         LayoutOrder = 100000,
         Parent = body,
     })
@@ -1234,7 +1238,7 @@ function Group:AddButton(opts)
     if type(opts) == "string" then opts = { Text = opts } end
     opts = opts or {}
 
-    local r = newRow(self, 38)
+    local r = newRow(self, 36)
     attachTooltip(r, opts.Tooltip)
 
     local accentKey = opts.Risky and "Risk" or "Accent"
@@ -1278,7 +1282,7 @@ function Group:AddButton(opts)
         local cb = opts.Func or opts.Callback
         if not opts.IgnoreQuickBind and Library:_tryCaptureControl(tostring(b.Text), function()
             if cb then Library:_safe(cb) end
-        end) then return end
+        end, { Type = "Button", Idx = tostring(opts.Text or opts.Name or "Button") }) then return end
         themedTween(b, "BackgroundColor3", accentKey, Anim.Quick)
         task.delay(0.10, function()
             if b.Parent then
@@ -1315,28 +1319,28 @@ function Group:AddToggle(idx, opts)
     local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -60, 1, 0))
 
     local track = new("Frame", {
-        Size = UDim2.fromOffset(42, 22),
-        Position = UDim2.new(1, -42, 0.5, -11),
+        Size = UDim2.fromOffset(40, 21),
+        Position = UDim2.new(1, -40, 0.5, -10.5),
         BorderSizePixel = 0,
         Parent = r,
     })
-    local tc = corner(track, 11)
+    local tc = corner(track, 10.5)
     local trackStroke = stroke(track, "AccentGlow", 1, 1)
     table.insert(Library._edges.controls, { role = "Toggle", corner = tc, stroke = trackStroke, track = track })
 
     local knob = new("Frame", {
-        Size = UDim2.fromOffset(16, 16),
+        Size = UDim2.fromOffset(15, 15),
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = track,
     })
-    corner(knob, 8)
+    corner(knob, 7.5)
 
     local function paint(on)
         themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Quick)
         themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Quick)
         trackStroke.Transparency = on and 0.5 or 1
-        knob.Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3)
+        knob.Position = on and UDim2.new(1, -18, 0.5, -7.5) or UDim2.fromOffset(3, 3)
     end
 
     obj._visual = function(v) paint(v) end
@@ -1350,8 +1354,8 @@ function Group:AddToggle(idx, opts)
     end)
     -- Only the switch itself toggles; clicking the label does nothing
     local hit = new("TextButton", {
-        Size = UDim2.fromOffset(42, 22),
-        Position = UDim2.new(1, -42, 0.5, -11),
+        Size = UDim2.fromOffset(40, 21),
+        Position = UDim2.new(1, -40, 0.5, -10.5),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
@@ -1361,7 +1365,7 @@ function Group:AddToggle(idx, opts)
     hit.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             obj:SetValue(not obj.Value)
-        end) then return end
+        end, { Type = "Toggle", Idx = idx }) then return end
         obj:SetValue(not obj.Value)
     end)
 
@@ -1386,15 +1390,15 @@ function Group:AddSlider(idx, opts)
 
     local obj = newValue("Option", idx, default, opts.Callback)
 
-    local r = newRow(self, 46)
+    local r = newRow(self, 44)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local labelStr = tostring(opts.Text or tostring(idx))
-    textLabel(r, labelStr, "Text", UDim2.new(1, -80, 0, 22))
+    textLabel(r, labelStr, "Text", UDim2.new(1, -76, 0, 21))
 
     local chip = new("TextLabel", {
-        Size = UDim2.fromOffset(66, 22),
-        Position = UDim2.new(1, -66, 0, 0),
+        Size = UDim2.fromOffset(64, 20),
+        Position = UDim2.new(1, -64, 0, 0),
         BorderSizePixel = 0,
         Font = Library.FontMedium,
         TextSize = 12,
@@ -1406,13 +1410,13 @@ function Group:AddSlider(idx, opts)
     stroke(chip, "FieldBorder", 1, 0.4)
 
     local track = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 6),
-        Position = UDim2.fromOffset(0, 34),
+        Size = UDim2.new(1, 0, 0, 5),
+        Position = UDim2.fromOffset(0, 32),
         BorderSizePixel = 0,
         Parent = r,
     })
     themed(track, "BackgroundColor3", "SliderTrack")
-    local stc = corner(track, 3)
+    local stc = corner(track, 2.5)
     local st = stroke(track, "Border", 1, 1)
     table.insert(Library._edges.controls, { role = "Slider", corner = stc, stroke = st, track = track })
 
@@ -1432,19 +1436,19 @@ function Group:AddSlider(idx, opts)
     })
 
     local thumb = new("Frame", {
-        Size = UDim2.fromOffset(16, 16),
+        Size = UDim2.fromOffset(15, 15),
         AnchorPoint = Vector2.new(0.5, 0.5),
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = track,
     })
     themed(thumb, "BackgroundColor3", "Knob")
-    corner(thumb, 8)
+    corner(thumb, 7.5)
     stroke(thumb, "Accent", 2, 0)
 
     local hit = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 22),
-        Position = UDim2.fromOffset(0, 26),
+        Position = UDim2.fromOffset(0, 24),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
@@ -1455,7 +1459,7 @@ function Group:AddSlider(idx, opts)
     local dragging, hovering = false, false
 
     local function growThumb(on)
-        tween(thumb, { Size = on and UDim2.fromOffset(18, 18) or UDim2.fromOffset(16, 16) }, Anim.Quick)
+        tween(thumb, { Size = on and UDim2.fromOffset(17, 17) or UDim2.fromOffset(15, 15) }, Anim.Quick)
         themedTween(chip, "TextColor3", on and "Accent" or "Text", Anim.Quick)
     end
 
@@ -1488,7 +1492,7 @@ function Group:AddSlider(idx, opts)
         if Library:_tryCaptureControl(labelStr, function()
             local mid = (minV + maxV) * 0.5
             obj:SetValue(obj.Value > mid and minV or maxV)
-        end) then return end
+        end, { Type = "Slider", Idx = idx }) then return end
         dragging = true
         growThumb(true)
         setFromX(input.Position.X)
@@ -1969,7 +1973,7 @@ function Group:AddDropdown(idx, opts)
     box.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             if isOpen then closeList() else openList() end
-        end) then return end
+        end, { Type = "Dropdown", Idx = idx }) then return end
         if isOpen then
             closeList()
         else
@@ -2025,14 +2029,14 @@ function Group:AddInput(idx, opts)
     if default == nil then default = "" end
     local obj = newValue("Option", idx, default, opts.Callback)
 
-    local r = newRow(self, 58)
+    local r = newRow(self, 54)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, 0, 0, 18))
 
     local box = new("TextBox", {
-        Size = UDim2.new(1, 0, 0, 32),
-        Position = UDim2.fromOffset(0, 24),
+        Size = UDim2.new(1, 0, 0, 30),
+        Position = UDim2.fromOffset(0, 22),
         BorderSizePixel = 0,
         Text = tostring(default),
         PlaceholderText = opts.Placeholder or "",
@@ -2095,20 +2099,20 @@ function Group:AddColorPicker(idx, opts)
     local default = typeof(opts.Default) == "Color3" and opts.Default or Theme.Accent
     local obj = newValue("Option", idx, default, opts.Callback)
 
-    local r = newRow(self, 28)
+    local r = newRow(self, 26)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -40, 1, 0))
+    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -38, 1, 0))
 
     local swatch = new("TextButton", {
-        Size = UDim2.fromOffset(26, 26),
-        Position = UDim2.new(1, -26, 0.5, -13),
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.new(1, -24, 0.5, -12),
         Text = "",
         AutoButtonColor = false,
         BackgroundColor3 = default,
         BorderSizePixel = 0,
         Parent = r,
     })
-    corner(swatch, 13)
+    corner(swatch, 12)
     stroke(swatch, "Border", 1, 0.2)
 
     local h, s, v = default:ToHSV()
@@ -2280,7 +2284,7 @@ function Group:AddColorPicker(idx, opts)
     swatch.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             if isOpen then closePop() else openPop() end
-        end) then return end
+        end, { Type = "ColorPicker", Idx = idx }) then return end
         if isOpen then
             closePop()
         else
@@ -2443,9 +2447,9 @@ function Library:CreateWindow(config)
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 360 or 940), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 460 or 620), vp.Y - 24)
-    local sideW = isMobile and 64 or 200
+    local width = math.min(config.Width or (isMobile and 340 or 820), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 440 or 560), vp.Y - 24)
+    local sideW = isMobile and 64 or 176
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2493,7 +2497,7 @@ function Library:CreateWindow(config)
     themed(sideRule, "BackgroundColor3", "Border")
 
     local brand = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 60),
+        Size = UDim2.new(1, 0, 0, 56),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2502,7 +2506,7 @@ function Library:CreateWindow(config)
     -- Plain neutral divider (no decorative accent lines)
     local brandRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
-        Position = UDim2.fromOffset(12, 59),
+        Position = UDim2.fromOffset(12, 55),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         Parent = brand,
@@ -2535,9 +2539,9 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local baseSize = isMobile and 9 or 15
+        local baseSize = isMobile and 9 or 14
         local railW = isMobile and 64 or sideW
-        local avail = railW - (isMobile and 8 or 28)
+        local avail = railW - (isMobile and 8 or 24)
         local longest = 0
         for _, w in ipairs(words) do if #w > longest then longest = #w end end
 
@@ -2558,14 +2562,14 @@ function Library:CreateWindow(config)
             charW = measureWidth(brandSize)
             if longest * charW > avail then charW = avail / longest end
         end
-        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 14
+        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 12
 
         local letters = {}
         for i = 1, longest do
             local l = new("TextLabel", {
                 BackgroundTransparency = 1,
                 Size = UDim2.fromOffset(charW + 2, 24),
-                Position = UDim2.fromOffset(startX + (i - 1) * charW, 16),
+                Position = UDim2.fromOffset(startX + (i - 1) * charW, 14),
                 Font = brandFont,
                 TextSize = brandSize,
                 Text = "",
@@ -2580,7 +2584,7 @@ function Library:CreateWindow(config)
         end
         local caret = new("Frame", {
             Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.8),
-            Position = UDim2.fromOffset(startX, 21),
+            Position = UDim2.fromOffset(startX, 19),
             BackgroundTransparency = 0.4,
             BorderSizePixel = 0,
             Parent = brand,
@@ -2604,7 +2608,7 @@ function Library:CreateWindow(config)
                     l.Text = word:sub(i, i)
                     l.Visible = true
                     l.TextTransparency = 0
-                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, 21)
+                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, 19)
                     task.wait(0.055)
                 end
                 for b = 1, 4 do
@@ -2616,7 +2620,7 @@ function Library:CreateWindow(config)
                 for i = #word, 1, -1 do
                     if not alive or Library.Unloaded or not brand.Parent then break end
                     letters[i].Visible = false
-                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, 21)
+                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, 19)
                     task.wait(0.032)
                 end
                 task.wait(0.18)
@@ -2629,12 +2633,12 @@ function Library:CreateWindow(config)
     self._brandRefresh = buildBrandTypewriter
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
-        UDim2.new(1, -24, 0, 12), UDim2.fromOffset(14, 74), 8, Library.FontBold)
+        UDim2.new(1, -24, 0, 12), UDim2.fromOffset(12, 68), 8, Library.FontBold)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -16, 1, -152),
-        Position = UDim2.fromOffset(8, 96),
+        Size = UDim2.new(1, -16, 1, -144),
+        Position = UDim2.fromOffset(8, 88),
         BackgroundTransparency = 1,
         ZIndex = 2,
         Parent = sidebar,
@@ -2693,22 +2697,22 @@ function Library:CreateWindow(config)
 
     local topBar = new("Frame", {
         Name = "Header",
-        Size = UDim2.new(1, 0, 0, 56),
+        Size = UDim2.new(1, 0, 0, 54),
         BackgroundTransparency = 1,
         ZIndex = 5,
         Parent = main,
     })
 
     local pageSub = textLabel(topBar, "HOLLOWOODZ  /  CONTROL", "TextMuted",
-        UDim2.new(1, -120, 0, 11), UDim2.fromOffset(20, 8), 9, Library.FontMedium)
+        UDim2.new(1, -110, 0, 11), UDim2.fromOffset(18, 7), 9, Library.FontMedium)
     pageSub.ZIndex = 6
     local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
-        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(20, 23), 16, Library.FontBold)
+        UDim2.new(1, -110, 0, 22), UDim2.fromOffset(18, 21), 16, Library.FontBold)
     pageTitle.ZIndex = 6
 
     local topRule = new("Frame", {
         Size = UDim2.new(1, -36, 0, 1),
-        Position = UDim2.fromOffset(18, 55),
+        Position = UDim2.fromOffset(18, 53),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2718,9 +2722,9 @@ function Library:CreateWindow(config)
 
     local function windowButton(glyph, offset, hoverKey, tip)
         local btn = new("TextButton", {
-            Size = UDim2.fromOffset(28, 28),
+            Size = UDim2.fromOffset(26, 26),
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, offset, 0, 14),
+            Position = UDim2.new(1, offset, 0, 13),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
@@ -2751,14 +2755,14 @@ function Library:CreateWindow(config)
         return btn
     end
 
-    local closeBtn = windowButton("close", -14, "Risk", "Unload")
-    local minBtn = windowButton("minus", -46, "CardHover", "Minimize")
-    local setBtn = windowButton("sliders", -78, "CardHover", "Settings")
+    local closeBtn = windowButton("close", -12, "Risk", "Unload")
+    local minBtn = windowButton("minus", -40, "CardHover", "Minimize")
+    local setBtn = windowButton("sliders", -68, "CardHover", "Settings")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
-        Size = UDim2.new(1, -36, 1, -74),
-        Position = UDim2.fromOffset(18, 64),
+        Size = UDim2.new(1, -36, 1, -70),
+        Position = UDim2.fromOffset(18, 62),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = main,
@@ -3107,7 +3111,6 @@ function Library:CreateWindow(config)
     -- Let the caller add their tabs first, then append Settings at the bottom.
     task.defer(function()
         if not self.Unloaded and not window._settingsBuilt and not config.NoAutoBuilder then
-            self:BuildCustomizeSection(window)
             self:BuildSettingsSection(window)
             self:TryAutoLoad()
         end
@@ -3277,41 +3280,41 @@ refreshKeyList = function()
     end
     table.clear(Library._keyListRows)
 
+    local function addRow(name, key, mode, textKey, tip)
+        local rowFrame = new("Frame", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 20),
+            LayoutOrder = (#Library._keyListRows + 1),
+            Parent = keyListRowsFolder,
+        })
+        local nameL = textLabel(rowFrame, name, textKey or "TextDim",
+            UDim2.new(1, -106, 1, 0), UDim2.fromOffset(0, 0), 11)
+        nameL.TextTruncate = Enum.TextTruncate.AtEnd
+        if tip then attachTooltip(nameL, tip) end
+        local keyL = textLabel(rowFrame, string.format("[%s]", tostring(key)), "Accent",
+            UDim2.new(0, 56, 1, 0), UDim2.new(1, -102, 0, 0), 11, Library.FontBold)
+        keyL.TextXAlignment = Enum.TextXAlignment.Right
+        local modeL = textLabel(rowFrame, mode, "TextMuted",
+            UDim2.new(0, 40, 1, 0), UDim2.new(1, -40, 0, 0), 9)
+        modeL.TextXAlignment = Enum.TextXAlignment.Right
+        table.insert(Library._keyListRows, rowFrame)
+    end
+
     local count = 0
     for _, kp in ipairs(Library.Keybinds) do
         if kp.Value ~= "None" then
             count = count + 1
-            local rowFrame = new("Frame", {
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 18),
-                LayoutOrder = count,
-                Parent = keyListRowsFolder,
-            })
-            local nameL = textLabel(rowFrame, kp.Label or kp.Idx, kp.State and "Text" or "TextMuted", UDim2.new(1, -90, 1, 0), nil, 12)
-            local keyL = textLabel(rowFrame, string.format("[%s]", tostring(kp.Value)), "Accent", UDim2.new(0, 50, 1, 0), UDim2.new(1, -86, 0, 0), 11, Library.FontBold)
-            keyL.TextXAlignment = Enum.TextXAlignment.Right
-            local modeL = textLabel(rowFrame, kp.Mode, "TextMuted", UDim2.new(0, 32, 1, 0), UDim2.new(1, -32, 0, 0), 10)
-            modeL.TextXAlignment = Enum.TextXAlignment.Right
-            table.insert(Library._keyListRows, rowFrame)
+            addRow(kp.Label or kp.Idx, kp.Value, kp.Mode,
+                kp.State and "Text" or "TextDim",
+                "KeyPicker: " .. tostring(kp.Idx))
         end
     end
     for _, qb in ipairs(Library.QuickBinds) do
         count = count + 1
-        local rowFrame = new("Frame", {
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 18),
-            LayoutOrder = count,
-            Parent = keyListRowsFolder,
-        })
-        textLabel(rowFrame, qb.Label or "Quick bind", "Text",
-            UDim2.new(1, -90, 1, 0), nil, 12)
-        local keyL = textLabel(rowFrame, string.format("[%s]", tostring(qb.Key)), "Accent",
-            UDim2.new(0, 50, 1, 0), UDim2.new(1, -86, 0, 0), 11, Library.FontBold)
-        keyL.TextXAlignment = Enum.TextXAlignment.Right
-        local modeL = textLabel(rowFrame, "Bind", "TextMuted",
-            UDim2.new(0, 32, 1, 0), UDim2.new(1, -32, 0, 0), 10)
-        modeL.TextXAlignment = Enum.TextXAlignment.Right
-        table.insert(Library._keyListRows, rowFrame)
+        local target = qb.Target and (tostring(qb.ControlType or "Control") .. " · " .. tostring(qb.Target))
+            or (qb.Label or "Quick bind")
+        addRow(target, qb.Key, "Quick", "Text",
+            "Quick bind [" .. tostring(qb.Key) .. "] → " .. target)
     end
     keyListFrame.Visible = Library._keyListEnabled and count > 0
 end
@@ -3324,7 +3327,7 @@ function Library:ShowKeybindList(enabled)
         keyListFrame = new("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -16, 0.5, 0),
-            Size = UDim2.fromOffset(190, 36),
+            Size = UDim2.fromOffset(240, 36),
             AutomaticSize = Enum.AutomaticSize.Y,
             BorderSizePixel = 0,
             Visible = false,
@@ -3525,8 +3528,8 @@ function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
     local vp = viewport()
-    w = math.clamp(math.floor(tonumber(w) or 940), 320, math.max(320, math.floor(vp.X - 24)))
-    h = math.clamp(math.floor(tonumber(h) or 620), 260, math.max(260, math.floor(vp.Y - 24)))
+    w = math.clamp(math.floor(tonumber(w) or 820), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 560), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3536,7 +3539,7 @@ end
 function Library:SetSidebarWidth(sw)
     local win = self.Window
     if not win then return end
-    sw = math.clamp(math.floor(tonumber(sw) or 200), 120, 320)
+    sw = math.clamp(math.floor(tonumber(sw) or 176), 120, 320)
     win._sidebar.Size = UDim2.new(0, sw, 1, 0)
     win._main.Size = UDim2.new(1, -sw, 1, 0)
     win._main.Position = UDim2.fromOffset(sw, 0)
@@ -3548,8 +3551,8 @@ function Library:ResetCustomization()
     self:SetTextScale(1)
     self:SetSpacingScale(1)
     self:SetPanelTransparency(0)
-    self:SetWindowSize(940, 620)
-    self:SetSidebarWidth(200)
+    self:SetWindowSize(820, 560)
+    self:SetSidebarWidth(176)
     self:applyBuilderOptions({
         Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
@@ -5790,7 +5793,7 @@ function Library:BuildSettingsSection(target)
             corner(row, Radius.Control)
             textLabel(row, "[" .. b.Key .. "]", "Accent",
                 UDim2.new(0, 84, 1, 0), UDim2.fromOffset(8, 0), 10, Library.FontBold)
-            local nameLbl = textLabel(row, b.Label, "Text",
+            local nameLbl = textLabel(row, b.Target and (b.ControlType .. " · " .. b.Target) or b.Label, "Text",
                 UDim2.new(1, -118, 1, 0), UDim2.fromOffset(94, 0), 11)
             nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
