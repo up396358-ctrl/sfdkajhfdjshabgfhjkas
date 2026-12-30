@@ -43,11 +43,11 @@ end
 -- THEME (matched to reference dashboard)
 --------------------------------------------------------------------
 local Theme = {
-    Background       = Color3.fromRGB(12, 12, 17),
-    Sidebar          = Color3.fromRGB(15, 15, 22),
-    Main             = Color3.fromRGB(16, 16, 23),
-    Card             = Color3.fromRGB(22, 22, 31),
-    CardHover        = Color3.fromRGB(28, 28, 40),
+    Background       = Color3.fromRGB(11, 11, 16),
+    Sidebar          = Color3.fromRGB(14, 14, 20),
+    Main             = Color3.fromRGB(15, 15, 22),
+    Card             = Color3.fromRGB(24, 24, 34),
+    CardHover        = Color3.fromRGB(30, 30, 42),
     CardBorder       = Color3.fromRGB(58, 48, 98),
     Accent           = Color3.fromRGB(139, 92, 255),
     AccentHover      = Color3.fromRGB(165, 125, 255),
@@ -327,8 +327,8 @@ function Library:Notify(text, duration, kind)
         ClipsDescendants = true,
         Parent = holder,
     })
-    Corner(card, 12)
-    local cardStroke = Stroke(card, accent, 1, 0.35)
+    Corner(card, 14)
+    local cardStroke = Stroke(card, accent, 1.2, 0.32)
     Padding(card, 14, 12, 14, 12)
 
     local bar = Create("Frame", {
@@ -498,9 +498,9 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 120,
         Parent = parent,
     })
-    Corner(panel, 12)
-    Stroke(panel, Theme.Accent, 1, 0.3)
-    Padding(panel, 10, 10, 10, 10)
+    Corner(panel, 16)
+    Stroke(panel, Theme.Accent, 1.2, 0.28)
+    Padding(panel, 12, 12, 12, 12)
 
     local title = Create("TextLabel", {
         BackgroundTransparency = 1,
@@ -790,6 +790,17 @@ function Library:CreateWindow(config)
         ZIndex = 3,
         Parent = Sidebar,
     })
+    -- Soft vertical divider between sidebar and content
+    local sideDiv = Create("Frame", {
+        BackgroundColor3 = Theme.CardBorder,
+        BackgroundTransparency = 0.55,
+        BorderSizePixel = 0,
+        Size = UDim2.new(0, 1, 1, -24),
+        Position = UDim2.new(1, -1, 0, 12),
+        ZIndex = 4,
+        Parent = Sidebar,
+    })
+    Library:AddToRegistry(sideDiv, { BackgroundColor3 = "CardBorder" })
 
     -- Logo row (horizontal: badge + brand) — matches reference
     local LogoRow = Create("Frame", {
@@ -852,7 +863,8 @@ function Library:CreateWindow(config)
         ZIndex = 4,
         Parent = Sidebar,
     })
-    ListLayout(TabList, 5, nil, Enum.HorizontalAlignment.Center)
+    ListLayout(TabList, 6, nil, Enum.HorizontalAlignment.Center)
+    Padding(TabList, 2, 2, 2, 2)
 
     -- Status footer
     local StatusRow = Create("Frame", {
@@ -1068,13 +1080,13 @@ function Library:CreateWindow(config)
         local Float = Create("Frame", {
             Name = "FloatControls",
             BackgroundColor3 = Theme.Card,
-            Size = UDim2.fromOffset(148, 34),
-            Position = UDim2.new(1, -162, 1, -52),
+            Size = UDim2.fromOffset(152, 36),
+            Position = UDim2.new(1, -166, 1, -54),
             ZIndex = 50,
             Parent = ScreenGui,
         })
-        Corner(Float, 17)
-        Stroke(Float, Theme.Accent, 1, 0.4)
+        Corner(Float, 18)
+        Stroke(Float, Theme.Accent, 1.2, 0.35)
         local toggleTxt = Create("TextButton", {
             BackgroundTransparency = 1,
             Size = UDim2.new(0.5, 0, 1, 0),
@@ -1197,8 +1209,8 @@ function Library:CreateWindow(config)
             local scroll = Create("ScrollingFrame", {
                 Name = side,
                 BackgroundTransparency = 1,
-                Size = UDim2.new(0.5, -6, 1, 0),
-                Position = side == "Right" and UDim2.new(0.5, 6, 0, 0) or UDim2.fromOffset(0, 0),
+                Size = UDim2.new(0.5, -7, 1, 0),
+                Position = side == "Right" and UDim2.new(0.5, 7, 0, 0) or UDim2.fromOffset(0, 0),
                 ScrollBarThickness = isMobile and 0 or 3,
                 ScrollBarImageColor3 = Theme.Accent,
                 ScrollBarImageTransparency = 0.45,
@@ -1208,8 +1220,8 @@ function Library:CreateWindow(config)
                 ZIndex = 4,
                 Parent = page,
             })
-            ListLayout(scroll, 10)
-            Padding(scroll, 0, 0, 4, 12)
+            ListLayout(scroll, 12)
+            Padding(scroll, 0, 2, 4, 14)
             return scroll
         end
 
@@ -1236,9 +1248,9 @@ function Library:CreateWindow(config)
             page.Visible = true
             page.Position = UDim2.fromOffset(0, 8)
             Spring(page, { Position = UDim2.fromOffset(0, 0) }, 0.25)
-            Tween(btn, { BackgroundTransparency = 0, BackgroundColor3 = Theme.Accent }, 0.16)
-            Tween(iconLbl, { TextColor3 = Theme.Text }, 0.16)
-            Tween(nameLbl, { TextColor3 = Theme.Text }, 0.16)
+            Tween(btn, { BackgroundTransparency = 0, BackgroundColor3 = Theme.Accent }, 0.18)
+            Tween(iconLbl, { TextColor3 = Color3.new(1, 1, 1) }, 0.18)
+            Tween(nameLbl, { TextColor3 = Color3.new(1, 1, 1) }, 0.18)
             Window.ActiveTab = Tab
         end
         Tab._activate = activate
@@ -1308,13 +1320,13 @@ function Library:CreateWindow(config)
             })
             local accentBar = Create("Frame", {
                 BackgroundColor3 = Theme.Accent,
-                Size = UDim2.fromOffset(3, 12),
-                Position = UDim2.fromOffset(0, 4),
+                Size = UDim2.fromOffset(3, 14),
+                Position = UDim2.fromOffset(0, 3),
                 BorderSizePixel = 0,
                 ZIndex = 7,
                 Parent = header,
             })
-            Corner(accentBar, 2)
+            Corner(accentBar, 3)
             Library:AddToRegistry(accentBar, { BackgroundColor3 = "Accent" })
 
             Create("TextLabel", {
@@ -1581,8 +1593,8 @@ function Library:CreateWindow(config)
 
                 local chip = Create("TextLabel", {
                     BackgroundColor3 = Theme.Field,
-                    Size = UDim2.fromOffset(54, 20),
-                    Position = UDim2.new(1, -54, 0, 0),
+                    Size = UDim2.fromOffset(56, 22),
+                    Position = UDim2.new(1, -56, 0, -1),
                     Font = Library.FontMedium,
                     TextSize = 11,
                     TextColor3 = Theme.Text,
@@ -1590,8 +1602,8 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(chip, 10)
-                Stroke(chip, Theme.FieldBorder, 1, 0.5)
+                Corner(chip, 11)
+                Stroke(chip, Theme.Accent, 1, 0.72)
 
                 local track = Create("Frame", {
                     BackgroundColor3 = Theme.SliderTrack,
@@ -1721,16 +1733,24 @@ function Library:CreateWindow(config)
                 Corner(box, 12)
                 local boxStroke = Stroke(box, Theme.FieldBorder, 1, 0.45)
 
-                local arrow = Create("TextLabel", {
-                    BackgroundTransparency = 1,
-                    Size = UDim2.fromOffset(18, 18),
-                    Position = UDim2.new(1, -22, 0.5, -9),
-                    Font = Library.FontBold,
-                    TextSize = 11,
-                    TextColor3 = Theme.TextMuted,
-                    Text = "▾",
+                local arrowHold = Create("Frame", {
+                    BackgroundColor3 = Theme.SliderTrack,
+                    BackgroundTransparency = 0.35,
+                    Size = UDim2.fromOffset(20, 20),
+                    Position = UDim2.new(1, -24, 0.5, -10),
                     ZIndex = 10,
                     Parent = box,
+                })
+                Corner(arrowHold, 7)
+                local arrow = Create("TextLabel", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.fromScale(1, 1),
+                    Font = Library.FontBold,
+                    TextSize = 10,
+                    TextColor3 = Theme.TextSecondary,
+                    Text = "▾",
+                    ZIndex = 11,
+                    Parent = arrowHold,
                 })
 
                 local drop = Create("Frame", {
@@ -1811,7 +1831,7 @@ function Library:CreateWindow(config)
                                 end)
                                 r.Size = UDim2.new(1, 0, 0, baseH)
                                 r.ZIndex = 1
-                                Tween(arrow, { Rotation = 0 }, 0.15)
+                                Tween(arrowHold, { Rotation = 0 }, 0.15)
                             end
                             refreshBox()
                         end)
@@ -1835,7 +1855,7 @@ function Library:CreateWindow(config)
                         Spring(drop, { Size = UDim2.new(0.62, 0, 0, h) }, 0.2)
                         r.Size = UDim2.new(1, 0, 0, baseH + h + 8)
                         r.ZIndex = 90
-                        Tween(arrow, { Rotation = 180 }, 0.15)
+                        Tween(arrowHold, { Rotation = 180 }, 0.15)
                         Tween(boxStroke, { Color = Theme.Accent, Transparency = 0.2 }, 0.12)
                     else
                         Spring(drop, { Size = UDim2.new(0.62, 0, 0, 0) }, 0.15)
@@ -1844,7 +1864,7 @@ function Library:CreateWindow(config)
                         end)
                         r.Size = UDim2.new(1, 0, 0, baseH)
                         r.ZIndex = 1
-                        Tween(arrow, { Rotation = 0 }, 0.15)
+                        Tween(arrowHold, { Rotation = 0 }, 0.15)
                         Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12)
                     end
                 end)
@@ -2113,8 +2133,8 @@ function Library:BuildSettingsPanel(window)
         ZIndex = 100,
         Parent = parent,
     })
-    Corner(panel, 14)
-    Stroke(panel, Theme.Accent, 1, 0.3)
+    Corner(panel, 18)
+    Stroke(panel, Theme.Accent, 1.2, 0.28)
     Library:MakeDraggable(panel, panel)
 
     local top = Create("Frame", {
