@@ -69,6 +69,22 @@ local Theme = {
     Shadow           = Color3.fromRGB(0, 0, 0),
 }
 
+local RADIUS = {
+    Window   = 22,
+    Card     = 18,
+    Control  = 14,
+    Pill     = 999,
+    Tab      = 14,
+    Small    = 10,
+    Tiny     = 8,
+}
+
+local function T(key, fallback)
+    local th = Theme or (Library and Library.Theme)
+    if th and th[key] ~= nil then return th[key] end
+    return fallback
+end
+
 local Library = {
     Theme              = Theme,
     AccentColor        = Theme.Accent,
@@ -314,20 +330,21 @@ function Library:Notify(text, duration, kind)
     duration = duration or 3
     kind = kind or "info"
 
-    local accent = Theme.Accent
-    if kind == "error" or kind == "risk" then accent = Theme.Risk
-    elseif kind == "success" then accent = Theme.Success
-    elseif kind == "warning" then accent = Theme.Warning end
+    local accent = ((Theme and Theme.Accent) or Color3.fromRGB(139,92,255))
+    if kind == "error" or kind == "risk" then accent = ((Theme and Theme.Risk) or Color3.fromRGB(255,72,92))
+    elseif kind == "success" then accent = ((Theme and Theme.Success) or Color3.fromRGB(78,210,132))
+    elseif kind == "warning" then accent = ((Theme and Theme.Warning) or Color3.fromRGB(255,190,60)) end
 
+    local cardColor = (Theme and Theme.Card) or Color3.fromRGB(24, 24, 34)
     local card = Create("Frame", {
-        BackgroundColor3 = Theme.Card,
+        BackgroundColor3 = cardColor,
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         ClipsDescendants = true,
         Parent = holder,
     })
-    Corner(card, RADIUS.Card - 2)
+    Corner(card, 16)
     local cardStroke = Stroke(card, accent, 1.2, 0.32)
     Padding(card, 14, 12, 14, 12)
 
@@ -346,7 +363,7 @@ function Library:Notify(text, duration, kind)
         AutomaticSize = Enum.AutomaticSize.Y,
         Font = Library.FontMedium,
         TextSize = 13,
-        TextColor3 = Theme.Text,
+        TextColor3 = (Theme and Theme.Text) or Color3.fromRGB(245, 245, 252),
         TextTransparency = 1,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextWrapped = true,
@@ -446,15 +463,7 @@ end
 --------------------------------------------------------------------
 -- PREMIUM SHAPE HELPERS (no sharp corners, stroke-safe padding)
 --------------------------------------------------------------------
-local RADIUS = {
-    Window   = 22,
-    Card     = 18,
-    Control  = 14,
-    Pill     = 999, -- full pill via height/2 pattern
-    Tab      = 14,
-    Small    = 10,
-    Tiny     = 8,
-}
+-- RADIUS is defined near Theme at top of file
 
 local function FullRound(parent)
     -- Fully circular / pill: radius large enough for height
@@ -1942,6 +1951,7 @@ function Library:CreateWindow(config)
                 Padding(dropScroll, 4, 4, 4, 4)
 
                 local open = false
+                local closeDrop, openDrop -- forward declare for item handlers
 
                 local function refreshBox()
                     if multi then
@@ -1986,50 +1996,70 @@ function Library:CreateWindow(config)
                                 obj:SetValue(map)
                             else
                                 obj:SetValue(val)
-                                open = false
-                                Spring(drop, { Size = UDim2.new(0.62, 0, 0, 0) }, 0.15)
-                                task.delay(0.15, function()
-                                    if drop then drop.Visible = false end
-                                end)
-                                r.Size = UDim2.new(1, 0, 0, baseH)
-                                r.ZIndex = 1
-                                Tween(arrowHold, { Rotation = 0 }, 0.15)
+                                closeDrop()
                             end
                             refreshBox()
                         end)
                     end
                 end
-                buildItems()
-
                 obj._visual = refreshBox
                 function obj:SetValues(list)
                     values = list or {}
                     buildItems()
                 end
 
+                function closeDrop()
+                    if not open then return end
+                    open = false
+                    Spring(drop, { Size = UDim2.new(0.62, 0, 0, 0) }, 0.14)
+                    task.delay(0.14, function()
+                        if drop and drop.Parent then drop.Visible = false end
+                    end)
+                    r.Size = UDim2.new(1, 0, 0, baseH)
+                    r.ZIndex = 1
+                    if wrap then wrap.ZIndex = 5 end
+                    pcall(function() Tween(arrowHold, { Rotation = 0 }, 0.12) end)
+                    pcall(function() Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12) end)
+                end
+
+                function openDrop()
+                    if open then return end
+                    open = true
+                    local count = math.min(6, math.max(#values, 1))
+                    local h = count * 28 + 12
+                    drop.Visible = true
+                    drop.Size = UDim2.new(0.62, 0, 0, 0)
+                    Spring(drop, { Size = UDim2.new(0.62, 0, 0, h) }, 0.18)
+                    r.Size = UDim2.new(1, 0, 0, baseH + h + 10)
+                    r.ZIndex = 120
+                    if wrap then wrap.ZIndex = 120 end
+                    pcall(function() Tween(arrowHold, { Rotation = 180 }, 0.12) end)
+                    pcall(function() Tween(boxStroke, { Color = Theme.Accent, Transparency = 0.15 }, 0.12) end)
+                end
+
                 box.MouseButton1Click:Connect(function()
-                    open = not open
-                    if open then
-                        local count = math.min(6, math.max(#values, 1))
-                        local h = count * 28 + 10
-                        drop.Visible = true
-                        drop.Size = UDim2.new(0.62, 0, 0, 0)
-                        Spring(drop, { Size = UDim2.new(0.62, 0, 0, h) }, 0.2)
-                        r.Size = UDim2.new(1, 0, 0, baseH + h + 8)
-                        r.ZIndex = 90
-                        Tween(arrowHold, { Rotation = 180 }, 0.15)
-                        Tween(boxStroke, { Color = Theme.Accent, Transparency = 0.2 }, 0.12)
-                    else
-                        Spring(drop, { Size = UDim2.new(0.62, 0, 0, 0) }, 0.15)
-                        task.delay(0.15, function()
-                            if drop then drop.Visible = false end
-                        end)
-                        r.Size = UDim2.new(1, 0, 0, baseH)
-                        r.ZIndex = 1
-                        Tween(arrowHold, { Rotation = 0 }, 0.15)
-                        Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12)
-                    end
+                    if open then closeDrop() else openDrop() end
                 end)
+
+                -- click-away close
+                Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
+                    if not open then return end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1
+                        or input.UserInputType == Enum.UserInputType.Touch then
+                        task.defer(function()
+                            if not open then return end
+                            local pos = input.Position
+                            local dpos, dsize = drop.AbsolutePosition, drop.AbsoluteSize
+                            local bpos, bsize = box.AbsolutePosition, box.AbsoluteSize
+                            local inDrop = pos.X >= dpos.X and pos.X <= dpos.X + dsize.X and pos.Y >= dpos.Y and pos.Y <= dpos.Y + dsize.Y
+                            local inBox = pos.X >= bpos.X and pos.X <= bpos.X + bsize.X and pos.Y >= bpos.Y and pos.Y <= bpos.Y + bsize.Y
+                            if not inDrop and not inBox then closeDrop() end
+                        end)
+                    end
+                end))
+
+                -- Build after closeDrop/openDrop exist
+                buildItems()
 
                 registerSearch("Dropdown", text, Tab, box)
                 return obj
@@ -2619,5 +2649,2137 @@ Library.ThemeManager = {
     SetFolder = function(_, folder) end,
     ApplyToTab = function(_, tab) end,
 }
+
+
+--------------------------------------------------------------------
+-- THEME PRESETS
+--------------------------------------------------------------------
+Library.ThemePresets = {
+    Default = {
+        Background = Color3.fromRGB(11, 11, 16),
+        Sidebar = Color3.fromRGB(14, 14, 20),
+        Main = Color3.fromRGB(15, 15, 22),
+        Card = Color3.fromRGB(24, 24, 34),
+        CardHover = Color3.fromRGB(30, 30, 42),
+        CardBorder = Color3.fromRGB(58, 48, 98),
+        Accent = Color3.fromRGB(139, 92, 255),
+        Text = Color3.fromRGB(245, 245, 252),
+        TextSecondary = Color3.fromRGB(155, 155, 178),
+        TextMuted = Color3.fromRGB(105, 105, 128),
+        ToggleOn = Color3.fromRGB(139, 92, 255),
+        ToggleOff = Color3.fromRGB(48, 48, 64),
+        Field = Color3.fromRGB(18, 18, 26),
+        FieldBorder = Color3.fromRGB(64, 58, 102),
+        SliderTrack = Color3.fromRGB(38, 38, 54),
+        SliderFill = Color3.fromRGB(139, 92, 255),
+        Risk = Color3.fromRGB(255, 72, 92),
+        Success = Color3.fromRGB(78, 210, 132),
+    },
+    Midnight = {
+        Background = Color3.fromRGB(8, 10, 18),
+        Sidebar = Color3.fromRGB(10, 12, 22),
+        Main = Color3.fromRGB(12, 14, 24),
+        Card = Color3.fromRGB(18, 22, 36),
+        CardHover = Color3.fromRGB(24, 28, 44),
+        CardBorder = Color3.fromRGB(40, 60, 110),
+        Accent = Color3.fromRGB(80, 140, 255),
+        Text = Color3.fromRGB(240, 244, 255),
+        TextSecondary = Color3.fromRGB(150, 165, 200),
+        TextMuted = Color3.fromRGB(100, 115, 150),
+        ToggleOn = Color3.fromRGB(80, 140, 255),
+        ToggleOff = Color3.fromRGB(40, 48, 70),
+        Field = Color3.fromRGB(14, 18, 30),
+        FieldBorder = Color3.fromRGB(50, 70, 120),
+        SliderTrack = Color3.fromRGB(30, 40, 60),
+        SliderFill = Color3.fromRGB(80, 140, 255),
+        Risk = Color3.fromRGB(255, 90, 100),
+        Success = Color3.fromRGB(70, 220, 160),
+    },
+    Crimson = {
+        Background = Color3.fromRGB(14, 10, 12),
+        Sidebar = Color3.fromRGB(18, 12, 14),
+        Main = Color3.fromRGB(20, 14, 16),
+        Card = Color3.fromRGB(30, 20, 24),
+        CardHover = Color3.fromRGB(40, 26, 30),
+        CardBorder = Color3.fromRGB(90, 40, 50),
+        Accent = Color3.fromRGB(255, 70, 90),
+        Text = Color3.fromRGB(255, 240, 242),
+        TextSecondary = Color3.fromRGB(190, 150, 160),
+        TextMuted = Color3.fromRGB(130, 100, 110),
+        ToggleOn = Color3.fromRGB(255, 70, 90),
+        ToggleOff = Color3.fromRGB(55, 40, 45),
+        Field = Color3.fromRGB(22, 16, 18),
+        FieldBorder = Color3.fromRGB(100, 50, 60),
+        SliderTrack = Color3.fromRGB(45, 30, 35),
+        SliderFill = Color3.fromRGB(255, 70, 90),
+        Risk = Color3.fromRGB(255, 120, 80),
+        Success = Color3.fromRGB(100, 220, 140),
+    },
+    Forest = {
+        Background = Color3.fromRGB(10, 14, 12),
+        Sidebar = Color3.fromRGB(12, 18, 14),
+        Main = Color3.fromRGB(14, 20, 16),
+        Card = Color3.fromRGB(20, 30, 24),
+        CardHover = Color3.fromRGB(26, 38, 30),
+        CardBorder = Color3.fromRGB(40, 80, 55),
+        Accent = Color3.fromRGB(70, 200, 120),
+        Text = Color3.fromRGB(240, 255, 245),
+        TextSecondary = Color3.fromRGB(150, 190, 165),
+        TextMuted = Color3.fromRGB(100, 130, 110),
+        ToggleOn = Color3.fromRGB(70, 200, 120),
+        ToggleOff = Color3.fromRGB(40, 55, 45),
+        Field = Color3.fromRGB(16, 24, 18),
+        FieldBorder = Color3.fromRGB(50, 90, 65),
+        SliderTrack = Color3.fromRGB(35, 50, 40),
+        SliderFill = Color3.fromRGB(70, 200, 120),
+        Risk = Color3.fromRGB(255, 100, 90),
+        Success = Color3.fromRGB(90, 230, 150),
+    },
+}
+
+function Library:ApplyThemePreset(name)
+    local preset = self.ThemePresets[name]
+    if not preset then return false end
+    for k, v in pairs(preset) do
+        if Theme[k] ~= nil then
+            Theme[k] = v
+        end
+        if k == "Accent" then
+            self.AccentColor = v
+            Theme.ToggleOn = v
+            Theme.SliderFill = v
+            Theme.AccentHover = v
+            Theme.AccentGlow = v
+        end
+        if k == "Text" then
+            self.FontColor = v
+            self.ElementTextColor = v
+        end
+        if k == "CardBorder" then
+            self.OutlineColor = v
+        end
+        if k == "Background" then
+            self.BackgroundColor = v
+        end
+    end
+    self:UpdateColorsUsingRegistry()
+    return true
+end
+
+--------------------------------------------------------------------
+-- ANIMATION CURVES & PRESETS
+--------------------------------------------------------------------
+Library.Anim = {
+    Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Normal = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Soft = TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+    Spring = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    In = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+}
+
+function Library:Tween(obj, props, info)
+    info = info or self.Anim.Normal
+    if typeof(info) == "number" then
+        info = TweenInfo.new(info, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    end
+    local t = TweenService:Create(obj, info, props)
+    t:Play()
+    return t
+end
+
+function Library:FadeIn(obj, duration)
+    if obj:IsA("GuiObject") then
+        obj.Visible = true
+        local goal = {}
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+            obj.TextTransparency = 1
+            goal.TextTransparency = 0
+        end
+        if obj.BackgroundTransparency < 1 then
+            local target = obj.BackgroundTransparency
+            obj.BackgroundTransparency = 1
+            goal.BackgroundTransparency = target
+        end
+        return self:Tween(obj, goal, duration or 0.2)
+    end
+end
+
+function Library:FadeOut(obj, duration, destroy)
+    if not obj or not obj.Parent then return end
+    local goal = {}
+    if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+        goal.TextTransparency = 1
+    end
+    goal.BackgroundTransparency = 1
+    local t = self:Tween(obj, goal, duration or 0.2)
+    if destroy then
+        t.Completed:Connect(function()
+            pcall(function() obj:Destroy() end)
+        end)
+    end
+    return t
+end
+
+function Library:PopIn(obj)
+    if not obj then return end
+    local original = obj.Size
+    obj.Size = UDim2.new(original.X.Scale, original.X.Offset * 0.92, original.Y.Scale, original.Y.Offset * 0.92)
+    return self:Tween(obj, { Size = original }, self.Anim.Spring)
+end
+
+--------------------------------------------------------------------
+-- FLAG / CONFIG SERIALIZATION
+--------------------------------------------------------------------
+function Library:GetFlags()
+    local flags = {}
+    for k, v in pairs(self.Flags) do
+        flags[k] = v
+    end
+    for idx, obj in pairs(Toggles) do
+        flags[idx] = obj.Value
+    end
+    for idx, obj in pairs(Options) do
+        local v = obj.Value
+        if typeof(v) == "Color3" then
+            flags[idx] = { __color = true, R = v.R, G = v.G, B = v.B }
+        else
+            flags[idx] = v
+        end
+    end
+    return flags
+end
+
+function Library:SetFlags(flags)
+    if type(flags) ~= "table" then return end
+    for idx, value in pairs(flags) do
+        if type(value) == "table" and value.__color then
+            value = Color3.new(value.R or 0, value.G or 0, value.B or 0)
+        end
+        if Toggles[idx] then
+            Toggles[idx]:SetValue(value, true)
+        elseif Options[idx] then
+            Options[idx]:SetValue(value, true)
+        end
+        self.Flags[idx] = value
+    end
+end
+
+function Library:FlagsToJSON()
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(self:GetFlags())
+    end)
+    return ok and encoded or "{}"
+end
+
+function Library:FlagsFromJSON(json)
+    local ok, decoded = pcall(function()
+        return HttpService:JSONDecode(json)
+    end)
+    if ok and type(decoded) == "table" then
+        self:SetFlags(decoded)
+        return true
+    end
+    return false
+end
+
+function Library:SaveFlagsToFile(fileName)
+    if not writefile then return false end
+    local ok = pcall(function()
+        writefile(fileName, self:FlagsToJSON())
+    end)
+    return ok
+end
+
+function Library:LoadFlagsFromFile(fileName)
+    if not readfile or not isfile then return false end
+    local ok, data = pcall(function()
+        if isfile(fileName) then
+            return readfile(fileName)
+        end
+    end)
+    if ok and data then
+        return self:FlagsFromJSON(data)
+    end
+    return false
+end
+
+--------------------------------------------------------------------
+-- CONNECTION / LIFECYCLE MANAGER
+--------------------------------------------------------------------
+function Library:Connect(signal, fn)
+    if not signal or not fn then return end
+    local conn = signal:Connect(fn)
+    self:GiveSignal(conn)
+    return conn
+end
+
+function Library:DisconnectAll()
+    for _, conn in ipairs(self.Connections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(self.Connections)
+end
+
+function Library:IsLoaded()
+    return not self.Unloaded
+end
+
+function Library:GetToggle(idx)
+    return Toggles[tostring(idx)]
+end
+
+function Library:GetOption(idx)
+    return Options[tostring(idx)]
+end
+
+function Library:SetToggle(idx, value, silent)
+    local t = Toggles[tostring(idx)]
+    if t then t:SetValue(value, silent) end
+end
+
+function Library:SetOption(idx, value, silent)
+    local o = Options[tostring(idx)]
+    if o then o:SetValue(value, silent) end
+end
+
+--------------------------------------------------------------------
+-- UTILITY: color helpers, lerp, clamp, deep copy
+--------------------------------------------------------------------
+function Library:Lerp(a, b, t)
+    return a + (b - a) * t
+end
+
+function Library:LerpColor(c1, c2, t)
+    return Color3.new(
+        self:Lerp(c1.R, c2.R, t),
+        self:Lerp(c1.G, c2.G, t),
+        self:Lerp(c1.B, c2.B, t)
+    )
+end
+
+function Library:Clamp(n, minV, maxV)
+    return math.clamp(n, minV, maxV)
+end
+
+function Library:Round(n, places)
+    places = places or 0
+    local m = 10 ^ places
+    return math.floor(n * m + 0.5) / m
+end
+
+function Library:DeepCopy(tbl)
+    if type(tbl) ~= "table" then return tbl end
+    local out = {}
+    for k, v in pairs(tbl) do
+        out[self:DeepCopy(k)] = self:DeepCopy(v)
+    end
+    return out
+end
+
+function Library:ColorToHex(c)
+    return string.format("#%02X%02X%02X",
+        math.floor(c.R * 255 + 0.5),
+        math.floor(c.G * 255 + 0.5),
+        math.floor(c.B * 255 + 0.5))
+end
+
+function Library:HexToColor(hex)
+    hex = hex:gsub("#", "")
+    if #hex ~= 6 then return Theme.Accent end
+    local r = tonumber(hex:sub(1, 2), 16) or 0
+    local g = tonumber(hex:sub(3, 4), 16) or 0
+    local b = tonumber(hex:sub(5, 6), 16) or 0
+    return Color3.fromRGB(r, g, b)
+end
+
+--------------------------------------------------------------------
+-- KEYBIND LISTENER SERVICE
+--------------------------------------------------------------------
+Library._KeybindListeners = {}
+
+function Library:RegisterKeybind(name, keyName, callback, mode)
+    self._KeybindListeners[name] = {
+        Key = keyName,
+        Callback = callback,
+        Mode = mode or "Toggle",
+        Active = false,
+    }
+end
+
+function Library:UnregisterKeybind(name)
+    self._KeybindListeners[name] = nil
+end
+
+Library:GiveSignal(UserInputService.InputBegan:Connect(function(input, gp)
+    if gp or Library.Unloaded then return end
+    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+    local keyName = input.KeyCode.Name
+    for name, bind in pairs(Library._KeybindListeners) do
+        if bind.Key == keyName then
+            if bind.Mode == "Hold" then
+                bind.Active = true
+            end
+            Library:SafeCallback(bind.Callback, true, name)
+        end
+    end
+end))
+
+Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
+    if Library.Unloaded then return end
+    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+    local keyName = input.KeyCode.Name
+    for name, bind in pairs(Library._KeybindListeners) do
+        if bind.Key == keyName and bind.Mode == "Hold" then
+            bind.Active = false
+            Library:SafeCallback(bind.Callback, false, name)
+        end
+    end
+end))
+
+--------------------------------------------------------------------
+-- WINDOW FOCUS / MODAL LAYER
+--------------------------------------------------------------------
+function Library:CreateModal(title, bodyText, buttons)
+    buttons = buttons or { { Text = "OK" } }
+    local gui = Create("ScreenGui", {
+        Name = "DashboardModal",
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        DisplayOrder = 20000,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+    ProtectGui(gui)
+
+    local dim = Create("Frame", {
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 0.45,
+        Size = UDim2.fromScale(1, 1),
+        BorderSizePixel = 0,
+        Parent = gui,
+    })
+
+    local card = Create("Frame", {
+        BackgroundColor3 = Theme.Card,
+        Size = UDim2.fromOffset(340, 180),
+        Position = UDim2.new(0.5, -170, 0.5, -90),
+        BorderSizePixel = 0,
+        Parent = gui,
+    })
+    Corner(card, RADIUS.Card)
+    Stroke(card, Theme.Accent, 1.2, 0.3)
+    Padding(card, 18, 16, 18, 16)
+
+    Create("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 22),
+        Font = Library.FontBold,
+        TextSize = 15,
+        TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Text = tostring(title or "Notice"),
+        Parent = card,
+    })
+
+    Create("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 60),
+        Position = UDim2.fromOffset(0, 30),
+        Font = Library.Font,
+        TextSize = 13,
+        TextColor3 = Theme.TextSecondary,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        TextWrapped = true,
+        Text = tostring(bodyText or ""),
+        Parent = card,
+    })
+
+    local btnRow = Create("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 34),
+        Position = UDim2.new(0, 0, 1, -34),
+        Parent = card,
+    })
+    ListLayout(btnRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right)
+
+    local resultEvent = Instance.new("BindableEvent")
+    for i, spec in ipairs(buttons) do
+        local b = Create("TextButton", {
+            BackgroundColor3 = (i == #buttons) and Theme.Accent or Theme.Field,
+            Size = UDim2.fromOffset(90, 32),
+            Font = Library.FontMedium,
+            TextSize = 12,
+            TextColor3 = Theme.Text,
+            Text = tostring(spec.Text or "OK"),
+            AutoButtonColor = false,
+            Parent = btnRow,
+        })
+        Corner(b, RADIUS.Control)
+        b.MouseButton1Click:Connect(function()
+            resultEvent:Fire(spec.Text or i)
+            gui:Destroy()
+        end)
+    end
+
+    return resultEvent.Event
+end
+
+--------------------------------------------------------------------
+-- ICON SET (text icons used across chrome)
+--------------------------------------------------------------------
+Library.Icons = {
+    Main = "◈", Combat = "◎", Player = "○", Players = "○",
+    Teleports = "➤", Visuals = "◉", Settings = "⚙", Misc = "☰",
+    Vehicle = "▣", Money = "◆", Clothing = "✦", Aimbot = "◎",
+    Close = "×", Minimize = "–", Search = "⌕", Lock = "🔒",
+    Unlock = "🔓", Check = "✓", Warning = "⚠", Info = "ℹ",
+    ArrowDown = "▾", ArrowUp = "▴", ArrowRight = "▸",
+}
+
+function Library:GetIcon(name)
+    return self.Icons[name] or "•"
+end
+
+--------------------------------------------------------------------
+-- DPI / SCALE HELPERS
+--------------------------------------------------------------------
+function Library:GetScale()
+    if self.Window and self.Window.UIScale then
+        return self.Window.UIScale.Scale
+    end
+    return 1
+end
+
+function Library:SetScale(scale)
+    scale = math.clamp(tonumber(scale) or 1, 0.7, 1.4)
+    if self.Window and self.Window.UIScale then
+        self.Window.UIScale.Scale = scale
+    end
+end
+
+--------------------------------------------------------------------
+-- WATERMARK (optional, off by default)
+--------------------------------------------------------------------
+function Library:CreateWatermark(text)
+    if self._watermark and self._watermark.Parent then
+        self._watermark:Destroy()
+    end
+    local gui = Create("ScreenGui", {
+        Name = "DashboardWatermark",
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        DisplayOrder = 50,
+    })
+    ProtectGui(gui)
+    local label = Create("TextLabel", {
+        BackgroundColor3 = Theme.Card,
+        BackgroundTransparency = 0.25,
+        Size = UDim2.fromOffset(0, 28),
+        AutomaticSize = Enum.AutomaticSize.X,
+        Position = UDim2.fromOffset(12, 12),
+        Font = Library.FontMedium,
+        TextSize = 12,
+        TextColor3 = Theme.Text,
+        Text = "  " .. tostring(text or "") .. "  ",
+        Parent = gui,
+    })
+    Corner(label, 10)
+    Stroke(label, Theme.CardBorder, 1, 0.4)
+    self._watermark = gui
+    return gui
+end
+
+function Library:DestroyWatermark()
+    if self._watermark then
+        pcall(function() self._watermark:Destroy() end)
+        self._watermark = nil
+    end
+end
+
+--------------------------------------------------------------------
+-- PERFORMANCE: deferred registry updates
+--------------------------------------------------------------------
+local registryDirty = false
+function Library:MarkRegistryDirty()
+    if registryDirty then return end
+    registryDirty = true
+    task.defer(function()
+        registryDirty = false
+        if not Library.Unloaded then
+            Library:UpdateColorsUsingRegistry()
+        end
+    end)
+end
+
+--------------------------------------------------------------------
+-- EXTENDED SETTHEME that marks registry dirty
+--------------------------------------------------------------------
+local _oldSetTheme = Library.SetTheme
+function Library:SetTheme(key, color)
+    if _oldSetTheme then
+        _oldSetTheme(self, key, color)
+    end
+    self:MarkRegistryDirty()
+end
+
+--------------------------------------------------------------------
+-- VALIDATION / DEBUG
+--------------------------------------------------------------------
+function Library:DebugDumpFlags()
+    local lines = {}
+    for k, v in pairs(self:GetFlags()) do
+        table.insert(lines, tostring(k) .. " = " .. tostring(v))
+    end
+    table.sort(lines)
+    return table.concat(lines, "\n")
+end
+
+function Library:Validate()
+    local issues = {}
+    if not Theme then table.insert(issues, "Theme missing") end
+    if not RADIUS then table.insert(issues, "RADIUS missing") end
+    if not self.Window then table.insert(issues, "No window") end
+    return #issues == 0, issues
+end
+
+--------------------------------------------------------------------
+-- BATCH UI BUILD HELPERS (for scripts that generate many controls)
+--------------------------------------------------------------------
+function Library:BuildToggles(groupbox, list)
+    if not groupbox or type(list) ~= "table" then return {} end
+    local out = {}
+    for _, spec in ipairs(list) do
+        local obj = groupbox:AddToggle(spec.Idx or spec.Text, {
+            Text = spec.Text,
+            Default = spec.Default,
+            Tooltip = spec.Tooltip,
+            Callback = spec.Callback,
+        })
+        out[spec.Idx or spec.Text] = obj
+    end
+    return out
+end
+
+function Library:BuildSliders(groupbox, list)
+    if not groupbox or type(list) ~= "table" then return {} end
+    local out = {}
+    for _, spec in ipairs(list) do
+        local obj = groupbox:AddSlider(spec.Idx or spec.Text, {
+            Text = spec.Text,
+            Min = spec.Min, Max = spec.Max, Default = spec.Default,
+            Rounding = spec.Rounding, Suffix = spec.Suffix,
+            Callback = spec.Callback,
+        })
+        out[spec.Idx or spec.Text] = obj
+    end
+    return out
+end
+
+function Library:BuildDropdowns(groupbox, list)
+    if not groupbox or type(list) ~= "table" then return {} end
+    local out = {}
+    for _, spec in ipairs(list) do
+        local obj = groupbox:AddDropdown(spec.Idx or spec.Text, {
+            Text = spec.Text,
+            Values = spec.Values,
+            Default = spec.Default,
+            Multi = spec.Multi,
+            Callback = spec.Callback,
+        })
+        out[spec.Idx or spec.Text] = obj
+    end
+    return out
+end
+
+--------------------------------------------------------------------
+-- INPUT SINK (block game inputs while typing in UI)
+--------------------------------------------------------------------
+function Library:BindTextBoxFocusSink(textBox)
+    if not textBox then return end
+    textBox.Focused:Connect(function()
+        pcall(function()
+            UserInputService.ModalEnabled = true
+        end)
+    end)
+    textBox.FocusLost:Connect(function()
+        pcall(function()
+            UserInputService.ModalEnabled = false
+        end)
+    end)
+end
+
+--------------------------------------------------------------------
+-- SAFE PARENT DESTROY
+--------------------------------------------------------------------
+function Library:SafeDestroy(instance)
+    if instance then
+        pcall(function() instance:Destroy() end)
+    end
+end
+
+--------------------------------------------------------------------
+-- VERSION / META
+--------------------------------------------------------------------
+Library.Version = "3.2.0"
+Library.Build = "dashboard-rounded-scrollfix"
+Library.APILevel = 3
+
+function Library:GetVersion()
+    return self.Version, self.Build
+end
+
+--------------------------------------------------------------------
+-- REPEATED THEME APPLY SAFETY (full key list)
+--------------------------------------------------------------------
+local THEME_KEYS = {
+    "Background", "Sidebar", "Main", "Card", "CardHover", "CardBorder",
+    "Accent", "AccentHover", "AccentDim", "AccentGlow",
+    "Text", "TextSecondary", "TextMuted",
+    "ToggleOn", "ToggleOff", "Knob",
+    "Field", "FieldBorder", "SliderTrack", "SliderFill",
+    "Risk", "Success", "Warning", "Shadow",
+}
+
+function Library:GetThemeKeys()
+    return THEME_KEYS
+end
+
+function Library:ExportTheme()
+    local t = {}
+    for _, k in ipairs(THEME_KEYS) do
+        t[k] = Theme[k]
+    end
+    return t
+end
+
+function Library:ImportTheme(t)
+    if type(t) ~= "table" then return end
+    for _, k in ipairs(THEME_KEYS) do
+        if t[k] and typeof(t[k]) == "Color3" then
+            Theme[k] = t[k]
+        end
+    end
+    if t.Accent then
+        self.AccentColor = t.Accent
+        Theme.ToggleOn = t.Accent
+        Theme.SliderFill = t.Accent
+    end
+    self:UpdateColorsUsingRegistry()
+end
+
+--------------------------------------------------------------------
+-- EXTRA: ripple-like flash on buttons (software)
+--------------------------------------------------------------------
+function Library:Flash(obj, color, duration)
+    if not obj then return end
+    color = color or Theme.Accent
+    duration = duration or 0.15
+    local old = obj.BackgroundColor3
+    obj.BackgroundColor3 = color
+    task.delay(duration, function()
+        if obj and obj.Parent then
+            Tween(obj, { BackgroundColor3 = old }, 0.18)
+        end
+    end)
+end
+
+--------------------------------------------------------------------
+-- EXTRA: list all toggles / options (debug UI scripts)
+--------------------------------------------------------------------
+function Library:ListToggles()
+    local names = {}
+    for k in pairs(Toggles) do table.insert(names, k) end
+    table.sort(names)
+    return names
+end
+
+function Library:ListOptions()
+    local names = {}
+    for k in pairs(Options) do table.insert(names, k) end
+    table.sort(names)
+    return names
+end
+
+function Library:ResetAllToggles(silent)
+    for _, t in pairs(Toggles) do
+        t:SetValue(false, silent)
+    end
+end
+
+--------------------------------------------------------------------
+-- MOBILE DETECTION REFRESH
+--------------------------------------------------------------------
+function Library:RefreshMobileState()
+    self.IsMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+    return self.IsMobile
+end
+
+--------------------------------------------------------------------
+-- WAIT UNTIL WINDOW READY
+--------------------------------------------------------------------
+function Library:WaitForWindow(timeout)
+    timeout = timeout or 5
+    local t0 = os.clock()
+    while not self.Window and (os.clock() - t0) < timeout do
+        task.wait()
+    end
+    return self.Window
+end
+
+--------------------------------------------------------------------
+-- SPACING TOKENS (design system)
+--------------------------------------------------------------------
+Library.Space = {
+    xs = 4,
+    sm = 8,
+    md = 12,
+    lg = 16,
+    xl = 24,
+    xxl = 32,
+}
+
+--------------------------------------------------------------------
+-- FONT TOKENS
+--------------------------------------------------------------------
+Library.Type = {
+    Title = { Font = Enum.Font.GothamBold, Size = 15 },
+    Section = { Font = Enum.Font.GothamBold, Size = 13 },
+    Body = { Font = Enum.Font.GothamMedium, Size = 13 },
+    Caption = { Font = Enum.Font.Gotham, Size = 11 },
+    Tiny = { Font = Enum.Font.Gotham, Size = 10 },
+}
+
+--------------------------------------------------------------------
+-- APPLY TYPE TOKEN TO LABEL
+--------------------------------------------------------------------
+function Library:ApplyType(label, tokenName)
+    local token = self.Type[tokenName]
+    if not label or not token then return end
+    label.Font = token.Font
+    label.TextSize = token.Size
+end
+
+--------------------------------------------------------------------
+-- GENERATE UNIQUE IDX
+--------------------------------------------------------------------
+local __idCounter = 0
+function Library:Uid(prefix)
+    __idCounter = __idCounter + 1
+    return tostring(prefix or "id") .. "_" .. tostring(__idCounter)
+end
+
+--------------------------------------------------------------------
+-- HOVER BIND HELPER
+--------------------------------------------------------------------
+function Library:BindHover(obj, onEnter, onLeave)
+    if not obj then return end
+    if obj.MouseEnter then
+        obj.MouseEnter:Connect(function()
+            if onEnter then onEnter() end
+        end)
+    end
+    if obj.MouseLeave then
+        obj.MouseLeave:Connect(function()
+            if onLeave then onLeave() end
+        end)
+    end
+end
+
+--------------------------------------------------------------------
+-- STROKE BIND TO THEME KEY
+--------------------------------------------------------------------
+function Library:BindStroke(stroke, themeKey)
+    if not stroke then return end
+    self:AddToRegistry(stroke, { Color = themeKey or "CardBorder" })
+end
+
+function Library:BindBackground(obj, themeKey)
+    if not obj then return end
+    self:AddToRegistry(obj, { BackgroundColor3 = themeKey or "Card" })
+end
+
+function Library:BindTextColor(obj, themeKey)
+    if not obj then return end
+    self:AddToRegistry(obj, { TextColor3 = themeKey or "Text" })
+end
+
+--------------------------------------------------------------------
+-- ON-UNLOAD HOOKS
+--------------------------------------------------------------------
+Library._UnloadHooks = {}
+function Library:OnUnload(fn)
+    if type(fn) == "function" then
+        table.insert(self._UnloadHooks, fn)
+    end
+end
+
+local _oldUnload = Library.Unload
+function Library:Unload()
+    for _, fn in ipairs(self._UnloadHooks) do
+        pcall(fn)
+    end
+    table.clear(self._UnloadHooks)
+    self:DestroyWatermark()
+    if _oldUnload then
+        _oldUnload(self)
+    end
+end
+
+--------------------------------------------------------------------
+-- DOCUMENTATION STRINGS (for in-executor help)
+--------------------------------------------------------------------
+Library.Docs = {
+    CreateWindow = "Library:CreateWindow({ Title, Brand, Logo, Status, Width, Height, AutoShow, Center })",
+    AddTab = "Window:AddTab(name)",
+    AddLeftGroupbox = "Tab:AddLeftGroupbox(title)",
+    AddRightGroupbox = "Tab:AddRightGroupbox(title)",
+    AddToggle = "Groupbox:AddToggle(idx, { Text, Default, Tooltip, Callback })",
+    AddSlider = "Groupbox:AddSlider(idx, { Text, Min, Max, Default, Rounding, Suffix, Callback })",
+    AddDropdown = "Groupbox:AddDropdown(idx, { Text, Values, Default, Multi, Callback })",
+    AddButton = "Groupbox:AddButton({ Text, Func })",
+    Notify = "Library:Notify(text, duration, kind)",
+}
+
+function Library:Help(topic)
+    if topic and self.Docs[topic] then
+        return self.Docs[topic]
+    end
+    local lines = {}
+    for k, v in pairs(self.Docs) do
+        table.insert(lines, k .. ": " .. v)
+    end
+    table.sort(lines)
+    return table.concat(lines, "\n")
+end
+
+--------------------------------------------------------------------
+-- FINAL SAFETY: ensure Theme always has Card
+--------------------------------------------------------------------
+if not Theme.Card then
+    Theme.Card = Color3.fromRGB(24, 24, 34)
+end
+if not Theme.Text then
+    Theme.Text = Color3.fromRGB(245, 245, 252)
+end
+if not Theme.Accent then
+    Theme.Accent = Color3.fromRGB(139, 92, 255)
+end
+
+
+--------------------------------------------------------------------
+-- CONFIG SECTION BUILDER (Linoria-style optional)
+--------------------------------------------------------------------
+function Library:BuildConfigSection(tab, folderName)
+    if not tab then return end
+    folderName = folderName or "DashboardConfigs"
+    local box = tab:AddLeftGroupbox("Configs")
+    local nameOpt = box:AddInput("CfgName", {
+        Text = "Config Name",
+        Default = "default",
+        Placeholder = "name",
+    })
+    box:AddButton({
+        Text = "Save Config",
+        Func = function()
+            local name = tostring(nameOpt.Value or "default")
+            local path = folderName .. "/" .. name .. ".json"
+            if makefolder then pcall(makefolder, folderName) end
+            if self:SaveFlagsToFile(path) then
+                self:Notify("Saved " .. name, 2, "success")
+            else
+                self:Notify("Save failed (no writefile?)", 3, "error")
+            end
+        end,
+    })
+    box:AddButton({
+        Text = "Load Config",
+        Func = function()
+            local name = tostring(nameOpt.Value or "default")
+            local path = folderName .. "/" .. name .. ".json"
+            if self:LoadFlagsFromFile(path) then
+                self:Notify("Loaded " .. name, 2, "success")
+            else
+                self:Notify("Load failed", 3, "error")
+            end
+        end,
+    })
+    box:AddButton({
+        Text = "Overwrite Config",
+        Func = function()
+            local name = tostring(nameOpt.Value or "default")
+            local path = folderName .. "/" .. name .. ".json"
+            if makefolder then pcall(makefolder, folderName) end
+            if self:SaveFlagsToFile(path) then
+                self:Notify("Overwrote " .. name, 2, "success")
+            end
+        end,
+    })
+    box:AddButton({
+        Text = "Refresh Theme Registry",
+        Func = function()
+            self:UpdateColorsUsingRegistry()
+            self:Notify("Theme refreshed", 1.5)
+        end,
+    })
+    return box
+end
+
+--------------------------------------------------------------------
+-- MENU KEYBIND SECTION
+--------------------------------------------------------------------
+function Library:BuildMenuSection(tab)
+    if not tab then return end
+    local box = tab:AddRightGroupbox("Menu")
+    box:AddKeyPicker("MenuToggleKey", {
+        Text = "Toggle UI",
+        Default = Library.ToggleKeybind and Library.ToggleKeybind.Name or "RightShift",
+        Callback = function(name)
+            local ok, key = pcall(function() return Enum.KeyCode[name] end)
+            if ok and key then
+                Library.ToggleKeybind = key
+            end
+        end,
+    })
+    box:AddButton({
+        Text = "Unload",
+        Func = function()
+            Library:Unload()
+        end,
+    })
+    return box
+end
+
+--------------------------------------------------------------------
+-- ACCENT QUICK SET
+--------------------------------------------------------------------
+Library.AccentPalette = {
+    Violet = Color3.fromRGB(139, 92, 255),
+    Blue = Color3.fromRGB(80, 140, 255),
+    Cyan = Color3.fromRGB(60, 200, 220),
+    Green = Color3.fromRGB(70, 200, 120),
+    Yellow = Color3.fromRGB(255, 200, 60),
+    Orange = Color3.fromRGB(255, 140, 50),
+    Red = Color3.fromRGB(255, 70, 90),
+    Pink = Color3.fromRGB(255, 100, 180),
+    White = Color3.fromRGB(240, 240, 245),
+}
+
+function Library:SetAccent(nameOrColor)
+    local c = nameOrColor
+    if type(nameOrColor) == "string" then
+        c = self.AccentPalette[nameOrColor] or Theme.Accent
+    end
+    if typeof(c) == "Color3" then
+        self:SetTheme("Accent", c)
+    end
+end
+
+--------------------------------------------------------------------
+-- ELEMENT FACTORY (low-level, for custom chrome)
+--------------------------------------------------------------------
+function Library:CreateRoundFrame(props)
+    props = props or {}
+    local f = Create("Frame", {
+        BackgroundColor3 = props.Color or Theme.Card,
+        BackgroundTransparency = props.Transparency or 0,
+        Size = props.Size or UDim2.fromOffset(100, 40),
+        Position = props.Position or UDim2.new(),
+        BorderSizePixel = 0,
+        Parent = props.Parent,
+    })
+    Corner(f, props.Radius or RADIUS.Control)
+    if props.Stroke ~= false then
+        Stroke(f, props.StrokeColor or Theme.CardBorder, props.StrokeThickness or 1, props.StrokeTransparency or 0.4)
+    end
+    return f
+end
+
+function Library:CreateLabel(props)
+    props = props or {}
+    return Create("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = props.Size or UDim2.new(1, 0, 0, 18),
+        Position = props.Position or UDim2.new(),
+        Font = props.Font or Library.FontMedium,
+        TextSize = props.TextSize or 13,
+        TextColor3 = props.Color or Theme.Text,
+        TextXAlignment = props.Align or Enum.TextXAlignment.Left,
+        Text = tostring(props.Text or ""),
+        TextWrapped = props.Wrapped or false,
+        Parent = props.Parent,
+    })
+end
+
+function Library:CreatePillButton(props)
+    props = props or {}
+    local b = Create("TextButton", {
+        BackgroundColor3 = props.Color or Theme.Accent,
+        Size = props.Size or UDim2.fromOffset(100, 32),
+        Position = props.Position or UDim2.new(),
+        Font = Library.FontMedium,
+        TextSize = 12,
+        TextColor3 = Theme.Text,
+        Text = tostring(props.Text or "Button"),
+        AutoButtonColor = false,
+        Parent = props.Parent,
+    })
+    FullRound(b)
+    if props.Callback then
+        b.MouseButton1Click:Connect(function()
+            Library:SafeCallback(props.Callback)
+        end)
+    end
+    return b
+end
+
+--------------------------------------------------------------------
+-- SCROLL FRAME FACTORY (always invisible bar)
+--------------------------------------------------------------------
+function Library:CreateSilentScroll(props)
+    props = props or {}
+    local s = Create("ScrollingFrame", {
+        BackgroundTransparency = 1,
+        Size = props.Size or UDim2.fromScale(1, 1),
+        Position = props.Position or UDim2.new(),
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = props.AutoCanvas ~= false and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Parent = props.Parent,
+    })
+    if props.List then
+        ListLayout(s, props.Padding or 8)
+    end
+    Padding(s, props.PadL or 4, props.PadT or 4, props.PadR or 4, props.PadB or 12)
+    return s
+end
+
+--------------------------------------------------------------------
+-- MORE PRESETS
+--------------------------------------------------------------------
+Library.ThemePresets.Ocean = {
+    Background = Color3.fromRGB(8, 12, 18),
+    Sidebar = Color3.fromRGB(10, 16, 24),
+    Main = Color3.fromRGB(12, 18, 28),
+    Card = Color3.fromRGB(16, 28, 40),
+    CardHover = Color3.fromRGB(22, 36, 50),
+    CardBorder = Color3.fromRGB(30, 80, 110),
+    Accent = Color3.fromRGB(40, 180, 220),
+    Text = Color3.fromRGB(235, 250, 255),
+    TextSecondary = Color3.fromRGB(140, 180, 200),
+    TextMuted = Color3.fromRGB(90, 130, 150),
+    ToggleOn = Color3.fromRGB(40, 180, 220),
+    ToggleOff = Color3.fromRGB(30, 45, 60),
+    Field = Color3.fromRGB(12, 22, 32),
+    FieldBorder = Color3.fromRGB(40, 90, 120),
+    SliderTrack = Color3.fromRGB(25, 45, 60),
+    SliderFill = Color3.fromRGB(40, 180, 220),
+    Risk = Color3.fromRGB(255, 90, 100),
+    Success = Color3.fromRGB(60, 220, 180),
+}
+
+Library.ThemePresets.Mono = {
+    Background = Color3.fromRGB(12, 12, 12),
+    Sidebar = Color3.fromRGB(16, 16, 16),
+    Main = Color3.fromRGB(18, 18, 18),
+    Card = Color3.fromRGB(28, 28, 28),
+    CardHover = Color3.fromRGB(36, 36, 36),
+    CardBorder = Color3.fromRGB(60, 60, 60),
+    Accent = Color3.fromRGB(220, 220, 220),
+    Text = Color3.fromRGB(245, 245, 245),
+    TextSecondary = Color3.fromRGB(170, 170, 170),
+    TextMuted = Color3.fromRGB(120, 120, 120),
+    ToggleOn = Color3.fromRGB(220, 220, 220),
+    ToggleOff = Color3.fromRGB(50, 50, 50),
+    Field = Color3.fromRGB(22, 22, 22),
+    FieldBorder = Color3.fromRGB(70, 70, 70),
+    SliderTrack = Color3.fromRGB(45, 45, 45),
+    SliderFill = Color3.fromRGB(220, 220, 220),
+    Risk = Color3.fromRGB(255, 80, 80),
+    Success = Color3.fromRGB(120, 220, 120),
+}
+
+--------------------------------------------------------------------
+-- LIST THEME PRESET NAMES
+--------------------------------------------------------------------
+function Library:ListThemePresets()
+    local names = {}
+    for k in pairs(self.ThemePresets) do
+        table.insert(names, k)
+    end
+    table.sort(names)
+    return names
+end
+
+
+--------------------------------------------------------------------
+-- STRING / SEARCH UTILS
+--------------------------------------------------------------------
+function Library:FuzzyMatch(query, text)
+    query = string.lower(tostring(query or ""))
+    text = string.lower(tostring(text or ""))
+    if query == "" then return true end
+    if string.find(text, query, 1, true) then return true end
+    -- subsequence match
+    local qi = 1
+    for i = 1, #text do
+        if text:sub(i, i) == query:sub(qi, qi) then
+            qi = qi + 1
+            if qi > #query then return true end
+        end
+    end
+    return false
+end
+
+function Library:SearchControls(query)
+    local results = {}
+    if not self.Window or not self.Window.SearchIndex then return results end
+    for _, item in ipairs(self.Window.SearchIndex) do
+        if self:FuzzyMatch(query, item.Text) then
+            table.insert(results, item)
+        end
+    end
+    return results
+end
+
+function Library:GotoSearchResult(item)
+    if not item then return end
+    if item.Tab and item.Tab._activate then
+        item.Tab._activate()
+    end
+    if item.Focus and item.Focus.Parent then
+        pcall(function()
+            -- mild highlight flash
+            if item.Focus:IsA("GuiObject") then
+                Library:Flash(item.Focus, Theme.Accent, 0.12)
+            end
+        end)
+    end
+end
+
+--------------------------------------------------------------------
+-- WINDOW TITLE / BRAND LIVE UPDATE
+--------------------------------------------------------------------
+function Library:SetTitle(text)
+    if self.Window and self.Window.TitleLabel then
+        self.Window.TitleLabel.Text = tostring(text)
+    end
+end
+
+function Library:SetStatus(text)
+    -- status is created per window; best-effort scan
+    if not self.Window or not self.Window.Outer then return end
+    for _, d in ipairs(self.Window.Outer:GetDescendants()) do
+        if d:IsA("TextLabel") and d.Parent and d.Parent.Name == "" then
+            -- skip
+        end
+    end
+end
+
+--------------------------------------------------------------------
+-- TOGGLE ALL IN TAB (utility)
+--------------------------------------------------------------------
+function Library:SetTabToggles(tab, value, silent)
+    -- cannot easily scope by tab without registry; set all as fallback
+    for _, t in pairs(Toggles) do
+        t:SetValue(value, silent)
+    end
+end
+
+--------------------------------------------------------------------
+-- CREATE DIVIDER FRAME
+--------------------------------------------------------------------
+function Library:CreateDivider(parent, transparency)
+    local f = Create("Frame", {
+        BackgroundColor3 = Theme.CardBorder,
+        BackgroundTransparency = transparency or 0.55,
+        Size = UDim2.new(1, 0, 0, 1),
+        BorderSizePixel = 0,
+        Parent = parent,
+    })
+    return f
+end
+
+--------------------------------------------------------------------
+-- ENSURE CORNER ON INSTANCE
+--------------------------------------------------------------------
+function Library:EnsureCorner(obj, radius)
+    if not obj then return end
+    local existing = obj:FindFirstChildOfClass("UICorner")
+    if existing then
+        existing.CornerRadius = UDim.new(0, radius or RADIUS.Control)
+        return existing
+    end
+    return Corner(obj, radius or RADIUS.Control)
+end
+
+function Library:EnsureStroke(obj, color, thickness, transparency)
+    if not obj then return end
+    local existing = obj:FindFirstChildOfClass("UIStroke")
+    if existing then
+        if color then existing.Color = color end
+        if thickness then existing.Thickness = thickness end
+        if transparency then existing.Transparency = transparency end
+        return existing
+    end
+    return Stroke(obj, color, thickness, transparency)
+end
+
+--------------------------------------------------------------------
+-- IDLE CALLBACK (heartbeat gated)
+--------------------------------------------------------------------
+Library._IdleFns = {}
+function Library:BindIdle(fn)
+    if type(fn) == "function" then
+        table.insert(self._IdleFns, fn)
+    end
+end
+
+Library:GiveSignal(RunService.Heartbeat:Connect(function(dt)
+    if Library.Unloaded then return end
+    for _, fn in ipairs(Library._IdleFns) do
+        pcall(fn, dt)
+    end
+end))
+
+--------------------------------------------------------------------
+-- SNAPSHOT WINDOW POSITION
+--------------------------------------------------------------------
+function Library:GetWindowPosition()
+    if not self.Window or not self.Window.Outer then return nil end
+    local p = self.Window.Outer.Position
+    return { X = p.X.Offset, Y = p.Y.Offset }
+end
+
+function Library:SetWindowPosition(x, y)
+    if not self.Window or not self.Window.Outer then return end
+    self.Window.Outer.Position = UDim2.fromOffset(x, y)
+end
+
+function Library:CenterWindow()
+    if not self.Window or not self.Window.Outer then return end
+    local s = self.Window.Outer.AbsoluteSize
+    self.Window.Outer.Position = UDim2.new(0.5, -math.floor(s.X / 2), 0.5, -math.floor(s.Y / 2))
+end
+
+
+
+--------------------------------------------------------------------
+-- LAYOUT MEASUREMENT HELPERS
+--------------------------------------------------------------------
+function Library:MeasureText(text, font, size, maxWidth)
+    return self:GetTextBounds(text, font, size, Vector2.new(maxWidth or 1000, 1000))
+end
+
+function Library:FitTextToWidth(label, maxWidth, minSize, maxSize)
+    if not label then return end
+    minSize = minSize or 10
+    maxSize = maxSize or 18
+    local text = label.Text
+    for size = maxSize, minSize, -1 do
+        local bounds = self:MeasureText(text, label.Font, size, maxWidth)
+        if bounds.X <= maxWidth then
+            label.TextSize = size
+            return size
+        end
+    end
+    label.TextSize = minSize
+    return minSize
+end
+
+--------------------------------------------------------------------
+-- CORNER RADIUS POLICY (single place to retune shapes)
+--------------------------------------------------------------------
+function Library:SetRadiusPolicy(policy)
+    policy = policy or {}
+    if policy.Window then RADIUS.Window = policy.Window end
+    if policy.Card then RADIUS.Card = policy.Card end
+    if policy.Control then RADIUS.Control = policy.Control end
+    if policy.Tab then RADIUS.Tab = policy.Tab end
+    if policy.Small then RADIUS.Small = policy.Small end
+    if policy.Tiny then RADIUS.Tiny = policy.Tiny end
+end
+
+function Library:GetRadiusPolicy()
+    return {
+        Window = RADIUS.Window,
+        Card = RADIUS.Card,
+        Control = RADIUS.Control,
+        Tab = RADIUS.Tab,
+        Small = RADIUS.Small,
+        Tiny = RADIUS.Tiny,
+    }
+end
+
+--------------------------------------------------------------------
+-- CONTROL STATE MACHINE HELPERS
+--------------------------------------------------------------------
+function Library:BindToggleVisual(track, knob, getState)
+    return function()
+        local on = getState and getState()
+        if track then
+            Tween(track, { BackgroundColor3 = on and Theme.ToggleOn or Theme.ToggleOff }, 0.16)
+        end
+        if knob then
+            Tween(knob, {
+                Position = on and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
+            }, 0.16)
+        end
+    end
+end
+
+--------------------------------------------------------------------
+-- DROPDOWN VALUE FORMATTERS
+--------------------------------------------------------------------
+function Library:FormatDropdownValue(value, multi)
+    if multi then
+        if type(value) ~= "table" then return "Select..." end
+        local parts = {}
+        for k, v in pairs(value) do
+            if v then table.insert(parts, tostring(k)) end
+        end
+        if #parts == 0 then return "Select..." end
+        table.sort(parts)
+        return table.concat(parts, ", ")
+    end
+    return tostring(value)
+end
+
+--------------------------------------------------------------------
+-- SLIDER MATH
+--------------------------------------------------------------------
+function Library:SliderValueFromAlpha(alpha, minV, maxV, rounding)
+    alpha = math.clamp(alpha, 0, 1)
+    local raw = minV + (maxV - minV) * alpha
+    if not rounding or rounding <= 0 then
+        return math.floor(raw + 0.5)
+    end
+    local m = 10 ^ rounding
+    return math.floor(raw * m + 0.5) / m
+end
+
+function Library:SliderAlphaFromValue(value, minV, maxV)
+    if maxV == minV then return 0 end
+    return math.clamp((value - minV) / (maxV - minV), 0, 1)
+end
+
+--------------------------------------------------------------------
+-- NOTIFY KINDS SHORTCUTS
+--------------------------------------------------------------------
+function Library:Info(msg, dur) self:Notify(msg, dur or 3, "info") end
+function Library:Success(msg, dur) self:Notify(msg, dur or 3, "success") end
+function Library:Warn(msg, dur) self:Notify(msg, dur or 3, "warning") end
+function Library:Error(msg, dur) self:Notify(msg, dur or 4, "error") end
+
+--------------------------------------------------------------------
+-- GROUPBOX TITLE STYLE
+--------------------------------------------------------------------
+function Library:StyleSectionTitle(label)
+    if not label then return end
+    label.Font = self.FontBold
+    label.TextSize = 13
+    label.TextColor3 = Theme.Text
+end
+
+--------------------------------------------------------------------
+-- RUN CALLBACK QUEUE (avoid nested yield issues)
+--------------------------------------------------------------------
+Library._Queue = {}
+function Library:Queue(fn)
+    table.insert(self._Queue, fn)
+end
+
+Library:GiveSignal(RunService.Heartbeat:Connect(function()
+    if Library.Unloaded then return end
+    local q = Library._Queue
+    if #q == 0 then return end
+    Library._Queue = {}
+    for _, fn in ipairs(q) do
+        pcall(fn)
+    end
+end))
+
+--------------------------------------------------------------------
+-- TAB ENUMERATION
+--------------------------------------------------------------------
+function Library:GetTabs()
+    if not self.Window then return {} end
+    return self.Window.Tabs or {}
+end
+
+function Library:FindTab(name)
+    name = tostring(name):lower()
+    for _, tab in ipairs(self:GetTabs()) do
+        if tostring(tab.Name):lower() == name then
+            return tab
+        end
+    end
+end
+
+function Library:SelectTab(name)
+    local tab = self:FindTab(name)
+    if tab and tab._activate then
+        tab._activate()
+        return true
+    end
+    return false
+end
+
+--------------------------------------------------------------------
+-- OPEN / CLOSE WINDOW ALIASES
+--------------------------------------------------------------------
+function Library:Show()
+    if self.Window then self.Window:SetVisible(true) end
+end
+
+function Library:Hide()
+    if self.Window then self.Window:SetVisible(false) end
+end
+
+function Library:Toggle()
+    if self.Window then
+        self.Window:SetVisible(not self.Window.Visible)
+    end
+end
+
+--------------------------------------------------------------------
+-- FLAG DEFAULT CAPTURE (for reset-to-defaults)
+--------------------------------------------------------------------
+Library._DefaultFlags = nil
+function Library:CaptureDefaults()
+    self._DefaultFlags = self:DeepCopy(self:GetFlags())
+end
+
+function Library:RestoreDefaults(silent)
+    if self._DefaultFlags then
+        self:SetFlags(self._DefaultFlags)
+        if not silent then
+            self:Notify("Defaults restored", 2)
+        end
+    end
+end
+
+--------------------------------------------------------------------
+-- SOUND HOOKS (optional; user can assign)
+--------------------------------------------------------------------
+Library.Sounds = {
+    Toggle = nil,
+    Click = nil,
+    Open = nil,
+    Close = nil,
+    Error = nil,
+}
+
+function Library:PlaySound(name)
+    local snd = self.Sounds[name]
+    if snd then
+        pcall(function()
+            if typeof(snd) == "Instance" and snd.Play then
+                snd:Play()
+            end
+        end)
+    end
+end
+
+--------------------------------------------------------------------
+-- LINK TOGGLE TO OPTION ENABLEMENT
+--------------------------------------------------------------------
+function Library:Depend(toggleIdx, optionIdx)
+    local t = Toggles[tostring(toggleIdx)]
+    local o = Options[tostring(optionIdx)]
+    if not t then return end
+    -- visual dependency is script-side; we only store relation
+    t._depends = t._depends or {}
+    table.insert(t._depends, optionIdx)
+end
+
+--------------------------------------------------------------------
+-- BATCH NOTIFY
+--------------------------------------------------------------------
+function Library:NotifyMany(list, gap)
+    gap = gap or 0.35
+    task.spawn(function()
+        for _, item in ipairs(list or {}) do
+            if type(item) == "string" then
+                self:Notify(item, 2)
+            elseif type(item) == "table" then
+                self:Notify(item.Text or item[1], item.Duration or item[2] or 2, item.Kind)
+            end
+            task.wait(gap)
+        end
+    end)
+end
+
+--------------------------------------------------------------------
+-- EXECUTOR CAPABILITY CHECKS
+--------------------------------------------------------------------
+function Library:CanSaveFiles()
+    return type(writefile) == "function" and type(readfile) == "function"
+end
+
+function Library:CanProtectGui()
+    return (syn and syn.protect_gui) or protect_gui or gethui
+end
+
+function Library:EnvironmentInfo()
+    return {
+        Mobile = self.IsMobile,
+        CanSave = self:CanSaveFiles(),
+        CanProtect = self:CanProtectGui() and true or false,
+        Version = self.Version,
+        Build = self.Build,
+    }
+end
+
+--------------------------------------------------------------------
+-- TABLE UTIL
+--------------------------------------------------------------------
+function Library:Count(tbl)
+    local n = 0
+    for _ in pairs(tbl or {}) do n = n + 1 end
+    return n
+end
+
+function Library:Keys(tbl)
+    local keys = {}
+    for k in pairs(tbl or {}) do table.insert(keys, k) end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    return keys
+end
+
+function Library:Values(tbl)
+    local vals = {}
+    for _, v in pairs(tbl or {}) do table.insert(vals, v) end
+    return vals
+end
+
+--------------------------------------------------------------------
+-- COLOR BRIGHTNESS
+--------------------------------------------------------------------
+function Library:Brightness(c)
+    return (c.R * 0.299 + c.G * 0.587 + c.B * 0.114)
+end
+
+function Library:IsDark(c)
+    return self:Brightness(c) < 0.5
+end
+
+function Library:ContrastText(bg)
+    return self:IsDark(bg) and Color3.new(1, 1, 1) or Color3.new(0.1, 0.1, 0.12)
+end
+
+--------------------------------------------------------------------
+-- SIMPLE PROFILE TIMER
+--------------------------------------------------------------------
+Library._Profiles = {}
+function Library:ProfileStart(name)
+    self._Profiles[name] = os.clock()
+end
+
+function Library:ProfileEnd(name)
+    local t0 = self._Profiles[name]
+    if not t0 then return 0 end
+    local dt = os.clock() - t0
+    self._Profiles[name] = nil
+    return dt
+end
+
+--------------------------------------------------------------------
+-- LOCK BODY SCROLL / CAMERA OPTIONAL
+--------------------------------------------------------------------
+function Library:SetCameraLocked(locked)
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        if locked then
+            self._prevCamType = cam.CameraType
+            cam.CameraType = Enum.CameraType.Scriptable
+        else
+            cam.CameraType = self._prevCamType or Enum.CameraType.Custom
+        end
+    end)
+end
+
+--------------------------------------------------------------------
+-- FINAL INIT HOOK LIST
+--------------------------------------------------------------------
+Library._InitHooks = {}
+function Library:OnInit(fn)
+    if type(fn) == "function" then
+        table.insert(self._InitHooks, fn)
+    end
+end
+
+function Library:RunInitHooks()
+    for _, fn in ipairs(self._InitHooks) do
+        pcall(fn, self)
+    end
+end
+
+-- Auto-run init hooks when window is created (patch CreateWindow end)
+
+
+--------------------------------------------------------------------
+-- ACCESSIBILITY
+--------------------------------------------------------------------
+Library.Accessibility = {
+    ReducedMotion = false,
+    LargeText = false,
+    HighContrast = false,
+}
+
+function Library:SetReducedMotion(on)
+    self.Accessibility.ReducedMotion = not not on
+end
+
+function Library:TweenAware(obj, props, duration)
+    if self.Accessibility.ReducedMotion then
+        for k, v in pairs(props) do
+            pcall(function() obj[k] = v end)
+        end
+        return nil
+    end
+    return Tween(obj, props, duration)
+end
+
+function Library:SetLargeText(on)
+    self.Accessibility.LargeText = not not on
+    -- best-effort: bump type tokens
+    if on then
+        self.Type.Body.Size = 15
+        self.Type.Caption.Size = 13
+        self.Type.Section.Size = 15
+    else
+        self.Type.Body.Size = 13
+        self.Type.Caption.Size = 11
+        self.Type.Section.Size = 13
+    end
+end
+
+function Library:SetHighContrast(on)
+    self.Accessibility.HighContrast = not not on
+    if on then
+        Theme.Text = Color3.new(1, 1, 1)
+        Theme.CardBorder = Color3.fromRGB(120, 100, 180)
+        Theme.FieldBorder = Color3.fromRGB(140, 120, 200)
+    end
+    self:UpdateColorsUsingRegistry()
+end
+
+--------------------------------------------------------------------
+-- CONTROL REGISTRY (find by idx)
+--------------------------------------------------------------------
+Library.ControlRegistry = {}
+
+function Library:RegisterControl(idx, kind, object, meta)
+    self.ControlRegistry[tostring(idx)] = {
+        Kind = kind,
+        Object = object,
+        Meta = meta or {},
+    }
+end
+
+function Library:GetControl(idx)
+    return self.ControlRegistry[tostring(idx)]
+end
+
+function Library:ListControls(kind)
+    local out = {}
+    for idx, info in pairs(self.ControlRegistry) do
+        if not kind or info.Kind == kind then
+            table.insert(out, idx)
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+--------------------------------------------------------------------
+-- DROPDOWN SAFETY: normalize values list
+--------------------------------------------------------------------
+function Library:NormalizeDropdownValues(values)
+    local out = {}
+    if type(values) ~= "table" then return out end
+    local seen = {}
+    for _, v in ipairs(values) do
+        local s = tostring(v)
+        if not seen[s] then
+            seen[s] = true
+            table.insert(out, s)
+        end
+    end
+    return out
+end
+
+--------------------------------------------------------------------
+-- OPTION CHANGE BUS
+--------------------------------------------------------------------
+Library._GlobalOptionListeners = {}
+function Library:OnAnyOptionChanged(fn)
+    if type(fn) == "function" then
+        table.insert(self._GlobalOptionListeners, fn)
+    end
+end
+
+function Library:EmitOptionChanged(idx, value)
+    for _, fn in ipairs(self._GlobalOptionListeners) do
+        pcall(fn, idx, value)
+    end
+end
+
+--------------------------------------------------------------------
+-- TOGGLE CHANGE BUS
+--------------------------------------------------------------------
+Library._GlobalToggleListeners = {}
+function Library:OnAnyToggleChanged(fn)
+    if type(fn) == "function" then
+        table.insert(self._GlobalToggleListeners, fn)
+    end
+end
+
+function Library:EmitToggleChanged(idx, value)
+    for _, fn in ipairs(self._GlobalToggleListeners) do
+        pcall(fn, idx, value)
+    end
+end
+
+--------------------------------------------------------------------
+-- WRAP SETVALUE TO EMIT BUS EVENTS (non-invasive via metatable-ish hooks)
+--------------------------------------------------------------------
+local function hookEmitters()
+    for idx, obj in pairs(Toggles) do
+        if not obj._emitHooked then
+            obj._emitHooked = true
+            local old = obj.SetValue
+            function obj:SetValue(v, silent)
+                old(self, v, silent)
+                if not silent then
+                    Library:EmitToggleChanged(self.Idx, self.Value)
+                end
+            end
+        end
+    end
+    for idx, obj in pairs(Options) do
+        if not obj._emitHooked then
+            obj._emitHooked = true
+            local old = obj.SetValue
+            function obj:SetValue(v, silent)
+                old(self, v, silent)
+                if not silent then
+                    Library:EmitOptionChanged(self.Idx, self.Value)
+                end
+            end
+        end
+    end
+end
+
+Library:BindIdle(function()
+    -- occasionally ensure new controls are hooked
+    hookEmitters()
+end)
+
+--------------------------------------------------------------------
+-- UI LOCK (prevent interaction)
+--------------------------------------------------------------------
+function Library:SetInteractable(on)
+    if not self.Window or not self.Window.Outer then return end
+    local sink = self.Window.Outer:FindFirstChild("InputSink")
+    if on then
+        if sink then sink:Destroy() end
+        return
+    end
+    if sink then return end
+    sink = Create("TextButton", {
+        Name = "InputSink",
+        BackgroundTransparency = 1,
+        Size = UDim2.fromScale(1, 1),
+        Text = "",
+        ZIndex = 500,
+        Parent = self.Window.Outer,
+    })
+end
+
+--------------------------------------------------------------------
+-- CLIPBOARD HELPERS
+--------------------------------------------------------------------
+function Library:CopyFlags()
+    local json = self:FlagsToJSON()
+    if setclipboard then
+        pcall(setclipboard, json)
+        self:Notify("Flags copied", 2, "success")
+        return true
+    end
+    self:Notify("No clipboard API", 2, "error")
+    return false
+end
+
+function Library:PasteFlags()
+    if not getclipboard then
+        self:Notify("No clipboard API", 2, "error")
+        return false
+    end
+    local ok, data = pcall(getclipboard)
+    if ok and data then
+        if self:FlagsFromJSON(data) then
+            self:Notify("Flags pasted", 2, "success")
+            return true
+        end
+    end
+    self:Notify("Paste failed", 2, "error")
+    return false
+end
+
+--------------------------------------------------------------------
+-- GEOMETRY: is point inside gui object
+--------------------------------------------------------------------
+function Library:PointInGui(obj, x, y)
+    if not obj then return false end
+    local p, s = obj.AbsolutePosition, obj.AbsoluteSize
+    return x >= p.X and x <= p.X + s.X and y >= p.Y and y <= p.Y + s.Y
+end
+
+--------------------------------------------------------------------
+-- CREATE SECTION HEADER FRAME
+--------------------------------------------------------------------
+function Library:CreateSectionHeader(parent, title)
+    local row = Create("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 22),
+        Parent = parent,
+    })
+    local pip = Create("Frame", {
+        BackgroundColor3 = Theme.Accent,
+        Size = UDim2.fromOffset(3, 14),
+        Position = UDim2.fromOffset(0, 4),
+        BorderSizePixel = 0,
+        Parent = row,
+    })
+    Corner(pip, 2)
+    Create("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -12, 1, 0),
+        Position = UDim2.fromOffset(10, 0),
+        Font = Library.FontBold,
+        TextSize = 13,
+        TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Text = tostring(title),
+        Parent = row,
+    })
+    return row
+end
+
+--------------------------------------------------------------------
+-- SMART DEFAULT WINDOW SIZE BY VIEWPORT
+--------------------------------------------------------------------
+function Library:SuggestWindowSize()
+    local cam = workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+    local w = math.clamp(math.floor(vp.X * 0.55), 520, 980)
+    local h = math.clamp(math.floor(vp.Y * 0.62), 360, 640)
+    if self.IsMobile then
+        w = math.clamp(math.floor(vp.X * 0.92), 320, 620)
+        h = math.clamp(math.floor(vp.Y * 0.7), 300, 520)
+    end
+    return w, h
+end
+
+--------------------------------------------------------------------
+-- AUTO-SIZE WINDOW TO SUGGESTION
+--------------------------------------------------------------------
+function Library:ApplySuggestedSize()
+    if not self.Window or not self.Window.Outer then return end
+    local w, h = self:SuggestWindowSize()
+    self.Window.Outer.Size = UDim2.fromOffset(w, h)
+end
+
+--------------------------------------------------------------------
+-- BIND CONFIG HOTKEYS (Ctrl+S save style — optional)
+--------------------------------------------------------------------
+function Library:BindConfigHotkeys(folder, nameGetter)
+    folder = folder or "DashboardConfigs"
+    self:Connect(UserInputService.InputBegan, function(input, gp)
+        if gp or self.Unloaded then return end
+        if not UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then return end
+        if input.KeyCode == Enum.KeyCode.S then
+            local name = nameGetter and nameGetter() or "default"
+            if makefolder then pcall(makefolder, folder) end
+            self:SaveFlagsToFile(folder .. "/" .. name .. ".json")
+            self:Notify("Config saved", 2, "success")
+        elseif input.KeyCode == Enum.KeyCode.L then
+            local name = nameGetter and nameGetter() or "default"
+            self:LoadFlagsFromFile(folder .. "/" .. name .. ".json")
+            self:Notify("Config loaded", 2, "success")
+        end
+    end)
+end
+
+--------------------------------------------------------------------
+-- DESTROY ALL WINDOWS
+--------------------------------------------------------------------
+function Library:DestroyWindows()
+    for _, win in ipairs(self.Windows) do
+        pcall(function()
+            if win.ScreenGui then win.ScreenGui:Destroy() end
+        end)
+    end
+    table.clear(self.Windows)
+    self.Window = nil
+end
+
+--------------------------------------------------------------------
+-- RELOAD THEME FROM LIBRARY.THEME POINTER
+--------------------------------------------------------------------
+function Library:SyncThemePointer()
+    self.Theme = Theme
+    self.AccentColor = Theme.Accent
+    self.FontColor = Theme.Text
+    self.OutlineColor = Theme.CardBorder
+    self.BackgroundColor = Theme.Background
+    self.MainColor = Theme.Main
+    self.ToggleOnColor = Theme.ToggleOn
+    self.ToggleOffColor = Theme.ToggleOff
+    self.RiskColor = Theme.Risk
+    self.ElementTextColor = Theme.Text
+end
+
+--------------------------------------------------------------------
+-- GUARD: Theme.Card always valid
+--------------------------------------------------------------------
+local function ensureThemeIntegrity()
+    Theme = Theme or {}
+    Theme.Card = Theme.Card or Color3.fromRGB(24, 24, 34)
+    Theme.Text = Theme.Text or Color3.fromRGB(245, 245, 252)
+    Theme.Accent = Theme.Accent or Color3.fromRGB(139, 92, 255)
+    Theme.Risk = Theme.Risk or Color3.fromRGB(255, 72, 92)
+    Theme.Success = Theme.Success or Color3.fromRGB(78, 210, 132)
+    Theme.Warning = Theme.Warning or Color3.fromRGB(255, 190, 60)
+    Theme.CardBorder = Theme.CardBorder or Color3.fromRGB(58, 48, 98)
+    Theme.Field = Theme.Field or Color3.fromRGB(18, 18, 26)
+    Theme.FieldBorder = Theme.FieldBorder or Color3.fromRGB(64, 58, 102)
+    Theme.ToggleOn = Theme.ToggleOn or Theme.Accent
+    Theme.ToggleOff = Theme.ToggleOff or Color3.fromRGB(48, 48, 64)
+    Theme.SliderTrack = Theme.SliderTrack or Color3.fromRGB(38, 38, 54)
+    Theme.SliderFill = Theme.SliderFill or Theme.Accent
+    Theme.Background = Theme.Background or Color3.fromRGB(11, 11, 16)
+    Theme.Sidebar = Theme.Sidebar or Color3.fromRGB(14, 14, 20)
+    Theme.Main = Theme.Main or Color3.fromRGB(15, 15, 22)
+    Theme.TextSecondary = Theme.TextSecondary or Color3.fromRGB(155, 155, 178)
+    Theme.TextMuted = Theme.TextMuted or Color3.fromRGB(105, 105, 128)
+    Theme.Knob = Theme.Knob or Color3.fromRGB(255, 255, 255)
+end
+ensureThemeIntegrity()
+Library:SyncThemePointer()
+
+--------------------------------------------------------------------
+-- END OF LIBRARY MODULES
+--------------------------------------------------------------------
+
+
+--------------------------------------------------------------------
+-- CONTROL TEMPLATE: quick form builder
+--------------------------------------------------------------------
+function Library:BuildForm(groupbox, schema)
+    if not groupbox or type(schema) ~= "table" then return {} end
+    local built = {}
+    for _, field in ipairs(schema) do
+        local kind = field.Type or field.Kind
+        local idx = field.Idx or field.Name or field.Text or self:Uid("field")
+        if kind == "toggle" then
+            built[idx] = groupbox:AddToggle(idx, field)
+        elseif kind == "slider" then
+            built[idx] = groupbox:AddSlider(idx, field)
+        elseif kind == "dropdown" then
+            built[idx] = groupbox:AddDropdown(idx, field)
+        elseif kind == "input" then
+            built[idx] = groupbox:AddInput(idx, field)
+        elseif kind == "button" then
+            groupbox:AddButton(field)
+        elseif kind == "label" then
+            groupbox:AddLabel(field.Text or "", field.Wrap)
+        elseif kind == "divider" then
+            groupbox:AddDivider()
+        elseif kind == "color" then
+            built[idx] = groupbox:AddColorPicker(idx, field)
+        elseif kind == "key" then
+            built[idx] = groupbox:AddKeyPicker(idx, field)
+        end
+    end
+    return built
+end
+
+--------------------------------------------------------------------
+-- THEME TRANSITION (lerp over time)
+--------------------------------------------------------------------
+function Library:TransitionTheme(targetPreset, duration)
+    local target = self.ThemePresets[targetPreset]
+    if not target then return end
+    duration = duration or 0.35
+    local start = self:ExportTheme()
+    local t0 = os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        local a = math.clamp((os.clock() - t0) / duration, 0, 1)
+        for k, goal in pairs(target) do
+            if start[k] and typeof(goal) == "Color3" and typeof(start[k]) == "Color3" then
+                Theme[k] = self:LerpColor(start[k], goal, a)
+            end
+        end
+        if target.Accent then
+            Theme.ToggleOn = Theme.Accent
+            Theme.SliderFill = Theme.Accent
+            self.AccentColor = Theme.Accent
+        end
+        self:UpdateColorsUsingRegistry()
+        if a >= 1 then
+            conn:Disconnect()
+            self:ApplyThemePreset(targetPreset)
+        end
+    end)
+    self:GiveSignal(conn)
+end
+
+--------------------------------------------------------------------
+-- WINDOW OPACITY
+--------------------------------------------------------------------
+function Library:SetWindowTransparency(t)
+    t = math.clamp(tonumber(t) or 0, 0, 0.6)
+    if self.Window and self.Window.Outer then
+        self.Window.Outer.BackgroundTransparency = t
+    end
+end
+
+--------------------------------------------------------------------
+-- QUICK DEMO SCHEMA (for tests)
+--------------------------------------------------------------------
+Library.DemoSchema = {
+    { Type = "toggle", Idx = "Demo_A", Text = "Enabled", Tooltip = "Demo toggle", Default = false },
+    { Type = "slider", Idx = "Demo_B", Text = "Amount", Min = 0, Max = 100, Default = 50, Suffix = "%" },
+    { Type = "dropdown", Idx = "Demo_C", Text = "Mode", Values = {"A","B","C"}, Default = 1 },
+    { Type = "divider" },
+    { Type = "label", Text = "Demo section" },
+    { Type = "button", Text = "Run Demo", Func = function() Library:Notify("Demo clicked", 2) end },
+}
+
+--------------------------------------------------------------------
+-- SANITY CHECK RUNNER
+--------------------------------------------------------------------
+function Library:SelfTest()
+    local ok, issues = self:Validate()
+    local report = {
+        OK = ok,
+        Issues = issues,
+        Toggles = self:Count(Toggles),
+        Options = self:Count(Options),
+        Version = self.Version,
+        ThemeHasCard = Theme.Card ~= nil,
+        Radius = self:GetRadiusPolicy(),
+        Mobile = self.IsMobile,
+    }
+    return report
+end
+
 
 return Library
