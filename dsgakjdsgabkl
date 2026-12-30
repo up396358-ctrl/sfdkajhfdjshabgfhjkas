@@ -3,23 +3,22 @@
     ======================================================================
     Premium workspace-style interface with a Linoria-compatible API.
 
-    v2.5 — paid-menu polish
-        * Layered graphite surfaces with soft shadows, inset highlights,
-          and restrained violet accents.
-        * Slim brand rail with monogram badge and live status pill.
-        * Workspace top bar with breadcrumb context and window controls.
-        * Horizontal tab switcher with sliding accent indicator.
-        * Two-column content canvas with elevated, collapsible cards.
-        * Refined controls: glowing switches, halo sliders, animated
-          dropdowns, focus-lit inputs, rippled buttons.
-        * Subtle ambient backdrop (soft light leaks + twinkling stars),
-          with no heavy decorative systems.
+    v2.5 — clean workspace polish
+        * Restrained graphite palette with violet active states.
+        * Slim brand rail with monogram, quick tab icons and status dot.
+        * Workspace top bar with page context and window controls.
+        * Horizontal tab switcher with a clear active indicator.
+        * Two-column content canvas with compact collapsible cards.
+        * Simple, predictable interactions: short colour fades only,
+          no bounce, springs, ripples, particles or ambient effects.
+        * Original control implementations and public library methods retained.
 
     Layout
-        Brand rail on the left with monogram and status dot.
+        Brand rail on the left with monogram, quick tab icons, and status dot.
         Top bar with app title, page breadcrumb, and window controls.
         Horizontal workspace tab switcher.
         Two scrolling columns per tab, filled with collapsible cards.
+        Static subtle sky tint inside the window.
 
     Controls
         Label, Divider, Button (optionally risky), Toggle, Slider,
@@ -167,17 +166,19 @@ local Radius = { Window = 14, Card = 10, Control = 7, Tab = 8, Tiny = 5, Popup =
 -- Space between a card and the column scrollbar
 local GUTTER = 12
 
+-- Restrained timing set. No bounce, spring or overshoot: real UI menus
+-- use short, predictable fades only.
 local Anim = {
-    Snap   = TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Quick  = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Smooth = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Drift  = TweenInfo.new(0.60, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Slow   = TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Spring = TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0),
-    Pop    = TweenInfo.new(0.46, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    Bounce = TweenInfo.new(0.64, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    Soft   = TweenInfo.new(0.42, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
-    Fade   = TweenInfo.new(0.36, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+    Snap   = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Quick  = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Smooth = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Drift  = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Slow   = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Spring = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Pop    = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Bounce = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Soft   = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Fade   = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     Linear = TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
 }
 
@@ -284,43 +285,6 @@ function Util.stroke(parent, key, thickness, transparency)
     return s
 end
 local stroke = Util.stroke
-
--- Expanding soft circle from a click point. Parent should clip descendants.
-function Util.ripple(parent, x, y, key, diameter, duration)
-    local px = x - parent.AbsolutePosition.X
-    local py = y - parent.AbsolutePosition.Y
-    local f = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(px, py),
-        Size = UDim2.fromOffset(6, 6),
-        BackgroundTransparency = 0.5,
-        BorderSizePixel = 0,
-        ZIndex = (parent.ZIndex or 1) + 1,
-        Parent = parent,
-    })
-    themed(f, "BackgroundColor3", key or "AccentGlow")
-    corner(f, 999)
-    local info = TweenInfo.new(duration or 0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-    local t = tween(f, {
-        Size = UDim2.fromOffset(diameter or 240, diameter or 240),
-        BackgroundTransparency = 1,
-    }, info)
-    t.Completed:Connect(function()
-        if f.Parent then f:Destroy() end
-    end)
-end
-local ripple = Util.ripple
-
--- Quick bulge on a UIScale, then spring back to 1
-function Util.pop(scaleObj, peak, info)
-    local t = tween(scaleObj, { Scale = peak or 1.08 }, info or Anim.Quick)
-    t.Completed:Connect(function()
-        if scaleObj.Parent then
-            tween(scaleObj, { Scale = 1 }, Anim.Spring)
-        end
-    end)
-end
-local pop = Util.pop
 
 function Util.pad(parent, l, t, r, b)
     return new("UIPadding", {
@@ -432,33 +396,6 @@ end
 -- Squashes a UIScale when pressed, springs it back when released
 local function press(scaleObj, down)
     tween(scaleObj, { Scale = down and 0.96 or 1 }, down and Anim.Quick or Anim.Spring)
-end
-
--- A soft white highlight sweeps across a button once
-local function shimmer(button)
-    local band = new("Frame", {
-        Name = "Shimmer",
-        Position = UDim2.new(-0.6, 0, 0, 0),
-        Size = UDim2.new(0.6, 0, 1, 0),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 0.82,
-        BorderSizePixel = 0,
-        ZIndex = button.ZIndex + 1,
-        Parent = button,
-    })
-    new("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-        Parent = band,
-    })
-    local t = tween(band, { Position = UDim2.new(1.1, 0, 0, 0) },
-        TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
-    t.Completed:Connect(function()
-        if band.Parent then band:Destroy() end
-    end)
 end
 
 --------------------------------------------------------------------
@@ -860,31 +797,11 @@ local function makeGroup(col, title, iconName, tab)
     })
     themed(card, "BackgroundColor3", "Card")
     corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1.25, 0.12)
-    local cardScale = new("UIScale", { Parent = card })
+    local cardStroke = stroke(card, "Border", 1, 0.22)
     vlist(card, 0)
 
-    -- Subtle top gloss line (the little detail that makes a card feel raised)
-    local gloss = new("Frame", {
-        Size = UDim2.new(1, -24, 0, 1),
-        Position = UDim2.fromOffset(12, 0),
-        BackgroundTransparency = 0.86,
-        BorderSizePixel = 0,
-        LayoutOrder = 0,
-        Parent = card,
-    })
-    themed(gloss, "BackgroundColor3", "Highlight")
-    new("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-        Parent = gloss,
-    })
-
     if tab then
-        table.insert(tab._cards, { card = card, scale = cardScale })
+        table.insert(tab._cards, { card = card })
     end
 
     local header = new("TextButton", {
@@ -896,20 +813,11 @@ local function makeGroup(col, title, iconName, tab)
         Parent = card,
     })
 
-    local textX = 20
+    local textX = 18
     if iconName then
-        local badge = new("Frame", {
-            Size = UDim2.fromOffset(28, 28),
-            Position = UDim2.fromOffset(16, 11),
-            BorderSizePixel = 0,
-            Parent = header,
-        })
-        themed(badge, "BackgroundColor3", "AccentSoft")
-        corner(badge, 7)
-        stroke(badge, "Accent", 1, 0.45)
-        local ic = icon(badge, iconName, 15, "AccentGlow")
-        ic.Position = UDim2.new(0.5, -7.5, 0.5, -7.5)
-        textX = 56
+        local ic = icon(header, iconName, 16, "Accent")
+        ic.Position = UDim2.fromOffset(18, 17)
+        textX = 46
     end
     local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 44), 1, 0), UDim2.fromOffset(textX, 0), 14, Library.FontBold)
 
@@ -937,51 +845,11 @@ local function makeGroup(col, title, iconName, tab)
     vlist(body, 13)
 
     local open = true
-    local collapsing = false
-    local collapsedH = 0
-
-    -- Accordion: animate the body height using UIListLayout content size so
-    -- the card (AutomaticSize.Y) collapses/expands smoothly.
     header.MouseButton1Click:Connect(function()
-        if collapsing then return end
         open = not open
         divider.Visible = open
-        tween(chevron, { Rotation = open and 0 or -90 }, open and Anim.Spring or Anim.Quick)
-
-        if open then
-            collapsing = true
-            local layout = body:FindFirstChildOfClass("UIListLayout")
-            local contentH = (layout and layout.AbsoluteContentSize.Y or 0) + 32
-            local measured = body.AbsoluteSize.Y
-            if measured <= 2 then measured = contentH end
-            local targetH = math.max(measured, collapsedH, 1)
-            body.Visible = true
-            body.AutomaticSize = Enum.AutomaticSize.None
-            body.Size = UDim2.new(1, 0, 0, 0)
-            local t = tween(body, { Size = UDim2.new(1, 0, 0, targetH) }, Anim.Drift)
-            t.Completed:Connect(function()
-                if body.Parent then
-                    body.AutomaticSize = Enum.AutomaticSize.Y
-                    body.Size = UDim2.new(1, 0, 0, 0)
-                end
-                collapsing = false
-            end)
-        else
-            collapsing = true
-            local startH = body.AbsoluteSize.Y
-            collapsedH = startH
-            body.AutomaticSize = Enum.AutomaticSize.None
-            body.Size = UDim2.new(1, 0, 0, startH)
-            local t = tween(body, { Size = UDim2.new(1, 0, 0, 0) }, Anim.Smooth)
-            t.Completed:Connect(function()
-                if not open then body.Visible = false end
-                if body.Parent then
-                    body.AutomaticSize = Enum.AutomaticSize.Y
-                    body.Size = UDim2.new(1, 0, 0, 0)
-                end
-                collapsing = false
-            end)
-        end
+        body.Visible = open
+        chevron.Rotation = open and 0 or -90
     end)
     header.MouseEnter:Connect(function()
         themedTween(card, "BackgroundColor3", "CardHover", Anim.Quick)
@@ -1076,17 +944,15 @@ function Group:AddButton(opts)
         tween(s, { Transparency = 0.3 }, Anim.Quick)
         press(sc, false)
     end)
-    b.MouseButton1Down:Connect(function(x, y)
+    b.MouseButton1Down:Connect(function()
         press(sc, true)
-        ripple(b, x, y, opts.Risky and "Risk" or "AccentGlow", 260, 0.55)
     end)
     b.MouseButton1Up:Connect(function() press(sc, false) end)
     b.MouseButton1Click:Connect(function()
-        shimmer(b)
         themedTween(b, "BackgroundColor3", accentKey, Anim.Quick)
-        task.delay(0.13, function()
+        task.delay(0.10, function()
             if b.Parent then
-                themedTween(b, "BackgroundColor3", hovering and "AccentSoft" or "Field", Anim.Slow)
+                themedTween(b, "BackgroundColor3", hovering and "AccentSoft" or "Field", Anim.Quick)
             end
         end)
         local cb = opts.Func or opts.Callback
@@ -1125,17 +991,7 @@ function Group:AddToggle(idx, opts)
         Parent = r,
     })
     corner(track, 13)
-    local trackScale = new("UIScale", { Parent = track })
-    local trackStroke = stroke(track, "AccentGlow", 1.2, 1)
-
-    local flash = new("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Parent = track,
-    })
-    corner(flash, 13)
-    themed(flash, "BackgroundColor3", "AccentGlow")
+    local trackStroke = stroke(track, "AccentGlow", 1, 1)
 
     local knob = new("Frame", {
         Size = UDim2.fromOffset(20, 20),
@@ -1145,30 +1001,15 @@ function Group:AddToggle(idx, opts)
     })
     corner(knob, 10)
 
-    local function paint(on, animate)
-        local pos = on and UDim2.new(1, -23, 0.5, -10) or UDim2.fromOffset(3, 3)
-        themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Smooth)
-        themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Smooth)
-        if animate then
-            tween(trackStroke, { Transparency = on and 0.35 or 1 }, Anim.Smooth)
-            pop(trackScale, 1.07)
-            tween(knob, { Position = pos, Size = UDim2.fromOffset(25, 20) }, Anim.Quick)
-            flash.BackgroundTransparency = 0.6
-            tween(flash, { BackgroundTransparency = 1 }, Anim.Slow)
-            task.delay(0.1, function()
-                if knob.Parent then
-                    tween(knob, { Size = UDim2.fromOffset(20, 20) }, Anim.Spring)
-                end
-            end)
-        else
-            trackStroke.Transparency = on and 0.35 or 1
-            flash.BackgroundTransparency = 1
-            knob.Position = pos
-        end
+    local function paint(on)
+        themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Quick)
+        themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Quick)
+        trackStroke.Transparency = on and 0.5 or 1
+        knob.Position = on and UDim2.new(1, -23, 0.5, -10) or UDim2.fromOffset(3, 3)
     end
 
-    obj._visual = function(v) paint(v, true) end
-    paint(obj.Value, false)
+    obj._visual = function(v) paint(v) end
+    paint(obj.Value)
 
     r.MouseEnter:Connect(function()
         themedTween(label, "TextColor3", "Accent", Anim.Quick)
@@ -1243,18 +1084,6 @@ function Group:AddSlider(idx, opts)
         Parent = fill,
     })
 
-    local halo = new("Frame", {
-        Size = UDim2.fromOffset(18, 18),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0, 0, 0.5, 0),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = 1,
-        Parent = track,
-    })
-    themed(halo, "BackgroundColor3", "AccentGlow")
-    corner(halo, 999)
-
     local thumb = new("Frame", {
         Size = UDim2.fromOffset(18, 18),
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1279,33 +1108,20 @@ function Group:AddSlider(idx, opts)
     local dragging, hovering = false, false
 
     local function growThumb(on)
-        tween(thumb, { Size = on and UDim2.fromOffset(22, 22) or UDim2.fromOffset(18, 18) },
-            on and Anim.Spring or Anim.Quick)
-        tween(halo, {
-            Size = on and UDim2.fromOffset(38, 38) or UDim2.fromOffset(18, 18),
-            BackgroundTransparency = on and 0.72 or 1,
-        }, on and Anim.Spring or Anim.Quick)
+        tween(thumb, { Size = on and UDim2.fromOffset(21, 21) or UDim2.fromOffset(18, 18) }, Anim.Quick)
         themedTween(chip, "TextColor3", on and "Accent" or "Text", Anim.Quick)
     end
 
-    local function render(v, animate)
+    local function render(v)
         local a = (v - minV) / span
         local pos = UDim2.new(a, 0, 0.5, 0)
-        if animate then
-            local speed = dragging and Anim.Snap or Anim.Quick
-            tween(fill, { Size = UDim2.new(a, 0, 1, 0) }, speed)
-            tween(thumb, { Position = pos }, speed)
-            tween(halo, { Position = pos }, speed)
-        else
-            fill.Size = UDim2.new(a, 0, 1, 0)
-            thumb.Position = pos
-            halo.Position = pos
-        end
+        fill.Size = UDim2.new(a, 0, 1, 0)
+        thumb.Position = pos
         chip.Text = Util.format(v, rounding, suffix)
     end
 
-    obj._visual = function(v) render(v, true) end
-    render(default, false)
+    obj._visual = function(v) render(v) end
+    render(default)
 
     local function setFromX(x)
         local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
@@ -1461,7 +1277,6 @@ function Group:AddDropdown(idx, opts)
     themed(popup, "BackgroundColor3", "Card")
     corner(popup, Radius.Popup)
     stroke(popup, "Accent", 1, 0.5)
-    local popupScale = new("UIScale", { Parent = popup })
 
     local search = new("TextBox", {
         BorderSizePixel = 0,
@@ -1701,23 +1516,11 @@ function Group:AddDropdown(idx, opts)
     end
 
     local isOpen = false
-    local sizeTween = nil
     local followConn = nil
 
-    local function applySize(width, total, animated)
-        if sizeTween then
-            sizeTween:Cancel()
-            sizeTween = nil
-        end
-        if animated then
-            popup.Size = UDim2.fromOffset(width, 0)
-            popupShadow.Size = UDim2.fromOffset(width + 4, 4)
-            sizeTween = tween(popup, { Size = UDim2.fromOffset(width, total) }, Anim.Smooth)
-            tween(popupShadow, { Size = UDim2.fromOffset(width + 4, total + 4) }, Anim.Smooth)
-        else
-            popup.Size = UDim2.fromOffset(width, total)
-            popupShadow.Size = UDim2.fromOffset(width + 4, total + 4)
-        end
+    local function applySize(width, total)
+        popup.Size = UDim2.fromOffset(width, total)
+        popupShadow.Size = UDim2.fromOffset(width + 4, total + 4)
     end
 
     local function stopFollow()
@@ -1755,25 +1558,14 @@ function Group:AddDropdown(idx, opts)
         if not isOpen then return end
         isOpen = false
         stopFollow()
-        if sizeTween then
-            sizeTween:Cancel()
-            sizeTween = nil
-        end
-        tween(popup, { Size = UDim2.fromOffset(popup.Size.X.Offset, 0) }, Anim.Smooth)
-        tween(popupShadow, { Size = UDim2.fromOffset(popupShadow.Size.X.Offset, 4) }, Anim.Smooth)
-        tween(popupScale, { Scale = 0.955 }, Anim.Quick)
-        tween(arrow, { Rotation = 0 }, Anim.Spring)
+        popup.Visible = false
+        popupShadow.Visible = false
+        arrow.Rotation = 0
         themedTween(boxStroke, "Color", "FieldBorder", Anim.Quick)
         tween(boxStroke, { Transparency = 0.4 }, Anim.Quick)
         if Library._popup and Library._popup.frame == popup then
             Library._popup = nil
         end
-        task.delay(0.28, function()
-            if not isOpen then
-                popup.Visible = false
-                popupShadow.Visible = false
-            end
-        end)
     end
 
     local function openList()
@@ -1787,13 +1579,11 @@ function Group:AddDropdown(idx, opts)
 
         local width, total = measure()
         placePopup(width, total)
+        applySize(width, total)
         popup.Visible = true
         popupShadow.Visible = true
-        popupScale.Scale = 0.955
-        applySize(width, total, true)
-        tween(popupScale, { Scale = 1 }, Anim.Pop)
 
-        tween(arrow, { Rotation = 180 }, Anim.Spring)
+        arrow.Rotation = 180
         themedTween(boxStroke, "Color", "Accent", Anim.Quick)
         tween(boxStroke, { Transparency = 0.1 }, Anim.Quick)
 
@@ -1807,7 +1597,7 @@ function Group:AddDropdown(idx, opts)
         rebuildRows()
         local width, total = measure()
         placePopup(width, total)
-        applySize(width, total, false)
+        applySize(width, total)
     end)
 
     box.MouseEnter:Connect(function() press(boxScale, false) end)
@@ -1841,7 +1631,7 @@ function Group:AddDropdown(idx, opts)
             rebuildRows()
             local width, total = measure()
             placePopup(width, total)
-            applySize(width, total, false)
+            applySize(width, total)
         end
     end
 
@@ -1953,17 +1743,6 @@ function Group:AddColorPicker(idx, opts)
     })
     corner(swatch, 13)
     stroke(swatch, "Border", 1, 0.2)
-    local swatchScale = new("UIScale", { Parent = swatch })
-    local swatchHovering = false
-
-    swatch.MouseEnter:Connect(function()
-        swatchHovering = true
-        tween(swatchScale, { Scale = 1.12 }, Anim.Spring)
-    end)
-    swatch.MouseLeave:Connect(function()
-        swatchHovering = false
-        tween(swatchScale, { Scale = 1 }, Anim.Spring)
-    end)
 
     local h, s, v = default:ToHSV()
 
@@ -1977,7 +1756,6 @@ function Group:AddColorPicker(idx, opts)
     themed(pop, "BackgroundColor3", "Card")
     corner(pop, Radius.Control)
     stroke(pop, "Accent", 1, 0.4)
-    local popScale = new("UIScale", { Scale = 0.9, Parent = pop })
 
     local sv = new("ImageButton", {
         Size = UDim2.fromOffset(140, 106),
@@ -2117,21 +1895,12 @@ function Group:AddColorPicker(idx, opts)
     local function closePop()
         if not isOpen then return end
         isOpen = false
-        tween(popScale, { Scale = 0.82 }, Anim.Quick)
-        task.delay(0.15, function()
-            if not isOpen then pop.Visible = false end
-        end)
+        pop.Visible = false
         if Library._popup and Library._popup.frame == pop then
             Library._popup = nil
         end
     end
 
-    swatch.MouseButton1Down:Connect(function()
-        tween(swatchScale, { Scale = 0.93 }, Anim.Snap)
-    end)
-    swatch.MouseButton1Up:Connect(function()
-        tween(swatchScale, { Scale = swatchHovering and 1.12 or 1 }, Anim.Spring)
-    end)
     swatch.MouseButton1Click:Connect(function()
         if isOpen then
             closePop()
@@ -2141,9 +1910,7 @@ function Group:AddColorPicker(idx, opts)
         local ap, as = swatch.AbsolutePosition, swatch.AbsoluteSize
         pop.Position = UDim2.fromOffset(ap.X + as.X - 180, ap.Y + as.Y + 6)
         pop.Visible = true
-        popScale.Scale = 0.82
         isOpen = true
-        tween(popScale, { Scale = 1 }, Anim.Bounce)
         Library._popup = { frame = pop, anchor = swatch, close = closePop }
     end)
 
@@ -2221,7 +1988,6 @@ function Group:AddKeyPicker(idx, opts)
         Library._listener = function(input)
             local name = input.KeyCode == Enum.KeyCode.Escape and "None" or input.KeyCode.Name
             obj:SetValue(name)
-            pop(sc, 1.12)
             if obj.ChangedCallback then
                 Library:_safe(obj.ChangedCallback, name)
             end
@@ -2239,172 +2005,29 @@ function Group:AddKeyPicker(idx, opts)
 end
 
 --------------------------------------------------------------------
--- 15. Ambient backdrop — soft light leaks + quiet starfield
+-- 15. Backdrop — static subtle sky tint
 --------------------------------------------------------------------
--- A restrained backdrop for the workspace: a gentle indigo sky wash,
--- two slow-drifting glow pools, and a few subtle twinkling stars.
--- No heavy decorative systems; everything is drawn with Frames and
--- UIGradient (no asset IDs or glyphs).
+-- One static gradient inside the window. No particles, glow blobs,
+-- shadows outside the window, or per-frame update loops.
 local function buildBackdrop(outer, railW, panelW)
-    local layer = new("Frame", {
-        Name = "WorkspaceBackdrop",
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ClipsDescendants = true,
-        ZIndex = 0,
-        Parent = outer,
-    })
-
-    local function key(t, v)
-        return NumberSequenceKeypoint.new(t, v)
-    end
-
-    -- Soft sky wash: indigo-violet at the top, dissolving into the window
-    local sky = new("Frame", {
-        Name = "SkyWash",
+    local surface = new("Frame", {
+        Name = "WorkspaceSurface",
         Size = UDim2.fromScale(1, 1),
         BorderSizePixel = 0,
         BackgroundTransparency = 0,
-        ZIndex = 1,
-        Parent = layer,
+        ZIndex = 0,
+        Parent = outer,
     })
     new("UIGradient", {
         Rotation = 90,
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0.00, Color3.fromRGB(26, 22, 54)),
-            ColorSequenceKeypoint.new(0.32, Color3.fromRGB(18, 17, 36)),
-            ColorSequenceKeypoint.new(0.70, Color3.fromRGB(12, 13, 22)),
-            ColorSequenceKeypoint.new(1.00, Color3.fromRGB(10, 11, 15)),
+            ColorSequenceKeypoint.new(0.00, Color3.fromRGB(19, 18, 34)),
+            ColorSequenceKeypoint.new(0.38, Color3.fromRGB(15, 16, 24)),
+            ColorSequenceKeypoint.new(1.00, Color3.fromRGB(13, 14, 18)),
         }),
-        Transparency = NumberSequence.new({
-            key(0.00, 0.36), key(0.38, 0.62), key(0.78, 0.90), key(1.00, 1.00),
-        }),
-        Parent = sky,
+        Parent = surface,
     })
-
-    -- Two very soft drifting light pools
-    local glowA = new("Frame", {
-        Name = "VioletLeak",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.new(0.65, 0, 0.72, 0),
-        Position = UDim2.new(0.74, 0, 0.08, 0),
-        BorderSizePixel = 0,
-        BackgroundColor3 = Color3.fromRGB(140, 112, 235),
-        BackgroundTransparency = 0.72,
-        ZIndex = 1,
-        Parent = layer,
-    })
-    corner(glowA, 999)
-    new("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            key(0.00, 0.25), key(0.45, 0.55), key(1.00, 1.00),
-        }),
-        Parent = glowA,
-    })
-
-    local glowB = new("Frame", {
-        Name = "TealLeak",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.new(0.48, 0, 0.52, 0),
-        Position = UDim2.new(0.40, 0, 0.30, 0),
-        BorderSizePixel = 0,
-        BackgroundColor3 = Color3.fromRGB(64, 180, 190),
-        BackgroundTransparency = 0.80,
-        ZIndex = 1,
-        Parent = layer,
-    })
-    corner(glowB, 999)
-    new("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            key(0.00, 0.40), key(0.50, 0.70), key(1.00, 1.00),
-        }),
-        Parent = glowB,
-    })
-
-    -- Quiet twinkling stars, only in the main area
-    local stars = {}
-    local rng = Random.new(20261229)
-    local starCount = math.clamp(math.floor(22 + (panelW or 900) / 55), 24, 42)
-    for i = 1, starCount do
-        local size = rng:NextNumber(1.0, 2.0)
-        local f = new("Frame", {
-            Name = "Star",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(size, size),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = 2,
-            Parent = layer,
-        })
-        local tint = rng:NextNumber()
-        f.BackgroundColor3 = tint < 0.5 and Color3.fromRGB(196, 214, 255)
-            or Color3.fromRGB(222, 204, 255)
-        corner(f, 999)
-        stars[i] = {
-            frame = f,
-            u = rng:NextNumber(0.02, 0.98),
-            v = rng:NextNumber(0.02, 0.68),
-            phase = rng:NextNumber(0, math.pi * 2),
-            speed = rng:NextNumber(0.35, 1.25),
-            bright = rng:NextNumber(0.16, 0.50),
-        }
-    end
-
-    -- Bottom vignette so the content area stays calm and readable
-    local vignette = new("Frame", {
-        Name = "Vignette",
-        Size = UDim2.new(1, 0, 0.42, 0),
-        Position = UDim2.new(0, 0, 0.58, 0),
-        BorderSizePixel = 0,
-        BackgroundTransparency = 0,
-        BackgroundColor3 = Color3.fromRGB(10, 11, 15),
-        ZIndex = 3,
-        Parent = layer,
-    })
-    new("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            key(0.00, 1.00), key(0.55, 0.55), key(1.00, 0.16),
-        }),
-        Parent = vignette,
-    })
-
-    local t0 = os.clock()
-    local conn
-    conn = RunService.RenderStepped:Connect(function()
-        if Library.Unloaded or not layer.Parent then
-            if conn then conn:Disconnect() end
-            return
-        end
-        if not outer.Visible or not Library.WavesEnabled then return end
-
-        local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
-        if W <= 0 or H <= 0 then return end
-        local time = os.clock() - t0
-
-        glowA.Position = UDim2.new(0.74 + math.sin(time * 0.07) * 0.05, 0,
-            0.08 + math.sin(time * 0.10) * 0.025, 0)
-        glowA.BackgroundTransparency = 0.72 + math.sin(time * 0.15) * 0.04
-        glowB.Position = UDim2.new(0.40 + math.sin(time * 0.05 + 1.2) * 0.06, 0,
-            0.30 + math.sin(time * 0.08 + 0.4) * 0.02, 0)
-        glowB.BackgroundTransparency = 0.80 + math.sin(time * 0.12 + 0.8) * 0.04
-
-        for _, s in ipairs(stars) do
-            local x = railW + (W - railW) * s.u
-            local y = 12 + (H - 24) * s.v
-            local tw = 0.5 + 0.5 * math.sin(time * s.speed + s.phase)
-            local fadeL = math.clamp((x - railW) / 90, 0, 1)
-            local fadeR = math.clamp((W - x) / 70, 0, 1)
-            local a = s.bright * (0.35 + 0.65 * tw) * fadeL * fadeR
-            s.frame.Position = UDim2.fromOffset(x, y)
-            s.frame.BackgroundTransparency = math.clamp(1 - a, 0.35, 0.99)
-        end
-    end)
-    table.insert(Library._connections, conn)
-    return layer
+    return surface
 end
 
 --------------------------------------------------------------------
@@ -2428,19 +2051,6 @@ function Library:CreateWindow(config)
 
     local gui = screenGui("HollowoodzUI", 200)
 
-    -- Soft drop shadow beneath the window to lift it off the game world
-    local shadow = new("Frame", {
-        Name = "WindowShadow",
-        Size = UDim2.fromOffset(width + 8, height + 10),
-        Position = UDim2.new(0.5, -math.floor((width + 8) / 2), 0.5, -math.floor((height + 10) / 2) + 8),
-        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-        BackgroundTransparency = 0.48,
-        BorderSizePixel = 0,
-        ZIndex = 1,
-        Parent = gui,
-    })
-    corner(shadow, Radius.Window + 4)
-
     local outer = new("Frame", {
         Name = "HollowoodzWorkspace",
         Size = UDim2.fromOffset(width, height),
@@ -2453,27 +2063,7 @@ function Library:CreateWindow(config)
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
     stroke(outer, "Border", 1.25, 0.10)
-    local outerScale = new("UIScale", { Scale = 0.94, Parent = outer })
     buildBackdrop(outer, railW, width)
-
-    -- Inset top gloss (does not fight the outer rim)
-    local topGloss = new("Frame", {
-        Size = UDim2.new(1, -48, 0, 1),
-        Position = UDim2.fromOffset(24, 1),
-        BackgroundTransparency = 0.68,
-        BorderSizePixel = 0,
-        ZIndex = 9,
-        Parent = outer,
-    })
-    themed(topGloss, "BackgroundColor3", "Highlight")
-    new("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-        Parent = topGloss,
-    })
 
     -- ----------------------------------------------------------------
     -- Brand rail
@@ -2488,23 +2078,6 @@ function Library:CreateWindow(config)
     })
     themed(rail, "BackgroundColor3", "Sidebar")
 
-    local railSheen = new("Frame", {
-        Size = UDim2.new(1, 0, 0.35, 0),
-        BorderSizePixel = 0,
-        BackgroundTransparency = 0,
-        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        ZIndex = 1,
-        Parent = rail,
-    })
-    new("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.94),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-        Parent = railSheen,
-    })
-
     local railDivider = new("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
@@ -2514,18 +2087,6 @@ function Library:CreateWindow(config)
         Parent = rail,
     })
     themed(railDivider, "BackgroundColor3", "Border")
-
-    local markGlow = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        Size = UDim2.fromOffset(isMobile and 38 or 44, isMobile and 38 or 44),
-        Position = UDim2.new(0.5, 0, 0, 14),
-        BackgroundTransparency = 0.84,
-        BorderSizePixel = 0,
-        ZIndex = 2,
-        Parent = rail,
-    })
-    themed(markGlow, "BackgroundColor3", "AccentGlow")
-    corner(markGlow, 12)
 
     local mark = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0),
@@ -2576,15 +2137,6 @@ function Library:CreateWindow(config)
         statusDot.Position = UDim2.new(0.5, -3.5, 1, -22)
     end
     Library._status = { dot = statusDot, label = statusLbl }
-
-    task.spawn(function()
-        while not Library.Unloaded and statusDot.Parent do
-            tween(statusDot, { BackgroundTransparency = 0.55 }, 0.9)
-            task.wait(0.9)
-            tween(statusDot, { BackgroundTransparency = 0 }, 0.9)
-            task.wait(0.9)
-        end
-    end)
 
     -- ----------------------------------------------------------------
     -- Main workspace
@@ -2650,20 +2202,15 @@ function Library:CreateWindow(config)
         })
         corner(bg, 7)
         themed(bg, "BackgroundColor3", hoverKey)
-        local bgScale = new("UIScale", { Scale = 0.6, Parent = bg })
         local ic = icon(btn, glyph, 10, "TextMuted")
         local scale = new("UIScale", { Parent = btn })
         btn.MouseEnter:Connect(function()
             tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
-            tween(bgScale, { Scale = 1 }, Anim.Spring)
             retint(ic, hoverKey)
-            tween(ic, { Rotation = glyph == "close" and 90 or 0 }, Anim.Spring)
         end)
         btn.MouseLeave:Connect(function()
             tween(bg, { BackgroundTransparency = 1 }, Anim.Quick)
-            tween(bgScale, { Scale = 0.6 }, Anim.Quick)
             retint(ic, "TextMuted")
-            tween(ic, { Rotation = 0 }, Anim.Spring)
             press(scale, false)
         end)
         btn.MouseButton1Down:Connect(function() press(scale, true) end)
@@ -2751,46 +2298,13 @@ function Library:CreateWindow(config)
     }
 
     makeDraggable(topBar, outer, function() return window.Locked end)
-    window._visTweens = {}
-    window._visToken = 0
-
-    local function playVis(obj, props, info)
-        local prev = window._visTweens[obj]
-        if prev then prev:Cancel() end
-        local t = tween(obj, props, info)
-        window._visTweens[obj] = t
-        return t
-    end
-
     function window:SetVisible(v)
         v = v and true or false
         if self.Visible == v then return end
         self.Visible = v
         Library.Open = v
         Library:_closePopup()
-        self._visToken = (self._visToken or 0) + 1
-        local token = self._visToken
-        if v then
-            outer.Visible = true
-            shadow.Visible = true
-            outerScale.Scale = 0.94
-            outer.BackgroundTransparency = 0.14
-            playVis(outerScale, { Scale = 1 }, Anim.Smooth)
-            playVis(outer, { BackgroundTransparency = 0 }, Anim.Soft)
-            playVis(shadow, { BackgroundTransparency = 0.48 }, Anim.Soft)
-        else
-            playVis(outerScale, { Scale = 0.96 }, Anim.Quick)
-            local fade = playVis(outer, { BackgroundTransparency = 0.14 }, Anim.Quick)
-            playVis(shadow, { BackgroundTransparency = 1 }, Anim.Quick)
-            fade.Completed:Connect(function()
-                if token == self._visToken and not self.Visible then
-                    outer.Visible = false
-                    shadow.Visible = false
-                    outer.BackgroundTransparency = 0
-                    outerScale.Scale = 1
-                end
-            end)
-        end
+        outer.Visible = v
     end
 
     closeBtn.MouseButton1Click:Connect(function()
@@ -2841,17 +2355,10 @@ function Library:CreateWindow(config)
         end)
     end
 
-    local function movePill(tab, instant)
+    local function movePill(tab)
         local x = (tab._index - 1) * (tabW + tabGap)
-        if instant then
-            pill.Position = UDim2.fromOffset(x, 2)
-            pillBar.Size = UDim2.fromOffset(24, 2)
-        else
-            pillBar.Size = UDim2.fromOffset(8, 2)
-            tween(pillBar, { Size = UDim2.fromOffset(24, 2) }, Anim.Spring)
-            tween(pill, { Position = UDim2.fromOffset(x, 2) },
-                TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
-        end
+        pill.Position = UDim2.fromOffset(x, 2)
+        pillBar.Size = UDim2.fromOffset(24, 2)
     end
 
     local function setHeader(tab)
@@ -2879,7 +2386,7 @@ function Library:CreateWindow(config)
         target._slideDir = (not previous or target._index >= previous._index) and 1 or -1
         Library:_closePopup()
         setHeader(target)
-        movePill(target, first)
+        movePill(target)
 
         for _, t in ipairs(self.Tabs) do
             t._setActive(t == target, t == previous, first)
@@ -2951,30 +2458,13 @@ function Library:CreateWindow(config)
         local leftCol = makeColumn(page, "Left")
         local rightCol = makeColumn(page, "Right")
 
-        local function staggerCards(instant)
-            for i, c in ipairs(tab._cards) do
-                if instant then
-                    c.scale.Scale = 1
-                    c.card.BackgroundTransparency = 0
-                else
-                    local delay = (i - 1) * 0.045
-                    c.scale.Scale = 0.94
-                    c.card.BackgroundTransparency = 0.25
-                    TweenService:Create(
-                        c.scale,
-                        TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, delay),
-                        { Scale = 1 }
-                    ):Play()
-                    TweenService:Create(
-                        c.card,
-                        TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, delay),
-                        { BackgroundTransparency = 0 }
-                    ):Play()
-                end
+        local function prepareCards()
+            for _, c in ipairs(tab._cards) do
+                c.card.BackgroundTransparency = 0
             end
         end
 
-        tab._setActive = function(on, _, instant)
+        tab._setActive = function(on)
             themedTween(tabText, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
             retint(tic, on and "AccentGlow" or "TextMuted")
             if railBtn then
@@ -2982,18 +2472,10 @@ function Library:CreateWindow(config)
                 railBtn.BackgroundTransparency = on and 0 or 1
                 retint(tab._railIcon, on and "AccentGlow" or "TextMuted")
             end
+            page.Visible = on
+            page.Position = UDim2.new()
             if on then
-                page.Visible = true
-                if not instant then
-                    local dir = tab._slideDir or 1
-                    page.Position = UDim2.fromOffset(14 * dir, 0)
-                    tween(page, { Position = UDim2.new() }, Anim.Drift)
-                else
-                    page.Position = UDim2.new()
-                end
-                staggerCards(instant)
-            else
-                page.Visible = false
+                prepareCards()
             end
         end
 
@@ -3044,11 +2526,6 @@ function Library:CreateWindow(config)
         end
         return tab
     end
-
-    outerScale.Scale = 0.94
-    outer.BackgroundTransparency = 0.14
-    playVis(outerScale, { Scale = 1 }, Anim.Smooth)
-    playVis(outer, { BackgroundTransparency = 0 }, Anim.Soft)
 
     table.insert(self._windows, window)
     self.Window = window
@@ -3123,8 +2600,7 @@ function Library:Notify(text, duration, kind)
     })
     themed(card, "BackgroundColor3", "Card")
     corner(card, Radius.Control)
-    local cs = stroke(card, accentKey, 1, 1)
-    local cardScale = new("UIScale", { Scale = 0.85, Parent = card })
+    local cs = stroke(card, accentKey, 1, 0.35)
     pad(card, 14, 10, 14, 10)
     vlist(card, 8)
 
@@ -3153,12 +2629,9 @@ function Library:Notify(text, duration, kind)
     corner(bar, 2)
 
     card.BackgroundTransparency = 1
-    cardScale.Scale = 0.78
-    cs.Transparency = 1
-    tween(card, { BackgroundTransparency = 0.04 }, Anim.Smooth)
-    tween(cs, { Transparency = 0.25 }, Anim.Smooth)
-    tween(lbl, { TextTransparency = 0 }, Anim.Drift)
-    tween(cardScale, { Scale = 1 }, Anim.Bounce)
+    cs.Transparency = 0.35
+    tween(card, { BackgroundTransparency = 0.04 }, Anim.Quick)
+    tween(lbl, { TextTransparency = 0 }, Anim.Quick)
     tween(bar, { Size = UDim2.new(0, 0, 1, 0) }, TweenInfo.new(duration, Enum.EasingStyle.Linear))
 
     task.delay(duration, function()
@@ -3166,8 +2639,7 @@ function Library:Notify(text, duration, kind)
         tween(card, { BackgroundTransparency = 1 }, Anim.Quick)
         tween(cs, { Transparency = 1 }, Anim.Quick)
         tween(lbl, { TextTransparency = 1 }, Anim.Quick)
-        tween(cardScale, { Scale = 0.86 }, Anim.Smooth)
-        task.delay(0.26, function()
+        task.delay(0.16, function()
             if card.Parent then card:Destroy() end
         end)
     end)
@@ -3190,7 +2662,7 @@ end
 --------------------------------------------------------------------
 -- 18. Keybind list panel and watermark
 --------------------------------------------------------------------
-local keyListGui, keyListFrame, keyListRowsFolder, keyListScale
+local keyListGui, keyListFrame, keyListRowsFolder
 
 refreshKeyList = function()
     if not keyListFrame or not keyListFrame.Parent then return end
@@ -3237,7 +2709,6 @@ function Library:ShowKeybindList(enabled)
         themed(keyListFrame, "BackgroundColor3", "Card")
         corner(keyListFrame, Radius.Control)
         stroke(keyListFrame, "Border", 1, 0.35)
-        keyListScale = new("UIScale", { Scale = 1, Parent = keyListFrame })
         pad(keyListFrame, 12, 10, 12, 10)
         vlist(keyListFrame, 6)
 
@@ -3254,10 +2725,6 @@ function Library:ShowKeybindList(enabled)
         vlist(keyListRowsFolder, 4)
     end
     refreshKeyList()
-    if self._keyListEnabled and not was and keyListFrame.Visible and keyListScale then
-        keyListScale.Scale = 0.8
-        tween(keyListScale, { Scale = 1 }, Anim.Bounce)
-    end
 end
 
 -- Watermark with a live {fps} placeholder
