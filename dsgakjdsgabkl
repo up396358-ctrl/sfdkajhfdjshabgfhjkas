@@ -1,9 +1,9 @@
 --[[
-    Hollowoodz v2 UI Library
+    Hollowoodz UI Library v2
     ======================================================================
     A dashboard-style UI library with a Linoria-compatible API.
 
-    v12 — minimal graphite redesign
+    v12 — Hollowoodz workspace redesign
         * New easing set (Snap / Quick / Smooth / Drift / Pop / Bounce).
         * Cards collapse and expand with real accordion height animation.
         * Buttons have a click ripple + shimmer, toggles pop and glow,
@@ -23,7 +23,7 @@
         Sidebar with a sliding tab pill, a MENU label and a status footer.
         Top bar with the active tab's title and subtitle.
         Two scrolling columns per tab, filled with collapsible cards.
-        Quiet graphite background with restrained violet accents.
+        Minimal workspace shell with a horizontal tab switcher.
 
     Controls
         Label, Divider, Button (optionally risky), Toggle, Slider,
@@ -85,7 +85,7 @@ local Env = {
 -- 2. Library state
 --------------------------------------------------------------------
 local Library = {
-    Version       = "11.0.0",
+    Version       = "12.0.0",
     Unloaded      = false,
     Open          = true,
     Env           = Env,
@@ -131,26 +131,26 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(17, 18, 21),
-    Sidebar     = Color3.fromRGB(21, 22, 25),
-    Card        = Color3.fromRGB(25, 26, 30),
+    Background  = Color3.fromRGB(16, 17, 20),
+    Sidebar     = Color3.fromRGB(20, 21, 25),
+    Card        = Color3.fromRGB(24, 25, 29),
     CardHover   = Color3.fromRGB(29, 30, 35),
-    Border      = Color3.fromRGB(43, 44, 50),
-    Accent      = Color3.fromRGB(145, 119, 220),
-    AccentSoft  = Color3.fromRGB(42, 38, 56),
-    AccentGlow  = Color3.fromRGB(174, 153, 235),
-    Text        = Color3.fromRGB(232, 233, 236),
-    TextDim     = Color3.fromRGB(166, 168, 176),
-    TextMuted   = Color3.fromRGB(112, 115, 124),
-    Field       = Color3.fromRGB(19, 20, 23),
-    FieldBorder = Color3.fromRGB(48, 49, 56),
-    ToggleOff   = Color3.fromRGB(55, 57, 64),
-    KnobOff     = Color3.fromRGB(190, 192, 198),
-    Knob        = Color3.fromRGB(245, 245, 247),
-    SliderTrack = Color3.fromRGB(48, 49, 56),
-    Risk        = Color3.fromRGB(220, 91, 105),
-    Success     = Color3.fromRGB(92, 178, 129),
-    Warning     = Color3.fromRGB(211, 166, 83),
+    Border      = Color3.fromRGB(43, 45, 51),
+    Accent      = Color3.fromRGB(151, 132, 222),
+    AccentSoft  = Color3.fromRGB(43, 39, 58),
+    AccentGlow  = Color3.fromRGB(186, 171, 239),
+    Text        = Color3.fromRGB(238, 239, 242),
+    TextDim     = Color3.fromRGB(166, 169, 178),
+    TextMuted   = Color3.fromRGB(108, 112, 122),
+    Field       = Color3.fromRGB(19, 20, 24),
+    FieldBorder = Color3.fromRGB(48, 50, 57),
+    ToggleOff   = Color3.fromRGB(57, 60, 68),
+    KnobOff     = Color3.fromRGB(190, 192, 199),
+    Knob        = Color3.fromRGB(248, 248, 250),
+    SliderTrack = Color3.fromRGB(47, 49, 56),
+    Risk        = Color3.fromRGB(218, 91, 105),
+    Success     = Color3.fromRGB(99, 184, 139),
+    Warning     = Color3.fromRGB(215, 171, 91),
     Shadow      = Color3.fromRGB(0, 0, 0),
 }
 Library.Theme = Theme
@@ -165,20 +165,20 @@ local Presets = {
     Rose   = Color3.fromRGB(255, 96, 146),
 }
 
-local Radius = { Window = 10, Card = 8, Control = 6, Tab = 6, Tiny = 5, Popup = 7 }
+local Radius = { Window = 12, Card = 9, Control = 6, Tab = 7, Tiny = 5, Popup = 8 }
 
 -- Space between a card and the column scrollbar
-local GUTTER = 10
+local GUTTER = 12
 
 local Anim = {
     Snap   = TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     Quick  = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Smooth = TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Drift  = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Slow   = TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Spring = TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0),
-    Pop    = TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Bounce = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    Smooth = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Drift  = TweenInfo.new(0.60, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+    Slow   = TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+    Spring = TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0),
+    Pop    = TweenInfo.new(0.46, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    Bounce = TweenInfo.new(0.64, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     Soft   = TweenInfo.new(0.42, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
     Fade   = TweenInfo.new(0.36, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
     Linear = TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
@@ -404,7 +404,7 @@ local function overlay()
     if Library._overlay and Library._overlay.Parent then
         return Library._overlay
     end
-    Library._overlay = screenGui("HollowoodzOverlay", 500)
+    Library._overlay = screenGui("SeraphOverlay", 500)
     return Library._overlay
 end
 
@@ -850,7 +850,7 @@ local function makeGroup(col, title, iconName, tab)
     })
     themed(card, "BackgroundColor3", "Card")
     corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1, 0.22)
+    local cardStroke = stroke(card, "Border", 1, 0.18)
     local cardScale = new("UIScale", { Parent = card })
     vlist(card, 0)
 
@@ -862,15 +862,15 @@ local function makeGroup(col, title, iconName, tab)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        Size = UDim2.new(1, 0, 0, 44),
+        Size = UDim2.new(1, 0, 0, 48),
         LayoutOrder = 1,
         Parent = card,
     })
 
-    local textX = 20
+    local textX = 18
     if iconName then
         local ic = icon(header, iconName, 16, "Accent")
-        ic.Position = UDim2.fromOffset(20, 18)
+        ic.Position = UDim2.fromOffset(18, 17)
         textX = 46
     end
     local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 46), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontMedium)
@@ -2216,9 +2216,596 @@ end
 --   * A little frame-built spaceship drifts through the aurora: once
 --     right after the window opens, then every 5 minutes.
 local function buildAurora(outer, sidebarW, panelW)
-    -- Quiet background layer; retained for compatibility with SetAurora.
+    local layer = new("Frame", {
+        Name = "Aurora",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 0,
+        Parent = outer,
+    })
+
+    sidebarW = sidebarW or 0
+
+    -- Aurora palette (kept a touch brighter than pure neon so the
+    -- curtains read clearly against the dark sky)
+    local C = {
+        Green   = Color3.fromRGB(78, 255, 178),
+        Lime    = Color3.fromRGB(174, 255, 140),
+        Teal    = Color3.fromRGB(52, 228, 206),
+        Cyan    = Color3.fromRGB(88, 234, 255),
+        Blue    = Color3.fromRGB(86, 132, 255),
+        Indigo  = Color3.fromRGB(100, 78, 244),
+        Violet  = Color3.fromRGB(168, 104, 255),
+        Magenta = Color3.fromRGB(244, 110, 238),
+    }
+
+    local backPalette  = { C.Violet, C.Indigo, C.Blue, C.Violet, C.Magenta, C.Indigo }
+    local mainPalette  = { C.Green, C.Teal, C.Cyan, C.Lime, C.Green, C.Teal }
+    local frontPalette = { C.Teal, C.Cyan, C.Green, C.Teal, C.Cyan, C.Lime }
+
+    local function sample(stops, s)
+        s = s % 1
+        local n = #stops
+        local f = s * n
+        local i = math.floor(f) + 1
+        local t = f - (i - 1)
+        t = t * t * (3 - 2 * t)
+        local c1 = stops[i]
+        local c2 = stops[(i % n) + 1]
+        return Util.lerpColor(c1, c2, t)
+    end
+
+    local function key(t, v)
+        return NumberSequenceKeypoint.new(t, v)
+    end
+
+    -- Vertical fade: 0 = top of the strip, 1 = lower hem.
+    -- (Transparency 1 = invisible, 0 = full colour.) The hem stays
+    -- fairly opaque so each curtain ends in a crisp glowing edge.
+    local softGrad = NumberSequence.new({
+        key(0.00, 1.00), key(0.14, 0.92), key(0.34, 0.70),
+        key(0.58, 0.38), key(0.80, 0.10), key(0.92, 0.00),
+        key(1.00, 0.40),
+    })
+    local brightGrad = NumberSequence.new({
+        key(0.00, 1.00), key(0.12, 0.94), key(0.28, 0.80),
+        key(0.45, 0.62), key(0.62, 0.40), key(0.78, 0.18),
+        key(0.90, 0.02), key(0.95, 0.00), key(1.00, 0.30),
+    })
+    local frontGrad = NumberSequence.new({
+        key(0.00, 1.00), key(0.14, 0.94), key(0.32, 0.78),
+        key(0.52, 0.54), key(0.72, 0.24), key(0.86, 0.04),
+        key(0.93, 0.00), key(1.00, 0.36),
+    })
+
+    -- Soft emergence after the sidebar, soft exit at the right rim
+    local function fadeX(x, W)
+        local a = math.clamp((x - sidebarW) / 120, 0, 1)
+        a = a * a * (3 - 2 * a)
+        local b = math.clamp((W - x) / 70, 0, 1)
+        b = b * b * (3 - 2 * b)
+        return a * b
+    end
+
+    -- Layered sine noise used for ray height / shimmer variation
+    local function rayNoise(u, time, seed)
+        return math.sin(u * 41.0 + seed * 7.3 + time * 0.85) * 0.50
+             + math.sin(u * 89.0 - seed * 3.1 + time * 1.35) * 0.30
+             + math.sin(u * 23.0 + seed * 11.7 + time * 0.45) * 0.20
+    end
+
+    -- ----------------------------------------------------------------
+    -- Night-sky gradient (deep indigo at the top, fading downward)
+    -- ----------------------------------------------------------------
+    local sky = new("Frame", {
+        Name = "NightSky",
+        Size = UDim2.fromScale(1, 1),
+        BorderSizePixel = 0,
+        BackgroundTransparency = 0,
+        ZIndex = 1,
+        Parent = layer,
+    })
+    new("UIGradient", {
+        Rotation = 90,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.00, Color3.fromRGB(22, 18, 58)),
+            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(15, 12, 40)),
+            ColorSequenceKeypoint.new(1.00, Color3.fromRGB(8, 8, 16)),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.00, 0.10),
+            NumberSequenceKeypoint.new(0.40, 0.28),
+            NumberSequenceKeypoint.new(0.78, 0.70),
+            NumberSequenceKeypoint.new(1.00, 0.97),
+        }),
+        Parent = sky,
+    })
+
+    -- ----------------------------------------------------------------
+    -- Starfield (in front of the sky, behind the curtains)
+    -- ----------------------------------------------------------------
+    local stars = {}
+    local rng = Random.new(20260411)
+    local starCount = math.clamp(math.floor(44 + (panelW or 860) / 48), 44, 72)
+    for i = 1, starCount do
+        local size = rng:NextNumber(1.1, 2.4)
+        local f = new("Frame", {
+            Name = "Star",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(size, size),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 2,
+            Parent = layer,
+        })
+        local tint = rng:NextNumber(0, 1)
+        local cold = Color3.fromRGB(176, 208, 255)
+        local warm = Color3.fromRGB(230, 190, 255)
+        f.BackgroundColor3 = Util.lerpColor(Color3.new(1, 1, 1), tint < 0.5 and cold or warm, tint * 0.8)
+        corner(f, 999)
+        stars[i] = {
+            frame = f,
+            u = rng:NextNumber(0.02, 0.99),
+            v = rng:NextNumber(0.02, 0.92),
+            phase = rng:NextNumber(0, math.pi * 2),
+            speed = rng:NextNumber(0.35, 1.60),
+            bright = rng:NextNumber(0.35, 0.95),
+        }
+    end
+
+    -- ----------------------------------------------------------------
+    -- Horizon haze: a soft ambient glow under the curtains so the lower
+    -- half of the window does not go completely flat black.
+    -- ----------------------------------------------------------------
+    local horizon = new("Frame", {
+        Name = "HorizonHaze",
+        Size = UDim2.new(1, 0, 0.50, 0),
+        Position = UDim2.new(0, 0, 0.45, 0),
+        BorderSizePixel = 0,
+        BackgroundTransparency = 0,
+        ZIndex = 2,
+        Parent = layer,
+    })
+    new("UIGradient", {
+        Rotation = 90,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.00, C.Teal),
+            ColorSequenceKeypoint.new(0.55, C.Green),
+            ColorSequenceKeypoint.new(1.00, C.Indigo),
+        }),
+        Transparency = NumberSequence.new({
+            key(0.00, 1.00), key(0.28, 0.88), key(0.55, 0.80),
+            key(0.82, 0.90), key(1.00, 1.00),
+        }),
+        Parent = horizon,
+    })
+
+    -- ----------------------------------------------------------------
+    -- Aurora curtains
+    -- ----------------------------------------------------------------
+    -- Strip counts are derived from the design width so strips stay
+    -- roughly 5-8 px wide at any window size.
+    local designSpan = math.max((panelW or 860) - sidebarW + 32, 160)
+    local function stripsFor(pixelWidth, minCount, maxCount)
+        return math.clamp(math.floor(designSpan / pixelWidth + 0.5), minCount, maxCount)
+    end
+
+    local curtains = {
+        {
+            -- Wide violet/indigo sky veil (back)
+            count = stripsFor(8.0, 30, 110), z = 3,
+            palette = backPalette, gradient = softGrad,
+            base = 0.41, amp = 0.085, freq = 1.05, phase = 0.2, speed = 0.13,
+            hBase = 0.35, hAmp = 0.100, hPhase = 0.9,
+            alpha = 0.34, raySpeed = 0.75,
+            colorScale = 0.86, colorSpeed = 0.014, colorShift = 0.03,
+            seed = 1.7,
+        },
+        {
+            -- Main green/teal curtain (middle)
+            count = stripsFor(5.0, 48, 180), z = 4,
+            palette = mainPalette, gradient = brightGrad,
+            base = 0.53, amp = 0.094, freq = 1.25, phase = 2.2, speed = 0.17,
+            hBase = 0.34, hAmp = 0.105, hPhase = 2.7,
+            alpha = 0.92, raySpeed = 1.05,
+            colorScale = 0.72, colorSpeed = 0.022, colorShift = 0.16,
+            seed = 4.1,
+        },
+        {
+            -- Bright cyan/teal lower wisp (front)
+            count = stripsFor(6.0, 40, 150), z = 5,
+            palette = frontPalette, gradient = frontGrad,
+            base = 0.705, amp = 0.070, freq = 1.45, phase = 4.4, speed = 0.16,
+            hBase = 0.23, hAmp = 0.078, hPhase = 4.0,
+            alpha = 0.55, raySpeed = 1.30,
+            colorScale = 0.95, colorSpeed = 0.030, colorShift = 0.40,
+            seed = 7.3,
+        },
+    }
+
+    for _, c in ipairs(curtains) do
+        c.frames = {}
+        c.t0 = {}
+        c.t1 = {}
+        for i = 1, c.count do
+            c.t0[i] = (i - 1) / c.count
+            c.t1[i] = i / c.count
+            local f = new("Frame", {
+                BorderSizePixel = 0,
+                BackgroundTransparency = 1,
+                ZIndex = c.z,
+                Parent = layer,
+            })
+            new("UIGradient", {
+                Rotation = 90, -- vertical gradient (key 0 = top, 1 = bottom)
+                Transparency = c.gradient,
+                Parent = f,
+            })
+            c.frames[i] = f
+        end
+    end
+
+    -- ----------------------------------------------------------------
+    -- Shooting stars
+    -- ----------------------------------------------------------------
+    local activeMeteors = {}
+
+    local function spawnMeteor()
+        local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
+        if W <= 0 or H <= 0 then return end
+
+        -- Fly down-left, starting in the upper-right area of the sky
+        local x0 = W * rng:NextNumber(0.58, 0.99)
+        local y0 = H * rng:NextNumber(0.04, 0.26)
+        local dx = -1
+        local dy = rng:NextNumber(0.30, 0.55)
+        local dist = math.sqrt(dx * dx + dy * dy)
+        local speed = W * rng:NextNumber(0.45, 0.65) -- px per second
+        local length = rng:NextNumber(78, 140)
+        local thick = rng:NextNumber(1.6, 2.6)
+
+        local root = new("CanvasGroup", {
+            Name = "Meteor",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(length, thick),
+            Rotation = math.deg(math.atan2(dy, dx)),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+            Parent = layer,
+        })
+        local streak = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BorderSizePixel = 0,
+            Parent = root,
+        })
+        corner(streak, thick * 0.5)
+        local warm = rng:NextNumber(0, 1) < 0.35
+        streak.BackgroundColor3 = warm and Color3.fromRGB(255, 236, 200) or Color3.fromRGB(226, 246, 255)
+        new("UIGradient", {
+            -- Bright head on the leading (right) end, fading tail behind
+            Transparency = NumberSequence.new({
+                key(0.00, 1.00), key(0.45, 0.55), key(0.80, 0.10),
+                key(1.00, 0.00),
+            }),
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0.00, Color3.fromRGB(160, 210, 255)),
+                ColorSequenceKeypoint.new(1.00, warm and Color3.fromRGB(255, 240, 214) or Color3.fromRGB(255, 255, 255)),
+            }),
+            Parent = streak,
+        })
+
+        table.insert(activeMeteors, {
+            root = root,
+            x0 = x0, y0 = y0,
+            vx = (dx / dist) * speed,
+            vy = (dy / dist) * speed,
+            t0 = os.clock(),
+            dur = (W * 0.9) / speed,
+        })
+    end
+
+    -- ----------------------------------------------------------------
+    -- Little spaceship (drawn from frames, no assets)
+    -- ----------------------------------------------------------------
+    local activeShip = nil
+
+    local function spawnShip()
+        if activeShip then return end
+        local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
+        if W <= 0 or H <= 0 then return end
+
+        local root = new("CanvasGroup", {
+            Name = "Spaceship",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(104, 46),
+            Rotation = -6,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+            Parent = layer,
+        })
+
+        local function part(props)
+            local p = new("Frame", props)
+            p.Parent = root
+            return p
+        end
+
+        -- Wings (swept back), drawn first so the body sits over them
+        local wingTop = part({
+            Size = UDim2.fromOffset(26, 8),
+            Position = UDim2.fromOffset(58, 8),
+            Rotation = 26,
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(40, 44, 62),
+        })
+        corner(wingTop, 4)
+        stroke(wingTop, "Border", 1, 0.45)
+
+        local wingBot = part({
+            Size = UDim2.fromOffset(26, 8),
+            Position = UDim2.fromOffset(58, 30),
+            Rotation = -26,
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(40, 44, 62),
+        })
+        corner(wingBot, 4)
+        stroke(wingBot, "Border", 1, 0.45)
+
+        -- Hull
+        local hull = part({
+            Size = UDim2.fromOffset(64, 16),
+            Position = UDim2.fromOffset(38, 15),
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(58, 64, 86),
+        })
+        corner(hull, 8)
+        stroke(hull, "Accent", 1, 0.55)
+
+        -- Nose
+        local nose = part({
+            Size = UDim2.fromOffset(20, 10),
+            Position = UDim2.fromOffset(16, 18),
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(74, 82, 108),
+        })
+        corner(nose, 5)
+        stroke(nose, "Accent", 1, 0.35)
+
+        -- Cockpit
+        local cockpit = part({
+            Size = UDim2.fromOffset(12, 7),
+            Position = UDim2.fromOffset(44, 19),
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(150, 240, 255),
+            BackgroundTransparency = 0.25,
+        })
+        corner(cockpit, 4)
+
+        -- Engine glow + trail
+        local engine = part({
+            Size = UDim2.fromOffset(12, 10),
+            Position = UDim2.fromOffset(80, 18),
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(120, 235, 255),
+            BackgroundTransparency = 0.35,
+        })
+        corner(engine, 999)
+
+        local trail = part({
+            Size = UDim2.fromOffset(46, 5),
+            Position = UDim2.fromOffset(78, 20.5),
+            BorderSizePixel = 0,
+            BackgroundTransparency = 1,
+        })
+        corner(trail, 3)
+        trail.BackgroundColor3 = Color3.fromRGB(96, 220, 255)
+        new("UIGradient", {
+            Transparency = NumberSequence.new({
+                key(0.00, 0.35), key(0.45, 0.75), key(1.00, 1.00),
+            }),
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0.00, Color3.fromRGB(150, 240, 255)),
+                ColorSequenceKeypoint.new(1.00, Color3.fromRGB(80, 120, 255)),
+            }),
+            Parent = trail,
+        })
+
+        activeShip = {
+            root = root,
+            engine = engine,
+            x0 = W + 140,
+            x1 = sidebarW - 170,
+            y0 = H * rng:NextNumber(0.16, 0.30),
+            y1 = H * rng:NextNumber(0.24, 0.38),
+            t0 = os.clock(),
+            dur = 11.5,
+        }
+    end
+
+    -- ----------------------------------------------------------------
+    -- Per-frame animation
+    -- ----------------------------------------------------------------
+    local t0 = os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if Library.Unloaded or not layer.Parent then
+            if conn then conn:Disconnect() end
+            return
+        end
+        local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
+        if W <= 0 or H <= 0 then return end
+        local time = os.clock() - t0
+        local hidden = (not outer.Visible) or (not Library.WavesEnabled)
+
+        -- If the aurora was switched off, clear any live extras
+        if not Library.WavesEnabled then
+            for i = #activeMeteors, 1, -1 do
+                local m = activeMeteors[i]
+                if m.root.Parent then m.root:Destroy() end
+                table.remove(activeMeteors, i)
+            end
+            if activeShip then
+                if activeShip.root.Parent then activeShip.root:Destroy() end
+                activeShip = nil
+            end
+        end
+
+        -- Shooting stars --------------------------------------------
+        for i = #activeMeteors, 1, -1 do
+            local m = activeMeteors[i]
+            local age = time - (m.t0 - t0)
+            local p = age / m.dur
+            if p >= 1 or not m.root.Parent then
+                if m.root.Parent then m.root:Destroy() end
+                table.remove(activeMeteors, i)
+            else
+                local a
+                if p < 0.16 then
+                    a = p / 0.16
+                elseif p > 0.62 then
+                    a = 1 - (p - 0.62) / 0.38
+                else
+                    a = 1
+                end
+                m.root.Position = UDim2.fromOffset(m.x0 + m.vx * age, m.y0 + m.vy * age)
+                m.root.GroupTransparency = 1 - math.clamp(a, 0, 1)
+            end
+        end
+
+        -- Spaceship -------------------------------------------------
+        if activeShip then
+            local s = activeShip
+            local age = time - (s.t0 - t0)
+            local p = age / s.dur
+            if p >= 1 or not s.root.Parent then
+                if s.root.Parent then s.root:Destroy() end
+                activeShip = nil
+            else
+                local a
+                if p < 0.12 then
+                    a = p / 0.12
+                elseif p > 0.82 then
+                    a = 1 - (p - 0.82) / 0.18
+                else
+                    a = 1
+                end
+                local x = s.x0 + (s.x1 - s.x0) * p
+                local y = s.y0 + (s.y1 - s.y0) * p + math.sin(p * math.pi * 2) * 9
+                s.root.Position = UDim2.fromOffset(x, y)
+                s.root.GroupTransparency = 1 - math.clamp(a, 0, 1)
+                s.engine.BackgroundTransparency = 0.30 + 0.35 * (0.5 + 0.5 * math.sin(time * 11))
+            end
+        end
+
+        if hidden then return end
+
+        -- Stars ------------------------------------------------------
+        for _, s in ipairs(stars) do
+            local x = sidebarW + (W - sidebarW) * s.u
+            local y = 14 + (H - 28) * s.v
+            local tw = 0.5 + 0.5 * math.sin(time * s.speed + s.phase)
+            local fade = fadeX(x, W) * math.clamp((H - y) / 36, 0, 1)
+            local alpha = s.bright * (0.40 + 0.60 * tw) * fade
+            s.frame.Position = UDim2.fromOffset(x, y)
+            s.frame.BackgroundTransparency = math.clamp(1 - alpha, 0.10, 0.985)
+        end
+
+        -- Horizon haze breathes very slowly
+        local hazePulse = 0.90 + 0.10 * math.sin(time * 0.21)
+        horizon.Size = UDim2.new(1, 0, 0.50 * hazePulse, 0)
+        horizon.Position = UDim2.new(0, 0, 0.47 - 0.02 * hazePulse, 0)
+
+        -- Curtains ---------------------------------------------------
+        local left = sidebarW - 16
+        local right = W + 16
+        local span = right - left
+
+        for _, c in ipairs(curtains) do
+            local breathe = 0.86 + 0.14 * math.sin(time * 0.33 + c.phase)
+
+            for i = 1, c.count do
+                local f = c.frames[i]
+                -- Whole-pixel cell edges: strips sit edge-to-edge with
+                -- zero overlap, so no seams or doubled vertical lines.
+                local xL = math.floor(left + span * c.t0[i])
+                local xR = math.floor(left + span * c.t1[i])
+                local x = (xL + xR) * 0.5
+                local u = (i - 0.5) / c.count
+                local fine = rayNoise(u * 1.6, time, c.seed)
+
+                -- Wavy lower hem of the curtain
+                local curve = math.sin(u * math.pi * c.freq + c.phase + time * c.speed)
+                    + 0.42 * math.sin(u * math.pi * c.freq * 2.1 - time * c.speed * 0.72 + c.phase * 0.6)
+                    + 0.16 * math.sin(u * math.pi * c.freq * 3.7 + time * c.speed * 0.45 + c.phase * 1.9)
+                local bottomY = H * (c.base + c.amp * curve) + fine * H * 0.004
+
+                -- Column height ripples -> vertical rays
+                local sweep = math.sin(u * math.pi * 2.3 + c.hPhase + time * c.speed * 0.78)
+                local slow = math.sin(u * math.pi * 5.0 - time * c.speed * 0.48 + c.hPhase * 0.7)
+                local height = H * (c.hBase + c.hAmp * (0.55 * sweep + 0.30 * slow + 0.15 * fine))
+                height = math.max(height, H * 0.06)
+                local topY = bottomY - height
+
+                f.Position = UDim2.fromOffset(xL, topY)
+                f.Size = UDim2.fromOffset(math.max(xR - xL, 1), height)
+
+                -- Ray shimmer, slow pulse and a soft travelling envelope
+                local shimmer = 0.66 + 0.34 * math.sin(u * 39.0 + time * c.raySpeed + c.phase * 2.0)
+                local pulsing = 0.84 + 0.16 * rayNoise(u * 1.1, time * 0.80, c.seed + 13.0)
+                local envelope = math.max(0.60 + 0.40 * math.sin(u * math.pi * 2.0 + time * 0.25 + c.phase * 1.3), 0.24)
+                local alpha = c.alpha * shimmer * pulsing * envelope * breathe * fadeX(x, W)
+
+                f.BackgroundTransparency = math.clamp(1 - alpha, 0.10, 0.985)
+
+                -- Hue drifts horizontally and slowly over time
+                local s = u * c.colorScale + time * c.colorSpeed + c.colorShift
+                f.BackgroundColor3 = sample(c.palette, s)
+            end
+        end
+    end)
+    table.insert(Library._connections, conn)
+
+    -- ----------------------------------------------------------------
+    -- Schedulers: meteors every so often, spaceship right after the
+    -- window opens and then every 5 minutes.
+    -- ----------------------------------------------------------------
+    task.spawn(function()
+        while not Library.Unloaded and layer.Parent do
+            task.wait(rng:NextNumber(7, 18))
+            if Library.Unloaded or not layer.Parent then break end
+            if outer.Visible and Library.WavesEnabled then
+                spawnMeteor()
+            end
+        end
+    end)
+
+    task.spawn(function()
+        -- First fly-by shortly after the menu opens (within the first 5 seconds)
+        task.wait(2)
+        if not Library.Unloaded and layer.Parent
+            and Library.SpaceshipEnabled ~= false and Library.WavesEnabled and outer.Visible then
+            spawnShip()
+        end
+        while not Library.Unloaded and layer.Parent do
+            task.wait(300) -- every 5 minutes
+            if Library.Unloaded or not layer.Parent then break end
+            if Library.SpaceshipEnabled ~= false and Library.WavesEnabled and outer.Visible then
+                spawnShip()
+            end
+        end
+    end)
+
+    return layer
+end
+
+local function buildAurora(outer, sidebarW, panelW)
+    -- A quiet base layer replaces the old decorative scene.
     return new("Frame", {
-        Name = "BackgroundLayer",
+        Name = "WorkspaceSurface",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -2227,25 +2814,24 @@ local function buildAurora(outer, sidebarW, panelW)
     })
 end
 
--- 16. Window
+-- 16. Window — Hollowoodz workspace layout
 --------------------------------------------------------------------
 function Library:CreateWindow(config)
     config = config or {}
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 360 or 860), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 440 or 580), vp.Y - 24)
-    local sideW = config.SidebarWidth or (isMobile and 76 or 184)
+    local width = math.min(config.Width or (isMobile and 360 or 900), vp.X - 20)
+    local height = math.min(config.Height or (isMobile and 460 or 610), vp.Y - 20)
+    local railW = isMobile and 48 or 66
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
     end
 
     local gui = screenGui("HollowoodzUI", 200)
-
     local outer = new("Frame", {
-        Name = "Outer",
+        Name = "HollowoodzWorkspace",
         Size = UDim2.fromOffset(width, height),
         Position = UDim2.new(0.5, -math.floor(width / 2), 0.5, -math.floor(height / 2)),
         BorderSizePixel = 0,
@@ -2254,168 +2840,155 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
-    -- Outer edge: one soft rim only. The old extra inner rim doubled the
-    -- outline at the corners, which is what looked sharp/overlapping.
-    stroke(outer, "Border", 1, 0.15)
-    local outerScale = new("UIScale", { Scale = 0.92, Parent = outer })
+    stroke(outer, "Border", 1, 0.05)
+    local outerScale = new("UIScale", { Scale = 0.94, Parent = outer })
+    buildAurora(outer, railW, width)
 
-    buildAurora(outer, sideW, width)
-
-    -- Sidebar
-    local sidebar = new("Frame", {
-        Size = UDim2.new(0, sideW, 1, 0),
+    -- Brand rail: intentionally quiet, with a simple monogram and status.
+    local rail = new("Frame", {
+        Name = "BrandRail",
+        Size = UDim2.new(0, railW, 1, 0),
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
-        ZIndex = 2,
+        ZIndex = 3,
         Parent = outer,
     })
-    themed(sidebar, "BackgroundColor3", "Sidebar")
+    themed(rail, "BackgroundColor3", "Sidebar")
 
-    local sideLine = new("Frame", {
+    local railDivider = new("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.15,
-        ZIndex = 3,
-        Parent = sidebar,
+        Parent = rail,
     })
-    themed(sideLine, "BackgroundColor3", "Border")
+    themed(railDivider, "BackgroundColor3", "Border")
 
-    local menuLabel = textLabel(sidebar, "NAVIGATION", "TextMuted", UDim2.new(1, -28, 0, 14), UDim2.fromOffset(18, 20), 9, Library.FontMedium)
-    menuLabel.ZIndex = 2
-
-    -- Sliding pill behind the active tab
-    local pill = new("Frame", {
-        Size = UDim2.new(1, -24, 0, 42),
-        Position = UDim2.fromOffset(12, 42),
+    local mark = new("Frame", {
+        Size = UDim2.fromOffset(isMobile and 28 or 34, isMobile and 28 or 34),
+        Position = UDim2.new(0.5, 0, 0, 18),
+        AnchorPoint = Vector2.new(0.5, 0),
         BorderSizePixel = 0,
-        ZIndex = 1,
-        Parent = sidebar,
+        Parent = rail,
     })
-    themed(pill, "BackgroundColor3", "AccentSoft")
-    corner(pill, Radius.Tab)
-    stroke(pill, "Accent", 1, 0.55)
-    local pillBar = new("Frame", {
-        Size = UDim2.fromOffset(4, 20),
-        Position = UDim2.fromOffset(0, 21),
-        AnchorPoint = Vector2.new(0, 0.5),
-        BorderSizePixel = 0,
-        Parent = pill,
-    })
-    themed(pillBar, "BackgroundColor3", "Accent")
-    corner(pillBar, 2)
+    themed(mark, "BackgroundColor3", "AccentSoft")
+    corner(mark, 9)
+    local markText = textLabel(mark, "H", "AccentGlow", UDim2.fromScale(1, 1), UDim2.new(), 15, Library.FontBold)
+    markText.TextXAlignment = Enum.TextXAlignment.Center
 
-    local tabList = new("Frame", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 1, -124),
-        Position = UDim2.fromOffset(0, 42),
-        ZIndex = 2,
-        Parent = sidebar,
-    })
-    pad(tabList, 12, 0, 12, 0)
-    vlist(tabList, 4)
+    local railCaption = textLabel(rail, "WORKSPACE", "TextMuted",
+        UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 0, 68), 7, Library.FontBold)
+    railCaption.TextXAlignment = Enum.TextXAlignment.Center
+    railCaption.Visible = not isMobile
 
-    -- Status footer with a pulsing dot
-    local footer = new("Frame", {
-        Size = UDim2.new(1, -24, 0, 40),
-        Position = UDim2.new(0, 12, 1, -52),
-        BorderSizePixel = 0,
-        ZIndex = 2,
-        Parent = sidebar,
-    })
-    themed(footer, "BackgroundColor3", "Field")
-    corner(footer, Radius.Control)
-    stroke(footer, "FieldBorder", 1, 0.5)
-
-    local dot = new("Frame", {
+    local railBottom = new("Frame", {
         Size = UDim2.fromOffset(7, 7),
-        Position = UDim2.new(0, 14, 0.5, -3),
+        Position = UDim2.new(0.5, -3, 1, -22),
         BorderSizePixel = 0,
-        Parent = footer,
+        Parent = rail,
     })
-    corner(dot, 4)
-    themed(dot, "BackgroundColor3", "Success")
+    corner(railBottom, 4)
+    themed(railBottom, "BackgroundColor3", "Success")
 
-    local statusLbl = textLabel(footer, config.Status or "ready", "TextDim", UDim2.new(1, -36, 1, 0), UDim2.fromOffset(26, 0), 11)
-    statusLbl.Visible = not isMobile
-
-    Library._status = { dot = dot, label = statusLbl }
-
-    -- Main panel
+    -- Main workspace.
     local main = new("Frame", {
-        Size = UDim2.new(1, -sideW, 1, 0),
-        Position = UDim2.fromOffset(sideW, 0),
+        Name = "MainWorkspace",
+        Size = UDim2.new(1, -railW, 1, 0),
+        Position = UDim2.fromOffset(railW, 0),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = outer,
     })
 
     local topBar = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 52),
+        Name = "TopBar",
+        Size = UDim2.new(1, 0, 0, 62),
         BackgroundTransparency = 1,
         ZIndex = 5,
         Parent = main,
     })
 
-    local titleLbl = textLabel(topBar, config.Title and "" or "", "Text", UDim2.new(1, -120, 0, 24), UDim2.fromOffset(22, 14), 16, Library.FontBold)
-    titleLbl.ZIndex = 6
-    local subLbl = textLabel(topBar, "", "TextMuted", UDim2.new(1, -120, 0, 16), UDim2.fromOffset(22, 34), 11, Library.FontMedium)
-    subLbl.ZIndex = 6
+    local appName = textLabel(topBar, config.Title or "Hollowoodz",
+        "Text", UDim2.new(1, -150, 0, 20), UDim2.fromOffset(22, 11), 14, Library.FontBold)
+    appName.ZIndex = 6
+    local appMeta = textLabel(topBar, "CONTROL PANEL  /  V2",
+        "TextMuted", UDim2.new(1, -150, 0, 13), UDim2.fromOffset(22, 33), 8, Library.FontMedium)
+    appMeta.ZIndex = 6
 
-    local pagesHolder = new("Frame", {
-        Size = UDim2.new(1, 0, 1, -56),
-        Position = UDim2.fromOffset(0, 56),
-        BackgroundTransparency = 1,
-        ClipsDescendants = true,
-        Parent = main,
+    local topRule = new("Frame", {
+        Size = UDim2.new(1, -40, 0, 1),
+        Position = UDim2.new(0, 20, 1, -1),
+        BorderSizePixel = 0,
+        Parent = topBar,
     })
+    themed(topRule, "BackgroundColor3", "Border")
 
-    local function windowButton(glyph, xOffset, hoverKey)
+    local function windowButton(glyph, offset, hoverKey)
         local btn = new("TextButton", {
             Size = UDim2.fromOffset(28, 28),
-            Position = UDim2.new(1, xOffset, 0, 14),
+            Position = UDim2.new(1, offset, 0, 16),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
-            ZIndex = 6,
+            ZIndex = 7,
             Parent = topBar,
         })
-
         local bg = new("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            ZIndex = 1,
             Parent = btn,
         })
-        corner(bg, 14)
+        corner(bg, 7)
         themed(bg, "BackgroundColor3", hoverKey)
-
-        local ic = icon(btn, glyph, 10, "Accent")
-        ic.ZIndex = 2
-        local btnScale = new("UIScale", { Parent = btn })
-        local bgScale = new("UIScale", { Scale = 0.55, Parent = bg })
-
+        local ic = icon(btn, glyph, 10, "TextMuted")
+        local scale = new("UIScale", { Parent = btn })
         btn.MouseEnter:Connect(function()
             tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
-            tween(bgScale, { Scale = 1 }, Anim.Spring)
             retint(ic, hoverKey)
-            tween(ic, { Rotation = glyph == "close" and 90 or 0 }, Anim.Spring)
         end)
         btn.MouseLeave:Connect(function()
             tween(bg, { BackgroundTransparency = 1 }, Anim.Quick)
-            tween(bgScale, { Scale = 0.55 }, Anim.Quick)
-            retint(ic, "Accent")
-            tween(ic, { Rotation = 0 }, Anim.Spring)
-            press(btnScale, false)
+            retint(ic, "TextMuted")
+            press(scale, false)
         end)
-        btn.MouseButton1Down:Connect(function() press(btnScale, true) end)
-        btn.MouseButton1Up:Connect(function() press(btnScale, false) end)
-
-        return btn, ic
+        btn.MouseButton1Down:Connect(function() press(scale, true) end)
+        btn.MouseButton1Up:Connect(function() press(scale, false) end)
+        return btn
     end
 
-    local closeBtn, closeIcon = windowButton("close", -34, "Risk")
-    local minBtn, minIcon = windowButton("minus", -66, "AccentGlow")
+    local closeBtn = windowButton("close", -18, "Risk")
+    local minBtn = windowButton("minus", -52, "AccentSoft")
+
+    -- Tabs are a horizontal workspace switcher rather than a large sidebar menu.
+    local tabBar = new("Frame", {
+        Name = "WorkspaceTabs",
+        Size = UDim2.new(1, -40, 0, 42),
+        Position = UDim2.fromOffset(20, 62),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        ZIndex = 4,
+        Parent = main,
+    })
+    local tabList = new("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Parent = tabBar,
+    })
+    local tabLayout = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 7),
+        Parent = tabList,
+    })
+
+    local pagesHolder = new("Frame", {
+        Name = "PageCanvas",
+        Size = UDim2.new(1, -40, 1, -120),
+        Position = UDim2.fromOffset(20, 112),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        Parent = main,
+    })
 
     local window = {
         ScreenGui = gui,
@@ -2427,9 +3000,7 @@ function Library:CreateWindow(config)
         Title = config.Title,
     }
 
-    makeDraggable(sidebar, outer, function() return window.Locked end)
     makeDraggable(topBar, outer, function() return window.Locked end)
-
     window._visTweens = {}
     window._visToken = 0
 
@@ -2447,19 +3018,17 @@ function Library:CreateWindow(config)
         self.Visible = v
         Library.Open = v
         Library:_closePopup()
-
         self._visToken = (self._visToken or 0) + 1
         local token = self._visToken
-
         if v then
             outer.Visible = true
-            outerScale.Scale = 0.86
-            outer.BackgroundTransparency = 0.18
-            playVis(outerScale, { Scale = 1 }, Anim.Bounce)
+            outerScale.Scale = 0.96
+            outer.BackgroundTransparency = 0.12
+            playVis(outerScale, { Scale = 1 }, Anim.Smooth)
             playVis(outer, { BackgroundTransparency = 0 }, Anim.Soft)
         else
-            playVis(outerScale, { Scale = 0.88 }, Anim.Smooth)
-            local fade = playVis(outer, { BackgroundTransparency = 0.16 }, Anim.Smooth)
+            playVis(outerScale, { Scale = 0.97 }, Anim.Quick)
+            local fade = playVis(outer, { BackgroundTransparency = 0.14 }, Anim.Quick)
             fade.Completed:Connect(function()
                 if token == self._visToken and not self.Visible then
                     outer.Visible = false
@@ -2480,38 +3049,35 @@ function Library:CreateWindow(config)
 
     if isMobile then
         local float = new("Frame", {
-            Size = UDim2.fromOffset(150, 34),
-            Position = UDim2.new(1, -166, 1, -56),
+            Size = UDim2.fromOffset(136, 32),
+            Position = UDim2.new(1, -148, 1, -48),
             BorderSizePixel = 0,
             Parent = gui,
         })
         themed(float, "BackgroundColor3", "Card")
-        corner(float, 17)
-        stroke(float, "Accent", 1, 0.4)
-
+        corner(float, 8)
+        stroke(float, "Border", 1, 0.1)
         local showBtn = new("TextButton", {
             Size = UDim2.new(0.5, 0, 1, 0),
             BackgroundTransparency = 1,
-            Text = "Toggle",
+            Text = "Show / hide",
             Font = Library.FontMedium,
-            TextSize = 11,
+            TextSize = 10,
             AutoButtonColor = false,
             Parent = float,
         })
         themed(showBtn, "TextColor3", "Text")
-
         local lockBtn = new("TextButton", {
             Size = UDim2.new(0.5, 0, 1, 0),
             Position = UDim2.new(0.5, 0, 0, 0),
             BackgroundTransparency = 1,
             Text = "Lock",
             Font = Library.FontMedium,
-            TextSize = 11,
+            TextSize = 10,
             AutoButtonColor = false,
             Parent = float,
         })
         themed(lockBtn, "TextColor3", "Text")
-
         showBtn.MouseButton1Click:Connect(function()
             window:SetVisible(not window.Visible)
         end)
@@ -2521,49 +3087,10 @@ function Library:CreateWindow(config)
         end)
     end
 
-    -- Button height 40 + list gap 4; pill is 42 tall so offset by -1.
-    -- Layout math avoids AbsolutePosition being distorted while UIScale animates.
-    local function movePill(tab, instant)
-        local y = 42 + (tab._index - 1) * 44
-        if instant then
-            pill.Position = UDim2.fromOffset(12, y)
-            pillBar.Size = UDim2.fromOffset(3, 18)
-        else
-            pillBar.Size = UDim2.fromOffset(3, 10)
-            tween(pillBar, { Size = UDim2.fromOffset(3, 18) }, Anim.Spring)
-            tween(pill, { Position = UDim2.fromOffset(10, y) },
-                TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
-        end
-    end
-
-    -- Title slides/fades out, swaps text, then slides in from the right
-    local TITLE_POS = UDim2.fromOffset(24, 12)
-    local SUB_POS = UDim2.fromOffset(24, 34)
-
-    local function setTitle(tab, instant)
-        local titleText = window.Title or tab.Name
-        window._titleToken = (window._titleToken or 0) + 1
-        local token = window._titleToken
-        if instant then
-            titleLbl.Text = titleText
-            subLbl.Text = tab.Subtitle or ""
-            titleLbl.Position = TITLE_POS
-            subLbl.Position = SUB_POS
-            titleLbl.TextTransparency = 0
-            subLbl.TextTransparency = 0
-            return
-        end
-        tween(titleLbl, { TextTransparency = 1, Position = UDim2.fromOffset(16, 12) }, Anim.Quick)
-        tween(subLbl, { TextTransparency = 1, Position = UDim2.fromOffset(16, 34) }, Anim.Quick)
-        task.delay(0.17, function()
-            if Library.Unloaded or window._titleToken ~= token then return end
-            titleLbl.Text = titleText
-            subLbl.Text = tab.Subtitle or ""
-            titleLbl.Position = UDim2.fromOffset(32, 12)
-            subLbl.Position = UDim2.fromOffset(32, 34)
-            tween(titleLbl, { TextTransparency = 0, Position = TITLE_POS }, Anim.Drift)
-            tween(subLbl, { TextTransparency = 0, Position = SUB_POS }, Anim.Drift)
-        end)
+    local function setHeader(tab)
+        local heading = window.Title or tab.Name
+        appName.Text = heading
+        appMeta.Text = string.upper(tab.Name) .. (tab.Subtitle and ("  /  " .. string.upper(tab.Subtitle)) or "")
     end
 
     function window:SelectTab(nameOrTab)
@@ -2576,14 +3103,11 @@ function Library:CreateWindow(config)
         end
         if not target then return false end
 
-        local first = self.ActiveTab == nil
         local previous = self.ActiveTab
+        local first = previous == nil
         self.ActiveTab = target
-        target._slideDir = (not previous or target._index >= previous._index) and 1 or -1
         Library:_closePopup()
-
-        movePill(target, first)
-        setTitle(target, first)
+        setHeader(target)
 
         for _, t in ipairs(self.Tabs) do
             t._setActive(t == target, t == previous, first)
@@ -2596,7 +3120,7 @@ function Library:CreateWindow(config)
         local tab = { Name = name, Subtitle = subtitle, _cards = {}, _index = #self.Tabs + 1 }
 
         local btn = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 40),
+            Size = UDim2.fromOffset(isMobile and 76 or 112, 30),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Text = "",
@@ -2605,13 +3129,20 @@ function Library:CreateWindow(config)
             Parent = tabList,
         })
         tab._btn = btn
+        corner(btn, 6)
 
-        local ic = icon(btn, iconName or DefaultTabIcons[name] or "dot", 15, "TextMuted")
-        ic.Position = UDim2.fromOffset(16, 12)
-        local icScale = new("UIScale", { Parent = ic })
+        local activeBar = new("Frame", {
+            Size = UDim2.new(1, -18, 0, 2),
+            Position = UDim2.new(0, 9, 1, -2),
+            BorderSizePixel = 0,
+            BackgroundTransparency = 1,
+            Parent = btn,
+        })
+        themed(activeBar, "BackgroundColor3", "Accent")
 
-        local nameLbl = textLabel(btn, name, "TextDim", UDim2.new(1, -50, 1, 0), UDim2.fromOffset(40, 0), 12)
-        nameLbl.Visible = not isMobile
+        local tabText = textLabel(btn, name, "TextMuted", UDim2.new(1, -12, 1, 0),
+            UDim2.fromOffset(6, 0), 11, Library.FontMedium)
+        tabText.TextXAlignment = Enum.TextXAlignment.Center
 
         local page = new("Frame", {
             Size = UDim2.fromScale(1, 1),
@@ -2619,62 +3150,37 @@ function Library:CreateWindow(config)
             Visible = false,
             Parent = pagesHolder,
         })
-
         local leftCol = makeColumn(page, "Left")
         local rightCol = makeColumn(page, "Right")
 
-        local function staggerCards()
-            for i, c in ipairs(tab._cards) do
-                local delay = (i - 1) * 0.065
-                c.scale.Scale = 0.9
-                c.card.BackgroundTransparency = 0.4
-                TweenService:Create(
-                    c.scale,
-                    TweenInfo.new(0.58, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, delay),
-                    { Scale = 1 }
-                ):Play()
-                TweenService:Create(
-                    c.card,
-                    TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, delay),
-                    { BackgroundTransparency = 0 }
-                ):Play()
-            end
-        end
-
         tab._setActive = function(on, _, instant)
-            themedTween(nameLbl, "TextColor3", on and "Text" or "TextDim", Anim.Smooth)
-            retint(ic, on and "Accent" or "TextMuted")
+            themedTween(btn, "BackgroundColor3", on and "AccentSoft" or "Card", Anim.Quick)
+            btn.BackgroundTransparency = on and 0 or 1
+            themedTween(tabText, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
+            activeBar.BackgroundTransparency = on and 0 or 1
             if on then
                 page.Visible = true
+                page.Position = instant and UDim2.new() or UDim2.fromOffset(10, 0)
                 if not instant then
-                    icScale.Scale = 1.35
-                    tween(icScale, { Scale = 1 }, Anim.Spring)
-                    local dir = tab._slideDir or 1
-                    page.Position = UDim2.fromOffset(26 * dir, 0)
-                    tween(page, { Position = UDim2.new() }, Anim.Drift)
-                else
-                    icScale.Scale = 1
-                    page.Position = UDim2.new()
+                    tween(page, { Position = UDim2.new() }, Anim.Quick)
                 end
-                staggerCards()
+                for _, c in ipairs(tab._cards) do
+                    c.scale.Scale = 1
+                    c.card.BackgroundTransparency = 0
+                end
             else
                 page.Visible = false
-                tween(icScale, { Scale = 1 }, Anim.Quick)
             end
         end
 
         btn.MouseEnter:Connect(function()
             if window.ActiveTab ~= tab then
-                themedTween(nameLbl, "TextColor3", "Text", Anim.Quick)
-                tween(ic, { Position = UDim2.fromOffset(18, 12) }, Anim.Smooth)
-                tween(icScale, { Scale = 1.16 }, Anim.Spring)
+                themedTween(tabText, "TextColor3", "TextDim", Anim.Quick)
             end
         end)
         btn.MouseLeave:Connect(function()
             if window.ActiveTab ~= tab then
-                themedTween(nameLbl, "TextColor3", "TextDim", Anim.Quick)
-                tween(ic, { Position = UDim2.fromOffset(16, 12) }, Anim.Smooth)
-                tween(icScale, { Scale = 1 }, Anim.Spring)
+                themedTween(tabText, "TextColor3", "TextMuted", Anim.Quick)
             end
         end)
         btn.MouseButton1Click:Connect(function()
@@ -2713,9 +3219,9 @@ function Library:CreateWindow(config)
         return tab
     end
 
-    outerScale.Scale = 0.85
-    outer.BackgroundTransparency = 0.18
-    playVis(outerScale, { Scale = 1 }, Anim.Bounce)
+    outerScale.Scale = 0.96
+    outer.BackgroundTransparency = 0.12
+    playVis(outerScale, { Scale = 1 }, Anim.Smooth)
     playVis(outer, { BackgroundTransparency = 0 }, Anim.Soft)
 
     table.insert(self._windows, window)
@@ -2724,6 +3230,13 @@ function Library:CreateWindow(config)
 end
 
 function Library:SetTitle(text)
+    if self.Window then
+        self.Window.Title = text
+    end
+end
+
+--------------------------------------------------------------------
+
     if self.Window then
         self.Window.Title = text
     end
