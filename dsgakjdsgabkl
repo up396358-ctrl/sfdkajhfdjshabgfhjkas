@@ -2784,16 +2784,16 @@ local function buildAurora(outer, sidebarW, panelW)
     end)
 
     task.spawn(function()
-        -- First fly-by shortly after the menu opens
-        task.wait(1.5)
+        -- First fly-by shortly after the menu opens (within the first 5 seconds)
+        task.wait(2)
         if not Library.Unloaded and layer.Parent
-            and Library.SpaceshipEnabled ~= false and Library.WavesEnabled then
+            and Library.SpaceshipEnabled ~= false and Library.WavesEnabled and outer.Visible then
             spawnShip()
         end
         while not Library.Unloaded and layer.Parent do
             task.wait(300) -- every 5 minutes
             if Library.Unloaded or not layer.Parent then break end
-            if Library.SpaceshipEnabled ~= false and Library.WavesEnabled then
+            if Library.SpaceshipEnabled ~= false and Library.WavesEnabled and outer.Visible then
                 spawnShip()
             end
         end
