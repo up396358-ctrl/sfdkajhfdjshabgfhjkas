@@ -1,15 +1,16 @@
- --[[
-    Seraph UI Library v6
+--[[
+    Seraph UI Library v7
     Linoria-compatible API. Dashboard layout: sidebar with a sliding tab pill,
     two-column cards with collapsible headers, status footer.
 
-    Changes from v5:
-      - Edges: scrollbar lives in a gutter, cards are never clipped, pages
-        slide inside a clipped holder, window corners and strokes are clean.
-      - Animations: window open, sliding tab pill, page transitions, card
-        stagger, spring toggles, slider thumb grow, press feedback, dropdown
-        and color popups that scale in and out, notifications that pop in,
-        breathing glow.
+    v7 changes
+      - Dropdown fixed: each dropdown now keeps its own close logic. In v6 the
+        close function was global, so dropdowns controlled each other.
+      - Dropdown rebuilt: search for long lists, check marks, multi-select
+        checkboxes, hover and selected states, follows its box while scrolling,
+        flips upward near the screen edge, closes on Escape or outside click.
+      - Slider drag is cleaner and always releases correctly.
+      - Visual polish: top accent highlight, consistent row spacing.
 
     Icons are drawn from frames, so no glyphs or asset IDs are needed.
 
@@ -18,8 +19,8 @@
         local Window = Library:CreateWindow({ Status = "ready" })
         local Rage = Window:AddTab("Rage", "crosshair")
         local Aim = Rage:AddLeftGroupbox("Aimbot", "crosshair")
-        Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
-        Aim:AddSlider("FOV", { Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" })
+        Aim:AddDropdown("Mode", { Text = "Mode", Values = { "Single", "Multishot" }, Default = 2 })
+        Aim:AddDropdown("Bones", { Text = "Bones", Multi = true, Values = { "Head", "Chest", "Arms", "Legs" } })
         Library:BuildConfigSection(Window:AddTab("Settings", "sliders"))
 ]]
 
@@ -29,6 +30,7 @@
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService       = game:GetService("RunService")
 local CoreGui          = game:GetService("CoreGui")
 local HttpService      = game:GetService("HttpService")
 
@@ -38,7 +40,7 @@ local LocalPlayer = Players.LocalPlayer
 -- Library state
 --------------------------------------------------------------------
 local Library = {
-    Version       = "6.0.0",
+    Version       = "7.0.0",
     Unloaded      = false,
     Open          = true,
     IsMobile      = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled,
@@ -56,9 +58,10 @@ local Library = {
     _windows      = {},
     _unloadHooks  = {},
     _registry     = setmetatable({}, { __mode = "k" }), -- [instance] = { [prop] = themeKey }
-    _popup        = nil,  -- { frame, anchor, close }
-    _drag         = nil,  -- function(input) for active drag
-    _listener     = nil,  -- function(input) waiting for a keybind
+    _popup        = nil,  -- { frame, anchor, close } for the one open popup
+    _drag         = nil,  -- function(input) while a drag is active
+    _dragEnd      = nil,  -- function() called when the pointer is released
+    _listener     = nil,  -- function(input) waiting for a keybind press
     _overlay      = nil,
     _notifyGui    = nil,
     _tip          = nil,
@@ -94,15 +97,15 @@ local Theme = {
     Risk        = Color3.fromRGB(255, 80, 100),
     Success     = Color3.fromRGB(70, 210, 120),
     Warning     = Color3.fromRGB(255, 190, 60),
+    Shadow      = Color3.fromRGB(0, 0, 0),
 }
 Library.Theme = Theme
 
-local Radius = { Window = 16, Card = 14, Control = 8, Tab = 10, Tiny = 6 }
+local Radius = { Window = 16, Card = 14, Control = 8, Tab = 10, Tiny = 6, Popup = 10 }
 
--- Gap between a card and the scrollbar so the bar never touches the card
+-- Gap between a card and the scrollbar, so the bar gets its own lane
 local GUTTER = 12
 
--- Animation presets
 local Anim = {
     Quick  = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     Smooth = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -144,7 +147,7 @@ local function lerpColor(a, b, t)
     )
 end
 
--- info can be a TweenInfo, a duration in seconds, or nil (Smooth)
+-- info: TweenInfo, a duration in seconds, or nil (Smooth)
 local function tween(obj, props, info)
     if typeof(info) == "number" then
         info = TweenInfo.new(info, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -228,6 +231,11 @@ local function pointIn(obj, p)
     return p.X >= ap.X and p.X <= ap.X + as.X and p.Y >= ap.Y and p.Y <= ap.Y + as.Y
 end
 
+local function viewport()
+    local cam = workspace.CurrentCamera
+    return cam and cam.ViewportSize or Vector2.new(1280, 720)
+end
+
 local function protect(gui)
     if syn and syn.protect_gui then
         pcall(syn.protect_gui, gui)
@@ -282,7 +290,7 @@ local function drag(handle, target, lockedFn)
     end)
 end
 
--- Press feedback: squash a UIScale down and spring it back.
+-- Press feedback: squash a UIScale down, spring it back up.
 local function press(scaleObj, down)
     tween(scaleObj, { Scale = down and 0.96 or 1 }, down and Anim.Quick or Anim.Spring)
 end
@@ -298,6 +306,9 @@ end)
 connect(UserInputService.InputEnded, function(input)
     if isPointer(input) then
         Library._drag = nil
+        local done = Library._dragEnd
+        Library._dragEnd = nil
+        if done then done() end
     end
     if input.UserInputType == Enum.UserInputType.Keyboard then
         local key = input.KeyCode.Name
@@ -312,6 +323,7 @@ end)
 connect(UserInputService.InputBegan, function(input, gp)
     if Library.Unloaded then return end
 
+    -- Clicking outside the open popup closes it
     if isPointer(input) and Library._popup then
         local popup = Library._popup
         if not pointIn(popup.frame, input.Position) and not pointIn(popup.anchor, input.Position) then
@@ -325,6 +337,11 @@ connect(UserInputService.InputBegan, function(input, gp)
         local fn = Library._listener
         Library._listener = nil
         fn(input)
+        return
+    end
+
+    if input.KeyCode == Enum.KeyCode.Escape and Library._popup then
+        Library._popup.close()
         return
     end
 
@@ -417,6 +434,9 @@ local function icon(parent, kind, size, key)
     elseif kind == "close" then
         fill(size, 1.6, 0, 0, 45)
         fill(size, 1.6, 0, 0, -45)
+    elseif kind == "check" then
+        fill(size * 0.42, 1.8, -size * 0.14, size * 0.1, 45)
+        fill(size * 0.74, 1.8, size * 0.1, -size * 0.04, -48)
     else
         fill(size * 0.5, size * 0.5, 0, 0, 0, size)
     end
@@ -466,8 +486,6 @@ local function tip(obj, text)
         local t = getTip()
         t.Text = tostring(text)
         t.Visible = true
-        t.BackgroundTransparency = 1
-        tween(t, { BackgroundTransparency = 0.05 }, Anim.Quick)
     end)
     obj.MouseMoved:Connect(function(x, y)
         local t = getTip()
@@ -541,8 +559,6 @@ local function textLabel(parent, text, key, size, pos, textSize)
     return l
 end
 
--- A scrolling column. The scrollbar sits at the right edge, and cards
--- are inset by GUTTER so they never touch it.
 local function column(page, side)
     local sc = new("ScrollingFrame", {
         BackgroundTransparency = 1,
@@ -814,6 +830,7 @@ function Group:AddSlider(idx, opts)
     local rounding = math.max(0, math.floor(opts.Rounding or 0))
     local suffix = opts.Suffix or ""
     local default = math.clamp(opts.Default or minV, minV, maxV)
+    local span = math.max(maxV - minV, 1e-6)
 
     local obj = newValue("Option", idx, default, opts.Callback)
     obj.Type = "Slider"
@@ -845,7 +862,6 @@ function Group:AddSlider(idx, opts)
     corner(track, 3)
 
     local fill = new("Frame", {
-        Size = UDim2.new(0, 0, 1, 0),
         BorderSizePixel = 0,
         Parent = track,
     })
@@ -855,7 +871,6 @@ function Group:AddSlider(idx, opts)
     local thumb = new("Frame", {
         Size = UDim2.fromOffset(14, 14),
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0, 0, 0.5, 0),
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = track,
@@ -874,8 +889,7 @@ function Group:AddSlider(idx, opts)
         Parent = r,
     })
 
-    local dragging = false
-    local hovering = false
+    local dragging, hovering = false, false
 
     local function growThumb(on)
         tween(thumb, { Size = on and UDim2.fromOffset(18, 18) or UDim2.fromOffset(14, 14) }, Anim.Spring)
@@ -888,21 +902,24 @@ function Group:AddSlider(idx, opts)
         return string.format("%." .. rounding .. "f", v) .. suffix
     end
 
-    local function render(v)
-        local a = (v - minV) / math.max(maxV - minV, 1e-6)
-        tween(fill, { Size = UDim2.new(a, 0, 1, 0) }, Anim.Quick)
-        tween(thumb, { Position = UDim2.new(a, 0, 0.5, 0) }, Anim.Quick)
+    local function render(v, animate)
+        local a = (v - minV) / span
+        if animate then
+            tween(fill, { Size = UDim2.new(a, 0, 1, 0) }, Anim.Quick)
+            tween(thumb, { Position = UDim2.new(a, 0, 0.5, 0) }, Anim.Quick)
+        else
+            fill.Size = UDim2.new(a, 0, 1, 0)
+            thumb.Position = UDim2.new(a, 0, 0.5, 0)
+        end
         chip.Text = fmt(v)
     end
 
-    obj._visual = render
-    fill.Size = UDim2.new((default - minV) / math.max(maxV - minV, 1e-6), 0, 1, 0)
-    thumb.Position = UDim2.new((default - minV) / math.max(maxV - minV, 1e-6), 0, 0.5, 0)
-    chip.Text = fmt(default)
+    obj._visual = function(v) render(v, true) end
+    render(default, false)
 
     local function setFromX(x)
         local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
-        local raw = minV + (maxV - minV) * a
+        local raw = minV + span * a
         local m = 10 ^ rounding
         obj:SetValue(math.floor(raw * m + 0.5) / m)
     end
@@ -923,19 +940,23 @@ function Group:AddSlider(idx, opts)
         Library._drag = function(i)
             if isMove(i) then setFromX(i.Position.X) end
         end
-        -- Release is tracked globally through InputEnded
-        task.spawn(function()
-            while dragging and not Library.Unloaded do
-                if not Library._drag then break end
-                task.wait()
-            end
+        Library._dragEnd = function()
             dragging = false
             if not hovering then growThumb(false) end
-        end)
+        end
     end)
 
     return obj
 end
+
+--------------------------------------------------------------------
+-- Dropdown (v7)
+--------------------------------------------------------------------
+local DROP_ROW_H = 30
+local DROP_ROW_GAP = 2
+local DROP_MAX_ROWS = 7
+local DROP_SEARCH_AT = 6          -- show the search box once there are more options than this
+local DROP_MIN_WIDTH = 150
 
 function Group:AddDropdown(idx, opts)
     if type(idx) == "table" then
@@ -945,35 +966,37 @@ function Group:AddDropdown(idx, opts)
     idx = idx or opts.Text
 
     local multi = opts.Multi == true
+
     local values = {}
-    for i, v in ipairs(opts.Values or opts.Options or {}) do
-        values[i] = tostring(v)
+    for _, v in ipairs(opts.Values or opts.Options or {}) do
+        table.insert(values, tostring(v))
     end
 
-    local default
-    if multi then
-        default = {}
-        if type(opts.Default) == "table" then
-            for k, v in pairs(opts.Default) do
-                if v then default[tostring(k)] = true end
+    local function resolveDefault(d)
+        if multi then
+            local m = {}
+            if type(d) == "table" then
+                for k, v in pairs(d) do
+                    if v then m[tostring(k)] = true end
+                end
             end
+            return m
         end
-    else
-        default = opts.Default
-        if type(default) == "number" then
-            default = values[default]
-        elseif default ~= nil then
-            default = tostring(default)
-        end
-        if default == nil then default = values[1] end
+        if type(d) == "number" then return values[d] end
+        if d ~= nil then return tostring(d) end
+        return values[1]
     end
 
-    local obj = newValue("Option", idx, default, opts.Callback)
+    local obj = newValue("Option", idx, resolveDefault(opts.Default), opts.Callback)
     obj.Type = "Dropdown"
+    obj.Multi = multi
 
+    ------------------------------------------------------------
+    -- Row and box in the groupbox
+    ------------------------------------------------------------
     local r = newRow(self, 34)
     tip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(0.4, 0, 1, 0))
+    local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(0.4, 0, 1, 0))
 
     local box = new("TextButton", {
         Size = UDim2.new(0.6, 0, 0, 34),
@@ -998,174 +1021,462 @@ function Group:AddDropdown(idx, opts)
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = box,
     })
-    themed(valueLbl, "TextColor3", "Text")
 
     local arrow = icon(box, "chevron", 10, "TextDim")
     arrow.Position = UDim2.new(1, -22, 0.5, -5)
 
-    local function display()
+    local function selectedList()
+        local out = {}
         if multi then
-            local picked = {}
             for _, v in ipairs(values) do
-                if obj.Value and obj.Value[v] then table.insert(picked, v) end
+                if obj.Value and obj.Value[v] then table.insert(out, v) end
             end
-            valueLbl.Text = #picked > 0 and table.concat(picked, ", ") or "None"
+        elseif obj.Value ~= nil then
+            table.insert(out, obj.Value)
+        end
+        return out
+    end
+
+    local function display()
+        local sel = selectedList()
+        if #sel == 0 then
+            valueLbl.Text = "None"
+            themed(valueLbl, "TextColor3", "TextMuted")
         else
-            valueLbl.Text = obj.Value ~= nil and tostring(obj.Value) or "None"
+            themed(valueLbl, "TextColor3", "Text")
+            if multi and #sel > 2 then
+                valueLbl.Text = sel[1] .. ", " .. sel[2] .. "  +" .. (#sel - 2)
+            else
+                valueLbl.Text = table.concat(sel, ", ")
+            end
         end
     end
 
-    -- Popup lives on the overlay so the window never clips it.
-    local list = new("Frame", {
+    ------------------------------------------------------------
+    -- Popup (lives on the overlay, so the window never clips it)
+    ------------------------------------------------------------
+    local popupShadow = new("Frame", {
+        BackgroundColor3 = Theme.Shadow,
+        BackgroundTransparency = 0.6,
         BorderSizePixel = 0,
         Visible = false,
-        Size = UDim2.fromOffset(120, 0),
+        ZIndex = 49,
+        Parent = overlay(),
+    })
+    corner(popupShadow, Radius.Popup + 2)
+
+    local popup = new("Frame", {
+        BorderSizePixel = 0,
+        Visible = false,
         ClipsDescendants = true,
+        Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
         ZIndex = 50,
         Parent = overlay(),
     })
-    themed(list, "BackgroundColor3", "Card")
-    corner(list, Radius.Control)
-    stroke(list, "Accent", 1, 0.45)
+    themed(popup, "BackgroundColor3", "Card")
+    corner(popup, Radius.Popup)
+    stroke(popup, "Accent", 1, 0.5)
+
+    local search = new("TextBox", {
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, -12, 0, 28),
+        Position = UDim2.fromOffset(6, 7),
+        Text = "",
+        PlaceholderText = "Search...",
+        ClearTextOnFocus = false,
+        Font = Library.Font,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 52,
+        Parent = popup,
+    })
+    themed(search, "BackgroundColor3", "Field")
+    themed(search, "TextColor3", "Text")
+    themed(search, "PlaceholderColor3", "TextMuted")
+    corner(search, Radius.Tiny)
+    pad(search, 10, 0, 8, 0)
+    local searchStroke = stroke(search, "FieldBorder", 1, 0.4)
+    search.Focused:Connect(function()
+        themedTween(searchStroke, "Color", "Accent", Anim.Quick)
+    end)
+    search.FocusLost:Connect(function()
+        themedTween(searchStroke, "Color", "FieldBorder", Anim.Quick)
+    end)
 
     local scroll = new("ScrollingFrame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -8, 1, -8),
-        Position = UDim2.fromOffset(4, 4),
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 2,
+        ScrollBarImageTransparency = 0.3,
         ZIndex = 51,
-        Parent = list,
+        Parent = popup,
     })
     themed(scroll, "ScrollBarImageColor3", "Accent")
-    vlist(scroll, 2)
+    vlist(scroll, DROP_ROW_GAP)
 
-    local items = {}
+    local emptyLbl = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, DROP_ROW_H),
+        Font = Library.Font,
+        TextSize = 12,
+        Text = "No results",
+        ZIndex = 52,
+        Visible = false,
+        Parent = popup,
+    })
+    themed(emptyLbl, "TextColor3", "TextMuted")
 
-    local function paintItems()
-        for _, it in ipairs(items) do
-            local on
+    ------------------------------------------------------------
+    -- Rows
+    ------------------------------------------------------------
+    local rows = {}
+    local filterText = ""
+
+    local function isSelected(v)
+        if multi then
+            return obj.Value ~= nil and obj.Value[v] == true
+        end
+        return obj.Value == v
+    end
+
+    local function paintRow(rw)
+        local on = isSelected(rw.value)
+        themedTween(rw.label, "TextColor3", on and "Accent" or "Text", Anim.Quick)
+        tween(rw.bar, {
+            BackgroundTransparency = on and 0 or 1,
+            Size = UDim2.fromOffset(3, on and 14 or 4),
+        }, Anim.Spring)
+        rw.mark.Visible = on
+        if rw.checkFill then
+            tween(rw.checkFill, { BackgroundTransparency = on and 0 or 1 }, Anim.Quick)
+            themedTween(rw.checkStroke, "Color", on and "Accent" or "FieldBorder", Anim.Quick)
+        end
+        local base = 1
+        if rw.hover then
+            base = 0.25
+        elseif on then
+            base = 0.6
+        end
+        tween(rw.frame, { BackgroundTransparency = base }, Anim.Quick)
+    end
+
+    local function makeRow(v, order)
+        local row = new("TextButton", {
+            Size = UDim2.new(1, -12, 0, DROP_ROW_H),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Text = "",
+            AutoButtonColor = false,
+            LayoutOrder = order,
+            ZIndex = 52,
+            Parent = scroll,
+        })
+        themed(row, "BackgroundColor3", "AccentSoft")
+        corner(row, 6)
+
+        local bar = new("Frame", {
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 4, 0.5, 0),
+            Size = UDim2.fromOffset(3, 4),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 53,
+            Parent = row,
+        })
+        themed(bar, "BackgroundColor3", "Accent")
+        corner(bar, 2)
+
+        local rightInset = multi and 36 or 30
+        local lbl = new("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, -(14 + rightInset), 1, 0),
+            Position = UDim2.fromOffset(14, 0),
+            Text = v,
+            Font = Library.FontMedium,
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 53,
+            Parent = row,
+        })
+        themed(lbl, "TextColor3", "Text")
+
+        local rw = { frame = row, value = v, bar = bar, label = lbl, hover = false }
+
+        if multi then
+            local cbox = new("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -10, 0.5, 0),
+                Size = UDim2.fromOffset(14, 14),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ZIndex = 53,
+                Parent = row,
+            })
+            corner(cbox, 4)
+            rw.checkStroke = stroke(cbox, "FieldBorder", 1, 0)
+            rw.checkFill = new("Frame", {
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ZIndex = 54,
+                Parent = cbox,
+            })
+            corner(rw.checkFill, 4)
+            themed(rw.checkFill, "BackgroundColor3", "Accent")
+            rw.mark = icon(cbox, "check", 10, "Knob")
+        else
+            rw.mark = icon(row, "check", 12, "Accent")
+            rw.mark.Position = UDim2.new(1, -20, 0.5, -6)
+        end
+        rw.mark.Visible = false
+
+        row.MouseEnter:Connect(function()
+            rw.hover = true
+            paintRow(rw)
+        end)
+        row.MouseLeave:Connect(function()
+            rw.hover = false
+            paintRow(rw)
+        end)
+        row.MouseButton1Click:Connect(function()
             if multi then
-                on = obj.Value and obj.Value[it.value] == true
+                local m = {}
+                for k, val in pairs(obj.Value or {}) do m[k] = val end
+                if m[v] then m[v] = nil else m[v] = true end
+                obj:SetValue(m)
             else
-                on = obj.Value == it.value
+                obj:SetValue(v)
+                obj._close()
             end
-            themedTween(it.btn, "TextColor3", on and "Accent" or "Text", Anim.Quick)
+        end)
+
+        paintRow(rw)
+        return rw
+    end
+
+    local function rowMatches(v)
+        if filterText == "" then return true end
+        return string.find(string.lower(v), string.lower(filterText), 1, true) ~= nil
+    end
+
+    local function rebuildRows()
+        for _, rw in ipairs(rows) do
+            rw.frame:Destroy()
+        end
+        table.clear(rows)
+        for i, v in ipairs(values) do
+            if rowMatches(v) then
+                table.insert(rows, makeRow(v, i))
+            end
         end
     end
 
-    local function rebuild()
-        for _, it in ipairs(items) do it.btn:Destroy() end
-        table.clear(items)
-        for i, v in ipairs(values) do
-            local btn = new("TextButton", {
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                AutoButtonColor = false,
-                Text = v,
-                Font = Library.Font,
-                TextSize = 13,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                Size = UDim2.new(1, 0, 0, 28),
-                LayoutOrder = i,
-                ZIndex = 52,
-                Parent = scroll,
-            })
-            themed(btn, "BackgroundColor3", "AccentSoft")
-            themed(btn, "TextColor3", "Text")
-            corner(btn, 6)
-            pad(btn, 10, 0, 6, 0)
-
-            btn.MouseEnter:Connect(function() tween(btn, { BackgroundTransparency = 0.5 }, Anim.Quick) end)
-            btn.MouseLeave:Connect(function() tween(btn, { BackgroundTransparency = 1 }, Anim.Quick) end)
-            btn.MouseButton1Click:Connect(function()
-                if multi then
-                    local m = {}
-                    for k, val in pairs(obj.Value or {}) do m[k] = val end
-                    if m[v] then m[v] = nil else m[v] = true end
-                    obj:SetValue(m)
-                else
-                    obj:SetValue(v)
-                    closeList()
-                end
-            end)
-            table.insert(items, { btn = btn, value = v })
+    local function paintAll()
+        for _, rw in ipairs(rows) do
+            paintRow(rw)
         end
-        paintItems()
+    end
+
+    ------------------------------------------------------------
+    -- Sizing and placement
+    ------------------------------------------------------------
+    local function showSearch()
+        return #values > DROP_SEARCH_AT
+    end
+
+    -- Sizes the popup contents and returns width, total height
+    local function measure()
+        local hasSearch = showSearch()
+        search.Visible = hasSearch
+        local headerH = hasSearch and 42 or 6
+
+        local count = #rows
+        local bodyH = count > 0 and math.min(count, DROP_MAX_ROWS) * (DROP_ROW_H + DROP_ROW_GAP) or DROP_ROW_H
+
+        scroll.Visible = count > 0
+        scroll.Position = UDim2.fromOffset(0, headerH)
+        scroll.Size = UDim2.new(1, 0, 0, bodyH)
+
+        emptyLbl.Visible = count == 0
+        emptyLbl.Position = UDim2.fromOffset(0, headerH)
+
+        local total = headerH + bodyH + 8
+        local width = math.max(box.AbsoluteSize.X, DROP_MIN_WIDTH)
+        return width, total
+    end
+
+    -- Positions the popup under the box, or above it if there is no room
+    local function placePopup(width, total)
+        local ap, as = box.AbsolutePosition, box.AbsoluteSize
+        local vp = viewport()
+        local x = math.clamp(ap.X, 8, vp.X - width - 8)
+        local y = ap.Y + as.Y + 6
+        if y + total > vp.Y - 8 and (ap.Y - total - 6) > 8 then
+            y = ap.Y - total - 6
+        end
+        popup.Position = UDim2.fromOffset(x, y)
+        popupShadow.Position = UDim2.fromOffset(x - 2, y + 4)
     end
 
     local isOpen = false
-    local targetWidth = 120
-    local targetHeight = 0
+    local sizeTween = nil
+    local followConn = nil
+    local closeList -- forward declaration; assigned below
 
-    function closeList()
+    local function applySize(width, total, animated)
+        if sizeTween then
+            sizeTween:Cancel()
+            sizeTween = nil
+        end
+        if animated then
+            popup.Size = UDim2.fromOffset(width, 0)
+            popupShadow.Size = UDim2.fromOffset(width + 4, 4)
+            sizeTween = tween(popup, { Size = UDim2.fromOffset(width, total) }, Anim.Smooth)
+            tween(popupShadow, { Size = UDim2.fromOffset(width + 4, total + 4) }, Anim.Smooth)
+        else
+            popup.Size = UDim2.fromOffset(width, total)
+            popupShadow.Size = UDim2.fromOffset(width + 4, total + 4)
+        end
+    end
+
+    local function stopFollow()
+        if followConn then
+            followConn:Disconnect()
+            followConn = nil
+        end
+    end
+
+    local function startFollow()
+        stopFollow()
+        followConn = RunService.RenderStepped:Connect(function()
+            if not isOpen or Library.Unloaded then return end
+            if not box.Parent or not box.Visible then
+                closeList()
+                return
+            end
+            -- Close if the box scrolled out of its column
+            local clip = box:FindFirstAncestorWhichIsA("ScrollingFrame")
+            if clip then
+                local cp, cs = clip.AbsolutePosition, clip.AbsoluteSize
+                local bp, bs = box.AbsolutePosition, box.AbsoluteSize
+                if bp.Y < cp.Y - 2 or bp.Y + bs.Y > cp.Y + cs.Y + 2 then
+                    closeList()
+                    return
+                end
+            end
+            local width, total = measure()
+            placePopup(width, total)
+        end)
+        table.insert(Library._connections, followConn)
+    end
+
+    closeList = function()
         if not isOpen then return end
         isOpen = false
-        tween(list, { Size = UDim2.fromOffset(targetWidth, 0) }, Anim.Smooth)
+        stopFollow()
+        if sizeTween then
+            sizeTween:Cancel()
+            sizeTween = nil
+        end
+        tween(popup, { Size = UDim2.fromOffset(popup.Size.X.Offset, 0) }, Anim.Smooth)
+        tween(popupShadow, { Size = UDim2.fromOffset(popupShadow.Size.X.Offset, 4) }, Anim.Smooth)
         tween(arrow, { Rotation = 0 }, Anim.Spring)
         themedTween(boxStroke, "Color", "FieldBorder", Anim.Quick)
         tween(boxStroke, { Transparency = 0.4 }, Anim.Quick)
-        if Library._popup and Library._popup.frame == list then
+        if Library._popup and Library._popup.frame == popup then
             Library._popup = nil
         end
-        task.delay(0.26, function()
-            if not isOpen then list.Visible = false end
+        task.delay(0.28, function()
+            if not isOpen then
+                popup.Visible = false
+                popupShadow.Visible = false
+            end
         end)
     end
+    obj._close = closeList
 
     local function openList()
+        if isOpen then return end
         Library:_closePopup()
-        rebuild()
-        local ap, as = box.AbsolutePosition, box.AbsoluteSize
-        local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1920, 1080)
-        local shown = math.clamp(#values, 1, 7)
-        targetHeight = shown * 30 + 8
-        targetWidth = as.X
-        local y = ap.Y + as.Y + 4
-        if y + targetHeight > vp.Y - 8 then
-            y = ap.Y - targetHeight - 4
-        end
-        list.Position = UDim2.fromOffset(ap.X, y)
-        list.Size = UDim2.fromOffset(targetWidth, 0)
-        list.Visible = true
         isOpen = true
-        tween(list, { Size = UDim2.fromOffset(targetWidth, targetHeight) }, Anim.Smooth)
+
+        filterText = ""
+        search.Text = ""
+        rebuildRows()
+
+        local width, total = measure()
+        placePopup(width, total)
+        popup.Visible = true
+        popupShadow.Visible = true
+        applySize(width, total, true)
+
         tween(arrow, { Rotation = 180 }, Anim.Spring)
         themedTween(boxStroke, "Color", "Accent", Anim.Quick)
         tween(boxStroke, { Transparency = 0.1 }, Anim.Quick)
-        Library._popup = { frame = list, anchor = box, close = closeList }
+
+        Library._popup = { frame = popup, anchor = box, close = closeList }
+        startFollow()
     end
+
+    -- Search filters the rows while the popup stays open
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        filterText = search.Text
+        if not isOpen then return end
+        rebuildRows()
+        local width, total = measure()
+        placePopup(width, total)
+        applySize(width, total, false)
+    end)
 
     box.MouseEnter:Connect(function() press(boxScale, false) end)
     box.MouseButton1Down:Connect(function() press(boxScale, true) end)
     box.MouseButton1Up:Connect(function() press(boxScale, false) end)
     box.MouseButton1Click:Connect(function()
-        if isOpen then closeList() else openList() end
+        if isOpen then
+            closeList()
+        else
+            openList()
+        end
     end)
 
     obj._visual = function()
         display()
-        paintItems()
+        paintAll()
     end
     display()
 
+    -- Replace the option list at runtime
     function obj:SetValues(newList)
         values = {}
-        for i, v in ipairs(newList or {}) do
-            values[i] = tostring(v)
+        for _, v in ipairs(newList or {}) do
+            table.insert(values, tostring(v))
         end
         if not multi and obj.Value ~= nil and not table.find(values, obj.Value) then
             obj:SetValue(values[1])
         end
         display()
-        if isOpen then rebuild() end
+        if isOpen then
+            rebuildRows()
+            local width, total = measure()
+            placePopup(width, total)
+            applySize(width, total, false)
+        end
+    end
+
+    -- Returns the selected values as an array
+    function obj:GetSelected()
+        return selectedList()
     end
 
     return obj
 end
 
+--------------------------------------------------------------------
+-- Text input
+--------------------------------------------------------------------
 function Group:AddInput(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1220,6 +1531,9 @@ function Group:AddInput(idx, opts)
     return obj
 end
 
+--------------------------------------------------------------------
+-- Color picker
+--------------------------------------------------------------------
 function Group:AddColorPicker(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1254,6 +1568,7 @@ function Group:AddColorPicker(idx, opts)
         Size = UDim2.fromOffset(180, 130),
         BorderSizePixel = 0,
         Visible = false,
+        ZIndex = 50,
         Parent = overlay(),
     })
     themed(pop, "BackgroundColor3", "Card")
@@ -1428,6 +1743,9 @@ function Group:AddColorPicker(idx, opts)
     return obj
 end
 
+--------------------------------------------------------------------
+-- Keybind
+--------------------------------------------------------------------
 function Group:AddKeyPicker(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1508,7 +1826,7 @@ function Library:CreateWindow(config)
     config = config or {}
 
     local isMobile = self.IsMobile
-    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    local vp = viewport()
     local width = math.min(config.Width or (isMobile and 360 or 820), vp.X - 24)
     local height = math.min(config.Height or (isMobile and 440 or 560), vp.Y - 24)
     local sideW = config.SidebarWidth or (isMobile and 76 or 176)
@@ -1545,6 +1863,23 @@ function Library:CreateWindow(config)
     })
     themed(glow, "BackgroundColor3", "Accent")
     corner(glow, 999)
+
+    -- Thin accent highlight along the top edge that fades out to the sides
+    local topLine = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 1),
+        BorderSizePixel = 0,
+        ZIndex = 6,
+        Parent = outer,
+    })
+    themed(topLine, "BackgroundColor3", "Accent")
+    new("UIGradient", {
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.5, 0.2),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Parent = topLine,
+    })
 
     -- Sidebar
     local sidebar = new("Frame", {
@@ -1788,7 +2123,7 @@ function Library:CreateWindow(config)
         end
 
         for _, t in ipairs(self.Tabs) do
-            t._setActive(t == target, t == previous or previous == nil, first)
+            t._setActive(t == target, t == previous, first)
         end
         return true
     end
@@ -1844,10 +2179,8 @@ function Library:CreateWindow(config)
                 if not instant then
                     page.Position = UDim2.fromOffset(28, 0)
                     tween(page, { Position = UDim2.new() }, Anim.Slow)
-                    staggerCards()
-                else
-                    staggerCards()
                 end
+                staggerCards()
             else
                 page.Visible = false
             end
@@ -1900,10 +2233,8 @@ function Library:CreateWindow(config)
         return tab
     end
 
-    -- Open animation
     tween(outerScale, { Scale = 1 }, Anim.Pop)
 
-    -- Glow breathing
     task.spawn(function()
         while not Library.Unloaded and glow.Parent do
             tween(glow, { BackgroundTransparency = 0.97 }, 1.8)
@@ -2271,6 +2602,7 @@ function Library:Unload()
     table.clear(self.Keybinds)
     self._popup = nil
     self._drag = nil
+    self._dragEnd = nil
     self._listener = nil
     self._overlay = nil
     self._notifyGui = nil
