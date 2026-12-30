@@ -3867,7 +3867,7 @@ function Library:BuildCustomizeSection(target)
         local hh = holder.AbsoluteSize.Y
         if hw <= 0 then hw = 560 end
         if hh <= 0 then hh = 270 end
-        local s = math.min((hw - 12) / math.max(d.Width, 400), (hh - 8) / math.max(d.Height, 300))
+        local s = (hw - 12) / math.max(d.Width, 400)
         local pw, ph = d.Width * s, d.Height * s
         local layout = d.Layout or "Sidebar"
         local isSide = layout == "Sidebar"
@@ -3881,8 +3881,8 @@ function Library:BuildCustomizeSection(target)
         local hhPx = (d.HeaderStyle == "Compact" and 44 or (d.HeaderStyle == "Tall" and 70 or 56)) * s
 
         local m = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, 0, 0.5, 0),
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 0),
             Size = UDim2.fromOffset(pw, ph),
             BackgroundColor3 = d.Background,
             BorderSizePixel = 0,
@@ -4296,9 +4296,6 @@ function Library:BuildCustomizeSection(target)
         LayoutOrder = 2,
         Parent = toolbar,
     })
-    statusLbl = pvText(toolbar, "Editing a preview  ·  real menu unchanged", Theme.TextMuted,
-        UDim2.fromOffset(190, 16), UDim2.new(), 9, Library.FontMedium)
-    statusLbl.LayoutOrder = 3
     local buildName = new("TextBox", {
         Size = UDim2.fromOffset(100, 28),
         Text = tostring(self.AutoLoadName or "default"),
@@ -4381,7 +4378,12 @@ function Library:BuildCustomizeSection(target)
             Visible = (i == 1),
             Parent = nil,
         })
-        vlist(f, 12)
+        new("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            Padding = UDim.new(0, 12),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = f,
+        })
         categoryFrames[name] = f
     end
 
@@ -4397,12 +4399,16 @@ function Library:BuildCustomizeSection(target)
     stroke(previewStage, "Border", 1, 0.22)
     textLabel(previewStage, "LIVE PREVIEW", "Text", UDim2.new(0.4, 0, 0, 14),
         UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
-    textLabel(previewStage, "Preview only — press USE CUSTOMIZED UI to build this look",
+    textLabel(previewStage, "Scaled to width (top section)  ·  press USE CUSTOMIZED UI to build this look",
         "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.new(0, 12, 1, -18), 9, Library.FontMedium)
+    statusLbl = pvText(previewStage, "Editing a preview  ·  real menu unchanged", Theme.TextMuted,
+        UDim2.new(0.6, 0, 0, 14), UDim2.new(1, -12, 0, 8), 9, Library.FontMedium)
+    statusLbl.TextXAlignment = Enum.TextXAlignment.Right
 
     holder.Parent = previewStage
     holder.Size = UDim2.new(1, -24, 1, -46)
     holder.Position = UDim2.fromOffset(12, 26)
+    holder.ClipsDescendants = true
     if stage and stage.Parent then stage:Destroy() end
 
     -- Controls area: only active category visible, roomy horizontal grid
@@ -4547,8 +4553,7 @@ function Library:BuildCustomizeSection(target)
         previewStage.Size = UDim2.new(1, 0, 0, previewH)
         controlsStage.Size = UDim2.new(1, 0, 0, controlsH)
 
-        -- Toolbar adapts: hide secondary labels/box on narrow windows
-        statusLbl.Visible = W >= 720
+        -- Toolbar adapts: hide build-name box and shorten apply on narrow windows
         buildName.Visible = W >= 620
         local narrow = W < 700
         applyBtn.Size = UDim2.fromOffset(narrow and 118 or 148, 30)
