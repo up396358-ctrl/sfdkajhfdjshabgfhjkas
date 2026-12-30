@@ -3775,7 +3775,7 @@ function Library:BuildCustomizeSection(target)
     local controls = {}
     local statusLbl
     local holder
-    local controlsStage
+    local controlsArea
     local refreshPreview
 
     local function markDirty()
@@ -3897,17 +3897,21 @@ function Library:BuildCustomizeSection(target)
             TextSize = textSize or 9,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Center,
-            TextColor3 = color or Color3.new(1, 1, 1),
+            TextColor3 = color or Theme.Text,
             Text = tostring(str),
             Parent = parent,
         })
     end
 
     refreshPreview = function()
+        local ok, err = pcall(function()
         for _, c in ipairs(holder:GetChildren()) do
             if c:IsA("Frame") then c:Destroy() end
         end
-        local d = draft
+        local d = setmetatable({}, { __index = function(_, k)
+            if draft[k] ~= nil then return draft[k] end
+            return Theme[k]
+        end })
         local hw = holder.AbsoluteSize.X
         local hh = holder.AbsoluteSize.Y
         if hw <= 0 then hw = 560 end
@@ -4215,6 +4219,11 @@ function Library:BuildCustomizeSection(target)
             pvText(field, "Option", d.Text, UDim2.new(1, -10 * s, 1, 0),
                 UDim2.fromOffset(6 * s, 0), math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font)
         end
+        end)
+        if not ok and not refreshPreview._errored then
+            refreshPreview._errored = true
+            self:Notify("UI builder preview error: " .. tostring(err), 6, "error")
+        end
     end
 
     -- ------------------------------------------------------------
@@ -4283,16 +4292,28 @@ function Library:BuildCustomizeSection(target)
     if tab._rightCol then tab._rightCol.Visible = false end
     local page = tab._page
 
-    local studio = new("Frame", {
+    local studio = new("ScrollingFrame", {
         Name = "BuilderStudio",
         Size = UDim2.fromScale(1, 1),
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
+        ScrollBarThickness = 3,
         ClipsDescendants = true,
         Parent = page,
     })
-    local studioPad = pad(studio, 18, 16, 18, 16)
-    local studioLayout = vlist(studio, 14)
+    themed(studio, "ScrollBarImageColor3", "Accent")
+    Library._scrolls[studio] = true
+    local studioContent = new("Frame", {
+        Size = UDim2.new(1, -6, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Parent = studio,
+    })
+    local studioPad = pad(studioContent, 18, 16, 18, 16)
+    local studioLayout = vlist(studioContent, 14)
 
     local function studioBtn(text, width, accent)
         local b = new("TextButton", {
@@ -4321,7 +4342,7 @@ function Library:BuildCustomizeSection(target)
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         LayoutOrder = 1,
-        Parent = studio,
+        Parent = studioContent,
     })
     local titleLbl = textLabel(toolbar, "UI BUILDER", "Text",
         UDim2.fromOffset(96, 18), UDim2.fromOffset(12, 16), 13, Library.FontBold)
@@ -4384,7 +4405,7 @@ function Library:BuildCustomizeSection(target)
         Size = UDim2.new(1, 0, 0, 38),
         BackgroundTransparency = 1,
         LayoutOrder = 2,
-        Parent = studio,
+        Parent = studioContent,
     })
     local catList = new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
@@ -4414,7 +4435,7 @@ function Library:BuildCustomizeSection(target)
         corner(b, 4)
         catBtns[name] = b
         categoryCards[name] = {}
-        categoryHeaders[name] = textLabel(controlsStage, string.upper(name), "AccentGlow",
+        categoryHeaders[name] = textLabel(controlsArea, string.upper(name), "AccentGlow",
             UDim2.new(1, -12, 0, 16), UDim2.fromOffset(4, 0), 10, Library.FontBold)
         categoryHeaders[name].TextTransparency = 0.25
         categoryHeaders[name].Visible = false
@@ -4425,7 +4446,7 @@ function Library:BuildCustomizeSection(target)
         Size = UDim2.new(1, 0, 0, 280),
         BorderSizePixel = 0,
         LayoutOrder = 3,
-        Parent = studio,
+        Parent = studioContent,
     })
     themed(previewStage, "BackgroundColor3", "Card")
     corner(previewStage, Radius.Card)
@@ -4453,20 +4474,15 @@ function Library:BuildCustomizeSection(target)
     themed(holder, "ScrollBarImageColor3", "Accent")
     Library._scrolls[holder] = true
 
-    -- Controls area: all categories stacked in one continuous scroll;
-    -- category pills jump to a section instead of hiding the rest.
-    controlsStage = new("ScrollingFrame", {
-        Size = UDim2.new(1, 0, 0, 200),
-        CanvasSize = UDim2.new(0, 0, 0, 100),
+    -- Controls area: a single auto-sized block below the preview; the whole
+    -- studio scrolls so cards can never be clipped by a fixed split height.
+    controlsArea = new("Frame", {
+        Size = UDim2.new(1, -6, 0, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        ScrollBarThickness = 3,
-        ClipsDescendants = true,
         LayoutOrder = 4,
-        Parent = studio,
+        Parent = studioContent,
     })
-    themed(controlsStage, "ScrollBarImageColor3", "Accent")
-    Library._scrolls[controlsStage] = true
 
     local function selectCategory(name)
         for n, b in pairs(catBtns) do
@@ -4477,7 +4493,8 @@ function Library:BuildCustomizeSection(target)
         end
         local y = categoryY[name]
         if y then
-            controlsStage.CanvasPosition = Vector2.new(0, math.max(0, y - 8))
+            local base = controlsArea.Position.Y.Offset or 0
+            studio.CanvasPosition = Vector2.new(0, math.max(0, base + y - 12))
         end
     end
     for _, name in ipairs(categories) do
@@ -4485,7 +4502,7 @@ function Library:BuildCustomizeSection(target)
     end
 
     local function addCard(cat, title, iconName, cols)
-        local g = makeGroup(controlsStage, title, iconName, tab)
+        local g = makeGroup(controlsArea, title, iconName, tab)
         g.Card.AutomaticSize = Enum.AutomaticSize.None
         g.Body.AutomaticSize = Enum.AutomaticSize.None
         g.Card.Visible = false
@@ -4512,11 +4529,12 @@ function Library:BuildCustomizeSection(target)
 
     local function layoutControls(W)
         if #categoryCards[categories[1]] == 0 then return end
-        local contentW = math.max(240, W - 18 * 2 - 8)
+        local contentW = math.max(240, W - 18 * 2 - 10)
         local gapX, rowGap = 12, 14
-        local y = 10
+        local y = 6
         for _, name in ipairs(categories) do
             local hdr = categoryHeaders[name]
+            if hdr.Parent ~= controlsArea then hdr.Parent = controlsArea end
             categoryY[name] = y
             hdr.Position = UDim2.fromOffset(4, y)
             hdr.Visible = true
@@ -4544,9 +4562,9 @@ function Library:BuildCustomizeSection(target)
                 y = y + rowH + rowGap
                 i = i + #row
             end
-            y = y + 6
+            y = y + 8
         end
-        controlsStage.CanvasSize = UDim2.new(0, 0, 0, y + 12)
+        controlsArea.Size = UDim2.new(1, -6, 0, y + 8)
     end
 
     applyBtn.MouseButton1Click:Connect(function()
@@ -4606,17 +4624,10 @@ function Library:BuildCustomizeSection(target)
 
     -- Self-healing responsive layout: recomputed on any size change.
     local function selfHeal()
-        local W, H = studio.AbsoluteSize.X, studio.AbsoluteSize.Y
-        if W <= 0 or H <= 0 then return end
-        local padX, padY, gap = 18, 16, 14
-        local toolbarH, catH = 52, 38
-        local avail = H - padY * 2 - gap * 3 - toolbarH - catH
-        if avail < 120 then avail = 120 end
-
-        local previewH = math.clamp(avail * 0.48, 150, 300)
-        local controlsH = math.max(90, avail - previewH)
-        previewStage.Size = UDim2.new(1, 0, 0, previewH)
-        controlsStage.Size = UDim2.new(1, 0, 0, controlsH)
+        local W = studio.AbsoluteSize.X
+        if W <= 0 then return end
+        local padX = 18
+        previewStage.Size = UDim2.new(1, 0, 0, math.clamp(W * 0.34, 220, 320))
 
         -- Toolbar adapts: hide build-name box and shorten apply on narrow windows
         buildName.Visible = W >= 680
@@ -4633,7 +4644,11 @@ function Library:BuildCustomizeSection(target)
         end
         catList.Padding = UDim.new(0, 7)
 
-        layoutControls(W)
+        local ok, err = pcall(layoutControls, W)
+        if not ok and not selfHeal._errored then
+            selfHeal._errored = true
+            self:Notify("UI builder layout error: " .. tostring(err), 6, "error")
+        end
         refreshPreview()
     end
 
