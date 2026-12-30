@@ -1014,8 +1014,8 @@ local function makeColumn(page, side)
         Position = side == "Left" and UDim2.fromOffset(24, 10) or UDim2.new(0.5, 6, 0, 10),
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 3,
-        ScrollBarImageTransparency = 0.35,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
         ScrollingDirection = Enum.ScrollingDirection.Y,
         ClipsDescendants = true,
         Parent = page,
@@ -1650,8 +1650,8 @@ function Group:AddDropdown(idx, opts)
         BorderSizePixel = 0,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 2,
-        ScrollBarImageTransparency = 0.3,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
         ZIndex = 51,
         Parent = popup,
     })
@@ -2454,26 +2454,6 @@ function Library:CreateWindow(config)
     Library._edges.window = outerStroke
     local backdrop = buildBackdrop(outer)
 
-    -- Crisp top accent hairline: classic desktop-tool signature, modern fade
-    local topAccent = new("Frame", {
-        Name = "TopAccent",
-        Size = UDim2.new(1, 0, 0, 2),
-        BackgroundTransparency = 0,
-        BorderSizePixel = 0,
-        ZIndex = 9,
-        Parent = outer,
-    })
-    themed(topAccent, "BackgroundColor3", "Accent")
-    new("UIGradient", {
-        Rotation = 0,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0.20),
-            NumberSequenceKeypoint.new(0.45, 0.55),
-            NumberSequenceKeypoint.new(1.00, 1.00),
-        }),
-        Parent = topAccent,
-    })
-
     -- ----------------------------------------------------------------
     -- Left navigation
     -- ----------------------------------------------------------------
@@ -2513,26 +2493,25 @@ function Library:CreateWindow(config)
     })
     themed(brandRule, "BackgroundColor3", "Border")
 
+    -- Restrained wordmark with an accent spine (desktop-tool feel)
     local mark = new("Frame", {
-        Size = UDim2.fromOffset(24, 24),
-        Position = UDim2.fromOffset(14, 18),
+        Size = UDim2.fromOffset(3, 26),
+        Position = UDim2.fromOffset(14, 17),
         BorderSizePixel = 0,
         Parent = brand,
     })
-    themed(mark, "BackgroundColor3", "AccentSoft")
-    corner(mark, 4)
-    stroke(mark, "Accent", 1, 0.35)
-    local markText = textLabel(mark, "H", "AccentGlow", UDim2.fromScale(1, 1), UDim2.new(), 12, Library.FontBold)
-    markText.TextXAlignment = Enum.TextXAlignment.Center
+    themed(mark, "BackgroundColor3", "Accent")
+    corner(mark, 1)
 
     if not isMobile then
         local brandName = textLabel(brand, "HOLLOWOODZ", "Text",
-            UDim2.new(1, -50, 0, 16), UDim2.fromOffset(48, 16), 13, Library.FontBold)
-        local brandVer = textLabel(brand, "V2.5  ·  CONTROL PANEL", "TextMuted",
-            UDim2.new(1, -50, 0, 12), UDim2.fromOffset(48, 34), 8, Library.FontMedium)
+            UDim2.new(1, -58, 0, 16), UDim2.fromOffset(25, 15), 12, Library.FontBold)
+        local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
+            UDim2.fromOffset(32, 12), UDim2.new(1, -42, 0, 19), 9, Library.FontMedium)
+        brandVer.TextXAlignment = Enum.TextXAlignment.Right
     end
 
-    local navCaption = textLabel(sidebar, "NAVIGATION", "TextMuted",
+    local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
         UDim2.new(1, -24, 0, 12), UDim2.fromOffset(14, 74), 8, Library.FontBold)
     navCaption.Visible = not isMobile
 
@@ -2603,12 +2582,12 @@ function Library:CreateWindow(config)
         Parent = main,
     })
 
-    local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
-        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(20, 9), 15, Library.FontBold)
-    pageTitle.ZIndex = 6
-    local pageSub = textLabel(topBar, "CONTROL PANEL", "TextMuted",
-        UDim2.new(1, -120, 0, 12), UDim2.fromOffset(20, 33), 9, Library.FontMedium)
+    local pageSub = textLabel(topBar, "HOLLOWOODZ  /  CONTROL", "TextMuted",
+        UDim2.new(1, -120, 0, 11), UDim2.fromOffset(20, 8), 9, Library.FontMedium)
     pageSub.ZIndex = 6
+    local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
+        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(20, 23), 16, Library.FontBold)
+    pageTitle.ZIndex = 6
 
     local topRule = new("Frame", {
         Size = UDim2.new(1, -36, 0, 1),
@@ -2622,17 +2601,16 @@ function Library:CreateWindow(config)
 
     local function windowButton(glyph, offset, hoverKey, tip)
         local btn = new("TextButton", {
-            Size = UDim2.fromOffset(30, 30),
+            Size = UDim2.fromOffset(28, 28),
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, offset, 0, 13),
+            Position = UDim2.new(1, offset, 0, 14),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
             ZIndex = 7,
             Parent = topBar,
         })
-        corner(btn, 4)
-        stroke(btn, "Border", 1, 0.45)
+        corner(btn, 3)
         local bg = new("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
@@ -2640,13 +2618,13 @@ function Library:CreateWindow(config)
             ZIndex = 1,
             Parent = btn,
         })
-        corner(bg, 4)
+        corner(bg, 3)
         themed(bg, "BackgroundColor3", hoverKey)
-        local ic = icon(btn, glyph, 12, "TextDim")
+        local ic = icon(btn, glyph, 11, "TextDim")
         ic.ZIndex = 2
         attachTooltip(btn, tip)
         btn.MouseEnter:Connect(function()
-            tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
+            tween(bg, { BackgroundTransparency = hoverKey == "Risk" and 0.72 or 0.65 }, Anim.Quick)
             retint(ic, hoverKey == "Risk" and "Risk" or "Text")
         end)
         btn.MouseLeave:Connect(function()
@@ -2656,9 +2634,9 @@ function Library:CreateWindow(config)
         return btn
     end
 
-    local closeBtn = windowButton("close", -16, "Risk", "Unload")
-    local minBtn = windowButton("minus", -52, "AccentSoft", "Minimize")
-    local setBtn = windowButton("sliders", -88, "Accent", "Settings")
+    local closeBtn = windowButton("close", -14, "Risk", "Unload")
+    local minBtn = windowButton("minus", -46, "CardHover", "Minimize")
+    local setBtn = windowButton("sliders", -78, "CardHover", "Settings")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
@@ -2834,8 +2812,8 @@ function Library:CreateWindow(config)
     end
 
     local function setHeader(tab)
-        pageTitle.Text = window.Title or tab.Name
-        pageSub.Text = string.upper(tab.Name)
+        pageTitle.Text = tab.Name or window.Title or "Hollowoodz"
+        pageSub.Text = string.upper(window.Title or "Hollowoodz") .. "  /  " .. string.upper(tab.Name or "")
             .. (tab.Subtitle and ("  /  " .. string.upper(tab.Subtitle)) or "")
     end
     window._setHeader = setHeader
@@ -3454,7 +3432,7 @@ function Library:ResetCustomization()
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
         ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
         ShowStatus = true, ShowHint = true, RoundedDock = true,
-        WindowOpacity = 0, ScrollThickness = 3,
+        WindowOpacity = 0, ScrollThickness = 0,
         TooltipsEnabled = true, RowHoverEnabled = true, NotifyCorner = "Top Right",
         BackdropStyle = "Subtle tint", BackdropStrength = 0.08,
         BackgroundImage = "", BackgroundImageTransparency = 0.15,
@@ -4228,7 +4206,7 @@ function Library:BuildCustomizeSection(target)
             WinEdgeThick = 1, WinEdgeTrans = 0.08,
             CardEdgeThick = 1, CardEdgeTrans = 0.22,
             TabGap = 2, ControlEdgeThick = 1, ControlEdgeTrans = 0.40,
-            ScrollThickness = 3, TooltipsEnabled = true, RowHoverEnabled = true,
+            ScrollThickness = 0, TooltipsEnabled = true, RowHoverEnabled = true,
             NotifyCorner = "Top Right", HeaderAlign = "Left",
             Tabs = {}, SelectedTab = 1, SelectedGroup = 1, SelectedControl = 1,
         })
@@ -4473,8 +4451,8 @@ function Library:BuildCustomizeSection(target)
         Position = UDim2.fromOffset(12, 24),
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 3,
-        ScrollBarImageTransparency = 0.4,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
         ClipsDescendants = true,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -4491,8 +4469,8 @@ function Library:BuildCustomizeSection(target)
             Position = UDim2.fromOffset(24, 10),
             CanvasSize = UDim2.new(),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollBarThickness = 3,
-            ScrollBarImageTransparency = 0.35,
+            ScrollBarThickness = 0,
+            ScrollBarImageTransparency = 1,
             ScrollingDirection = Enum.ScrollingDirection.Y,
             ClipsDescendants = true,
             Parent = host,
@@ -5028,7 +5006,7 @@ function Library:BuildCustomizeSection(target)
         { "WindowOpacity", "BldWindowOpacity", 0, 0.6, "" },
         { "CardRadius", "BldCardRadius", 0, 16, "px" },
         { "ControlRadius", "BldCtrlRadius", 0, 12, "px" },
-        { "ScrollThickness", "BldScroll", 1, 8, "px" },
+        { "ScrollThickness", "BldScroll", 0, 8, "px" },
     }) do
         controls[sp[1]] = fine:AddSlider(sp[2], {
             Text = sp[1]:gsub("Scale", ""), Min = sp[3], Max = sp[4],
