@@ -4229,65 +4229,85 @@ function Library:BuildCustomizeSection(target)
     }
 
 
+
     -- ------------------------------------------------------------
-    -- Builder studio shell: toolbar, category pills, big preview,
-    -- and a spacious category grid below (no cramped mega-scroll).
+    -- Responsive builder studio: vertical UIListLayout + self-heal
+    -- pass so nothing ever overlaps at any window size.
     -- ------------------------------------------------------------
     if tab._leftCol then tab._leftCol.Visible = false end
     if tab._rightCol then tab._rightCol.Visible = false end
     local page = tab._page
 
-    local function studioBtn(parent, text, x, width, accent)
+    local studio = new("Frame", {
+        Name = "BuilderStudio",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Parent = page,
+    })
+    local studioPad = pad(studio, 18, 16, 18, 16)
+    local studioLayout = vlist(studio, 14)
+
+    local function studioBtn(text, width, accent)
         local b = new("TextButton", {
             Size = UDim2.fromOffset(width, 30),
-            Position = UDim2.fromOffset(x, 10),
             Text = text,
             Font = Library.FontBold,
             TextSize = 10,
             AutoButtonColor = false,
             BorderSizePixel = 0,
-            BackgroundTransparency = accent and 0 or 0.65,
-            ZIndex = 3,
-            Parent = parent,
+            BackgroundTransparency = accent and 0 or 0.55,
+            LayoutOrder = 2,
+            Parent = nil,
         })
         themed(b, "BackgroundColor3", accent and "Accent" or "CardHover")
         themed(b, "TextColor3", accent and "Knob" or "Text")
         corner(b, 4)
         stroke(b, accent and "Accent" or "Border", 1, accent and 0.2 or 0.5)
-        b.MouseEnter:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.35 }, Anim.Quick) end)
-        b.MouseLeave:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.65 }, Anim.Quick) end)
+        b.MouseEnter:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.3 }, Anim.Quick) end)
+        b.MouseLeave:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.55 }, Anim.Quick) end)
         return b
     end
 
-    -- Toolbar
+    -- Toolbar: title | flexible spacer | status | build name | buttons
     local toolbar = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 50),
+        Size = UDim2.new(1, 0, 0, 52),
         BackgroundTransparency = 1,
-        Parent = page,
+        BorderSizePixel = 0,
+        LayoutOrder = 1,
+        Parent = studio,
     })
-    textLabel(toolbar, "UI BUILDER", "Text", UDim2.new(0, 150, 0, 18),
-        UDim2.fromOffset(14, 12), 13, Library.FontBold).TextTransparency = 0.1
+    pad(toolbar, 12, 10, 12, 8)
+    local tbList = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = toolbar,
+    })
+    local titleLbl = textLabel(toolbar, "UI BUILDER", "Text", UDim2.fromOffset(96, 18), UDim2.new(), 13, Library.FontBold)
+    titleLbl.LayoutOrder = 1
+    titleLbl.TextTransparency = 0.1
+    local spacer = new("Frame", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        LayoutOrder = 2,
+        Parent = toolbar,
+    })
     statusLbl = pvText(toolbar, "Editing a preview  ·  real menu unchanged", Theme.TextMuted,
-        UDim2.new(1, -520, 0, 16), UDim2.fromOffset(14, 30), 9, Library.FontMedium)
-    local applyBtn = studioBtn(toolbar, "USE CUSTOMIZED UI", 18, 156, true)
-    applyBtn.Position = UDim2.new(1, -172, 0, 10)
-    local discardBtn = studioBtn(toolbar, "Discard", 18, 78, false)
-    discardBtn.Position = UDim2.new(1, -258, 0, 10)
-    local saveBtn = studioBtn(toolbar, "Save build", 18, 86, false)
-    saveBtn.Position = UDim2.new(1, -352, 0, 10)
-    local loadBtn = studioBtn(toolbar, "Load build", 18, 86, false)
-    loadBtn.Position = UDim2.new(1, -446, 0, 10)
-    local resetBtn = studioBtn(toolbar, "Reset", 18, 62, false)
-    resetBtn.Position = UDim2.new(1, -516, 0, 10)
+        UDim2.fromOffset(190, 16), UDim2.new(), 9, Library.FontMedium)
+    statusLbl.LayoutOrder = 3
     local buildName = new("TextBox", {
-        Size = UDim2.fromOffset(110, 30),
-        Position = UDim2.new(1, -634, 0, 10),
+        Size = UDim2.fromOffset(100, 28),
         Text = tostring(self.AutoLoadName or "default"),
         PlaceholderText = "build name",
         ClearTextOnFocus = false,
         Font = Library.FontMedium,
         TextSize = 10,
         BorderSizePixel = 0,
+        LayoutOrder = 4,
         Parent = toolbar,
     })
     themed(buildName, "BackgroundColor3", "Field")
@@ -4297,9 +4317,24 @@ function Library:BuildCustomizeSection(target)
     stroke(buildName, "FieldBorder", 1, 0.5)
     pad(buildName, 8, 0, 8, 0)
 
+    local applyBtn = studioBtn("USE CUSTOMIZED UI", 148, true)
+    applyBtn.LayoutOrder = 9
+    applyBtn.Parent = toolbar
+    local discardBtn = studioBtn("Discard", 72, false)
+    discardBtn.LayoutOrder = 8
+    discardBtn.Parent = toolbar
+    local saveBtn = studioBtn("Save build", 86, false)
+    saveBtn.LayoutOrder = 7
+    saveBtn.Parent = toolbar
+    local loadBtn = studioBtn("Load build", 86, false)
+    loadBtn.LayoutOrder = 6
+    loadBtn.Parent = toolbar
+    local resetBtn = studioBtn("Reset", 58, false)
+    resetBtn.LayoutOrder = 5
+    resetBtn.Parent = toolbar
     local tbRule = new("Frame", {
-        Size = UDim2.new(1, -32, 0, 1),
-        Position = UDim2.fromOffset(16, 49),
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 1, -1),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         Parent = toolbar,
@@ -4309,14 +4344,16 @@ function Library:BuildCustomizeSection(target)
     -- Category pills
     local categories = { "Shell", "Colours", "Edges", "Styles", "Chrome", "Extras", "Recipes" }
     local catBar = new("Frame", {
-        Size = UDim2.new(1, -32, 0, 34),
-        Position = UDim2.fromOffset(16, 56),
+        Size = UDim2.new(1, 0, 0, 38),
         BackgroundTransparency = 1,
-        Parent = page,
+        LayoutOrder = 2,
+        Parent = studio,
     })
-    local catLayout = new("UIListLayout", {
+    local catList = new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, 6),
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 7),
         SortOrder = Enum.SortOrder.LayoutOrder,
         Parent = catBar,
     })
@@ -4337,29 +4374,23 @@ function Library:BuildCustomizeSection(target)
         themed(b, "TextColor3", "TextDim")
         corner(b, 4)
         catBtns[name] = b
-
         local f = new("Frame", {
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             Visible = (i == 1),
-            Parent = page,
+            Parent = nil,
         })
-        local gl = new("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            Padding = UDim.new(0, 10),
-            SortOrder = Enum.SortOrder.LayoutOrder,
-            Parent = f,
-        })
+        vlist(f, 12)
         categoryFrames[name] = f
     end
 
     -- Big preview stage
     local previewStage = new("Frame", {
-        Size = UDim2.new(1, -32, 0, 264),
-        Position = UDim2.fromOffset(16, 98),
+        Size = UDim2.new(1, 0, 0, 280),
         BorderSizePixel = 0,
-        Parent = page,
+        LayoutOrder = 3,
+        Parent = studio,
     })
     themed(previewStage, "BackgroundColor3", "Card")
     corner(previewStage, Radius.Card)
@@ -4367,25 +4398,24 @@ function Library:BuildCustomizeSection(target)
     textLabel(previewStage, "LIVE PREVIEW", "Text", UDim2.new(0.4, 0, 0, 14),
         UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
     textLabel(previewStage, "Preview only — press USE CUSTOMIZED UI to build this look",
-        "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.fromOffset(12, 246), 9, Library.FontMedium)
+        "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.new(0, 12, 1, -18), 9, Library.FontMedium)
 
-    -- Reparent the existing preview holder into the new stage
     holder.Parent = previewStage
     holder.Size = UDim2.new(1, -24, 1, -46)
     holder.Position = UDim2.fromOffset(12, 26)
-    stage:Destroy()
+    if stage and stage.Parent then stage:Destroy() end
 
-    -- Category controls live in a roomy scrolling grid below the preview
+    -- Controls area: only active category visible, roomy horizontal grid
     local controlsStage = new("ScrollingFrame", {
-        Size = UDim2.new(1, -32, 1, -374),
-        Position = UDim2.fromOffset(16, 370),
+        Size = UDim2.new(1, 0, 0, 200),
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ScrollBarThickness = 3,
         ClipsDescendants = true,
-        Parent = page,
+        LayoutOrder = 4,
+        Parent = studio,
     })
     themed(controlsStage, "ScrollBarImageColor3", "Accent")
     Library._scrolls[controlsStage] = true
@@ -4397,7 +4427,7 @@ function Library:BuildCustomizeSection(target)
     })
     new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, 10),
+        Padding = UDim.new(0, 12),
         SortOrder = Enum.SortOrder.LayoutOrder,
         Parent = controlsRow,
     })
@@ -4418,12 +4448,11 @@ function Library:BuildCustomizeSection(target)
     for _, name in ipairs(categories) do
         catBtns[name].MouseButton1Click:Connect(function() selectCategory(name) end)
     end
-    selectCategory(categories[1])
 
     local function addCard(cat, title, iconName, cols)
         local f = categoryFrames[cat]
         local g = makeGroup(f, title, iconName, tab)
-        g.Card.Size = UDim2.new(1 / cols, -10 / cols, 0, 0)
+        g.Card.Size = UDim2.new(1 / cols, -12 / cols, 0, 0)
         g.Card.LayoutOrder = #f:GetChildren()
         return g
     end
@@ -4504,7 +4533,41 @@ function Library:BuildCustomizeSection(target)
         end
     end)
 
-    -- ------------------------------------------------------------
+    -- Self-healing responsive layout: recomputed on any size change.
+    local function selfHeal()
+        local W, H = studio.AbsoluteSize.X, studio.AbsoluteSize.Y
+        if W <= 0 or H <= 0 then return end
+        local padX, padY, gap = 18, 16, 14
+        local toolbarH, catH = 52, 38
+        local avail = H - padY * 2 - gap * 3 - toolbarH - catH
+        if avail < 120 then avail = 120 end
+
+        local previewH = math.clamp(avail * 0.48, 150, 300)
+        local controlsH = math.max(90, avail - previewH)
+        previewStage.Size = UDim2.new(1, 0, 0, previewH)
+        controlsStage.Size = UDim2.new(1, 0, 0, controlsH)
+
+        -- Toolbar adapts: hide secondary labels/box on narrow windows
+        statusLbl.Visible = W >= 720
+        buildName.Visible = W >= 620
+        local narrow = W < 700
+        applyBtn.Size = UDim2.fromOffset(narrow and 118 or 148, 30)
+        applyBtn.Text = narrow and "APPLY UI" or "USE CUSTOMIZED UI"
+
+        -- Category pills fit the available width evenly
+        local catW = math.clamp(math.floor((W - padX * 2 - (#categories - 1) * 7) / #categories), 58, 100)
+        for _, b in pairs(catBtns) do
+            b.Size = UDim2.fromOffset(catW, 28)
+        end
+        catList.Padding = UDim.new(0, 7)
+
+        refreshPreview()
+    end
+
+    studio:GetPropertyChangedSignal("AbsoluteSize"):Connect(selfHeal)
+    selectCategory(categories[1])
+
+
     -- Category cards
     -- ------------------------------------------------------------
     local vpLim = viewport()
@@ -4727,8 +4790,9 @@ function Library:BuildCustomizeSection(target)
     end
     rc:AddLabel("Pick a full look, then tweak any category.", { Color = "TextMuted", Wrap = true })
 
-    tab._refreshPreview = refreshPreview
-    refreshPreview()
+
+    tab._refreshPreview = selfHeal
+    selfHeal()
     return tab
 end
 
