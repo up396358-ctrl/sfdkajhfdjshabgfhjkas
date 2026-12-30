@@ -3828,13 +3828,19 @@ function Library:BuildCustomizeSection(target)
     textLabel(stageCard, "Preview only — press USE CUSTOMIZED UI to build this look",
         "TextMuted", UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 286), 9, Library.FontMedium)
 
-    local holder = new("Frame", {
+    local holder = new("ScrollingFrame", {
         Size = UDim2.new(1, -24, 1, -44),
         Position = UDim2.fromOffset(12, 28),
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageTransparency = 0.4,
+        ClipsDescendants = true,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Parent = stageCard,
     })
+    themed(holder, "ScrollBarImageColor3", "Accent")
 
     if tab._leftCol and tab._rightCol then
         tab._leftCol.Size = UDim2.new(0.5, -30, 1, -338)
@@ -4329,14 +4335,7 @@ function Library:BuildCustomizeSection(target)
     local resetBtn = studioBtn("Reset", 58, false)
     resetBtn.LayoutOrder = 5
     resetBtn.Parent = toolbar
-    local tbRule = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.new(0, 0, 1, -1),
-        BackgroundTransparency = 0.35,
-        BorderSizePixel = 0,
-        Parent = toolbar,
-    })
-    themed(tbRule, "BackgroundColor3", "Border")
+    local resetBtn = studioBtn("Reset", 58, false)
 
     -- Category pills
     local categories = { "Shell", "Colours", "Edges", "Styles", "Chrome", "Extras", "Recipes" }
@@ -4375,7 +4374,7 @@ function Library:BuildCustomizeSection(target)
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
-            Visible = (i == 1),
+            Visible = true,
             Parent = nil,
         })
         new("UIListLayout", {
@@ -4399,7 +4398,7 @@ function Library:BuildCustomizeSection(target)
     stroke(previewStage, "Border", 1, 0.22)
     textLabel(previewStage, "LIVE PREVIEW", "Text", UDim2.new(0.4, 0, 0, 14),
         UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
-    textLabel(previewStage, "Scaled to width (top section)  ·  press USE CUSTOMIZED UI to build this look",
+    textLabel(previewStage, "Scroll the preview to see the whole page  ·  press USE CUSTOMIZED UI to apply",
         "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.new(0, 12, 1, -18), 9, Library.FontMedium)
     statusLbl = pvText(previewStage, "Editing a preview  ·  real menu unchanged", Theme.TextMuted,
         UDim2.new(0.6, 0, 0, 14), UDim2.new(1, -12, 0, 8), 9, Library.FontMedium)
@@ -4409,9 +4408,11 @@ function Library:BuildCustomizeSection(target)
     holder.Size = UDim2.new(1, -24, 1, -46)
     holder.Position = UDim2.fromOffset(12, 26)
     holder.ClipsDescendants = true
+    Library._scrolls[holder] = true
     if stage and stage.Parent then stage:Destroy() end
 
-    -- Controls area: only active category visible, roomy horizontal grid
+    -- Controls area: all categories stacked in one continuous scroll;
+    -- category pills jump to a section instead of hiding the rest.
     local controlsStage = new("ScrollingFrame", {
         Size = UDim2.new(1, 0, 0, 200),
         CanvasSize = UDim2.new(),
@@ -4432,13 +4433,14 @@ function Library:BuildCustomizeSection(target)
         Parent = controlsStage,
     })
     new("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, 12),
+        FillDirection = Enum.FillDirection.Vertical,
+        Padding = UDim.new(0, 18),
         SortOrder = Enum.SortOrder.LayoutOrder,
         Parent = controlsRow,
     })
     for _, name in ipairs(categories) do
         categoryFrames[name].Parent = controlsRow
+        categoryFrames[name].LayoutOrder = table.find(categories, name)
     end
 
     local function selectCategory(name)
@@ -4447,9 +4449,11 @@ function Library:BuildCustomizeSection(target)
             themedTween(b, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
             b.BackgroundTransparency = on and 0 or 1
             themed(b, "BackgroundColor3", "AccentSoft")
-            categoryFrames[n].Visible = on
         end
-        controlsStage.CanvasPosition = Vector2.new()
+        local f = categoryFrames[name]
+        if f then
+            controlsStage.CanvasPosition = Vector2.new(0, math.max(0, f.Position.Y - 8))
+        end
     end
     for _, name in ipairs(categories) do
         catBtns[name].MouseButton1Click:Connect(function() selectCategory(name) end)
