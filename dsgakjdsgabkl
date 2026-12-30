@@ -2492,23 +2492,47 @@ function Library:CreateWindow(config)
         Parent = brand,
     })
     themed(brandRule, "BackgroundColor3", "Border")
-
-    -- Restrained wordmark with an accent spine (desktop-tool feel)
-    local mark = new("Frame", {
-        Size = UDim2.fromOffset(3, 26),
-        Position = UDim2.fromOffset(14, 17),
+    local brandRuleAccent = new("Frame", {
+        Size = UDim2.fromOffset(38, 1),
+        Position = UDim2.fromOffset(12, 59),
+        BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         Parent = brand,
     })
-    themed(mark, "BackgroundColor3", "Accent")
-    corner(mark, 1)
+    themed(brandRuleAccent, "BackgroundColor3", "Accent")
+
+    -- Sharp geometric monogram tile + stacked wordmark / build tag
+    local mark = new("Frame", {
+        Size = UDim2.fromOffset(22, 22),
+        Position = UDim2.fromOffset(14, 18),
+        BorderSizePixel = 0,
+        Parent = brand,
+    })
+    themed(mark, "BackgroundColor3", "AccentSoft")
+    corner(mark, 3)
+    stroke(mark, "Accent", 1, 0.28)
+    for _, x in ipairs({ 6, 14 }) do
+        local stem = new("Frame", {
+            Size = UDim2.fromOffset(2, 11),
+            Position = UDim2.fromOffset(x, 5.5),
+            BorderSizePixel = 0,
+            Parent = mark,
+        })
+        themed(stem, "BackgroundColor3", "AccentGlow")
+    end
+    local cross = new("Frame", {
+        Size = UDim2.fromOffset(8, 2),
+        Position = UDim2.fromOffset(7, 10),
+        BorderSizePixel = 0,
+        Parent = mark,
+    })
+    themed(cross, "BackgroundColor3", "AccentGlow")
 
     if not isMobile then
         local brandName = textLabel(brand, "HOLLOWOODZ", "Text",
-            UDim2.new(1, -58, 0, 16), UDim2.fromOffset(25, 15), 12, Library.FontBold)
-        local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
-            UDim2.fromOffset(32, 12), UDim2.new(1, -42, 0, 19), 9, Library.FontMedium)
-        brandVer.TextXAlignment = Enum.TextXAlignment.Right
+            UDim2.new(1, -48, 0, 15), UDim2.fromOffset(44, 14), 12, Library.FontBold)
+        local brandSub = textLabel(brand, "UI STUDIO  ·  " .. tostring(self.Version), "TextMuted",
+            UDim2.new(1, -48, 0, 10), UDim2.fromOffset(44, 32), 8, Library.FontMedium)
     end
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
