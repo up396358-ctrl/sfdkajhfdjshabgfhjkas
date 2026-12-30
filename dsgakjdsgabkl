@@ -1863,16 +1863,56 @@ function Library:CreateWindow(config)
             --------------------------------------------------------
             function GB:AddDropdown(idx, opts)
                 opts = type(opts) == "table" and opts or {}
-                if type(idx) == "table" then opts = idx; idx = opts.Text or HttpService:GenerateGUID(false) end
-                local text = opts.Text or tostring(idx)
-                local values = Library:NormalizeDropdownValues and Library:NormalizeDropdownValues(opts.Values or opts.Options or {}) or (opts.Values or opts.Options or {})
-                if type(values) ~= "table" then values = {} end
-                local multi = opts.Multi and true or false
+                if type(idx) == "table" then
+                    opts = idx
+                    idx = opts.Text or opts.Name or ("DD_" .. tostring(math.random(10000, 99999)))
+                end
+                idx = tostring(idx or ("DD_" .. tostring(math.random(10000, 99999))))
+                local text = tostring(opts.Text or idx)
+
+                -- Build a clean string list (no and/or tricks)
+                local rawValues = opts.Values or opts.Options or {}
+                local values = {}
+                if type(rawValues) == "table" then
+                    for i, v in ipairs(rawValues) do
+                        values[i] = tostring(v)
+                    end
+                    -- also accept dict-style lists
+                    if #values == 0 then
+                        for k, v in pairs(rawValues) do
+                            if type(k) == "number" then
+                                values[k] = tostring(v)
+                            elseif v then
+                                table.insert(values, tostring(k))
+                            end
+                        end
+                    end
+                end
+
+                local multi = opts.Multi == true
                 local default = opts.Default
-                if type(default) == "number" then default = values[default] end
-                if default == nil then default = values[1] end
-                local obj = NewOption(tostring(idx), multi and {} or default, opts.Callback, "Dropdown")
-                if multi and type(default) == "table" then obj.Value = default end
+                if type(default) == "number" then
+                    default = values[default]
+                elseif default ~= nil then
+                    default = tostring(default)
+                end
+                if default == nil or default == "" then
+                    default = values[1]
+                end
+
+                local initial
+                if multi then
+                    initial = {}
+                    if type(opts.Default) == "table" then
+                        for k, v in pairs(opts.Default) do
+                            if v then initial[tostring(k)] = true end
+                        end
+                    end
+                else
+                    initial = default
+                end
+
+                local obj = NewOption(idx, initial, opts.Callback, "Dropdown")
 
                 -- Fixed-height row — NEVER expands (that caused the dark hole)
                 local r = Row(32)
@@ -2043,7 +2083,12 @@ function Library:CreateWindow(config)
                 buildItems()
                 obj._visual = refreshBox
                 function obj:SetValues(list)
-                    values = Library.NormalizeDropdownValues and Library:NormalizeDropdownValues(list) or (list or {})
+                    values = {}
+                    if type(list) == "table" then
+                        for i, v in ipairs(list) do
+                            values[i] = tostring(v)
+                        end
+                    end
                     buildItems()
                     refreshBox()
                 end
