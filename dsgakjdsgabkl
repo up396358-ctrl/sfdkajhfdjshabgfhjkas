@@ -956,7 +956,7 @@ local function makeGroup(col, title, iconName, tab)
     if tab then
         table.insert(tab._cards, { card = card })
         table.insert(tab._groupCards, { stroke = cardStroke })
-        table.insert(self._edges.cards, { stroke = cardStroke, corner = cardCorner })
+        table.insert(Library._edges.cards, { stroke = cardStroke, corner = cardCorner })
     end
 
     local header = new("TextButton", {
@@ -967,7 +967,7 @@ local function makeGroup(col, title, iconName, tab)
         LayoutOrder = 1,
         Parent = card,
     })
-    table.insert(self._edges.headers, header)
+    table.insert(Library._edges.headers, header)
 
     local textX = 18
     if iconName then
@@ -988,7 +988,7 @@ local function makeGroup(col, title, iconName, tab)
         Parent = card,
     })
     themed(divider, "BackgroundColor3", "Border")
-    table.insert(self._edges.cards, { divider = divider })
+    table.insert(Library._edges.cards, { divider = divider })
 
     local body = new("Frame", {
         BackgroundTransparency = 1,
@@ -1085,7 +1085,7 @@ function Group:AddButton(opts)
     themed(b, "TextColor3", opts.Risky and "Risk" or "Text")
     local bc = corner(b, Radius.Control)
     local s = stroke(b, "FieldBorder", 1, 0.22)
-    table.insert(self._edges.controls, { role = "Button", corner = bc, stroke = s })
+    table.insert(Library._edges.controls, { role = "Button", corner = bc, stroke = s })
     local sc = new("UIScale", { Parent = b })
     local hovering = false
 
@@ -1154,7 +1154,7 @@ function Group:AddToggle(idx, opts)
     })
     local tc = corner(track, 11)
     local trackStroke = stroke(track, "AccentGlow", 1, 1)
-    table.insert(self._edges.controls, { role = "Toggle", corner = tc, stroke = trackStroke, track = track })
+    table.insert(Library._edges.controls, { role = "Toggle", corner = tc, stroke = trackStroke, track = track })
 
     local knob = new("Frame", {
         Size = UDim2.fromOffset(16, 16),
@@ -1236,7 +1236,7 @@ function Group:AddSlider(idx, opts)
     themed(track, "BackgroundColor3", "SliderTrack")
     local stc = corner(track, 3)
     local st = stroke(track, "Border", 1, 1)
-    table.insert(self._edges.controls, { role = "Slider", corner = stc, stroke = st, track = track })
+    table.insert(Library._edges.controls, { role = "Slider", corner = stc, stroke = st, track = track })
 
     local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
     themed(fill, "BackgroundColor3", "Accent")
@@ -1385,7 +1385,7 @@ function Group:AddDropdown(idx, opts)
     themed(box, "BackgroundColor3", "Field")
     local dbc = corner(box, Radius.Control)
     local boxStroke = stroke(box, "FieldBorder", 1, 0.25)
-    table.insert(self._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
+    table.insert(Library._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
     local boxScale = new("UIScale", { Parent = box })
 
     local valueLbl = new("TextLabel", {
@@ -1859,7 +1859,7 @@ function Group:AddInput(idx, opts)
     local ibc = corner(box, Radius.Control)
     pad(box, 10, 0, 10, 0)
     local s = stroke(box, "FieldBorder", 1, 0.4)
-    table.insert(self._edges.controls, { role = "Input", corner = ibc, stroke = s })
+    table.insert(Library._edges.controls, { role = "Input", corner = ibc, stroke = s })
 
     box.Focused:Connect(function()
         themedTween(label, "TextColor3", "Accent", Anim.Quick)
@@ -2249,9 +2249,9 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     local outerCorner = corner(outer, Radius.Window)
-    self._edges.windowCorner = outerCorner
+    Library._edges.windowCorner = outerCorner
     local outerStroke = stroke(outer, "Border", 1, 0.08)
-    self._edges.window = outerStroke
+    Library._edges.window = outerStroke
     buildBackdrop(outer, sideW, width)
 
     -- ----------------------------------------------------------------
@@ -2670,7 +2670,7 @@ function Library:CreateWindow(config)
         local tabText = textLabel(btn, name, "TextMuted",
             UDim2.new(1, -40, 1, 0), UDim2.fromOffset(36, 0), 12, Library.FontMedium)
         tabText.Visible = not isMobile
-        table.insert(self._edges.tabs, { btn = btn, corner = navCorner, bar = bar, label = tabText })
+        table.insert(Library._edges.tabs, { btn = btn, corner = navCorner, bar = bar, label = tabText })
 
         -- Mirrored buttons for Top Bar / Floating Dock layouts
         local alt = {}
@@ -3219,7 +3219,7 @@ function Library:applyBuilderOptions(d)
     for _, ic in ipairs(win._navIcons) do
         ic.Visible = d.ShowIcons ~= false
     end
-    for _, e in ipairs(self._edges.tabs) do
+    for _, e in ipairs(Library._edges.tabs) do
         if e.label then
             e.label.Visible = not isRail
         end
@@ -3351,7 +3351,7 @@ function Library:_applyUIThemeData(t)
         end
         self:applyBuilderOptions(t)
         if t.WinRadius or t.CardRadius or t.TabHeight or t.ControlRadius then
-            local E = self._edges
+            local E = Library._edges
             if E.windowCorner and t.WinRadius then E.windowCorner.CornerRadius = UDim.new(0, t.WinRadius) end
             if E.window then
                 if t.WinEdgeThick then E.window.Thickness = t.WinEdgeThick end
@@ -3590,7 +3590,7 @@ function Library:BuildCustomizeSection(target)
     end
 
     local function applyEdges(d)
-        local E = self._edges
+        local E = Library._edges
         if E.windowCorner then E.windowCorner.CornerRadius = UDim.new(0, d.WinRadius) end
         if E.window then
             E.window.Thickness = d.WinEdgeThick
