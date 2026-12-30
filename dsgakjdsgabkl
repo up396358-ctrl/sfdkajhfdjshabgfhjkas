@@ -1,14 +1,20 @@
 --[[
-    Hollowoodz UI Library v3
+    Hollowoodz UI Library v13 — FINAL
     ======================================================================
     Clean, engineered workspace UI with a Linoria-compatible API.
 
-    v3 — layout rebuild + settings
+    v13 — UI editor + auto-configs
         * Fixed left navigation sidebar with active accent bar.
         * Header bar with page title, breadcrumb, and crisp window controls.
-        * Auto-added Settings tab at the bottom of navigation: 10 complete
-          theme presets, custom accent, config manager, toggle key, and
-          Quick Bind (bind any control to any key with no setup).
+        * Customize tab: staged UI editor with a LIVE PREVIEW that repaints
+          on every change, but does not touch the real menu until
+          "USE CUSTOMIZED UI" is pressed. Edit theme colours, window size,
+          sidebar width, corner radius, borders, spacing, text size,
+          nav style, toggle shape, visibility toggles and more.
+        * Settings tab: Configs + Auto config (auto load on start, debounced
+          auto save). Applied Customize looks save with configs too.
+        * Quick Bind: press any key, click any control, no setup needed.
+        * 10 complete theme presets, accessible from Customize.
         * Two-column content canvas with flat, compact group cards.
         * Sharp geometry, hairline borders, restrained graphite + violet.
         * No bounce, springs, ripples, shadows, particles or decorative
