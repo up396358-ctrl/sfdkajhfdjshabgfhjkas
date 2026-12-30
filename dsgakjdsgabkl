@@ -1,22 +1,20 @@
 --[[
-    Hollowoodz UI Library v2.5
+    Hollowoodz UI Library v3
     ======================================================================
-    Premium workspace-style interface with a Linoria-compatible API.
+    Clean, engineered workspace UI with a Linoria-compatible API.
 
-    v2.5 — clean workspace polish
-        * Restrained graphite palette with violet active states.
-        * Slim brand rail with monogram, quick tab icons and status dot.
-        * Workspace top bar with page context and window controls.
-        * Horizontal tab switcher with a clear active indicator.
-        * Two-column content canvas with compact collapsible cards.
-        * Simple, predictable interactions: short colour fades only,
-          no bounce, springs, ripples, particles or ambient effects.
+    v3 — layout rebuild
+        * Fixed left navigation sidebar with active accent bar.
+        * Header bar with page title, breadcrumb, and window controls.
+        * Two-column content canvas with flat, compact group cards.
+        * Sharp geometry, hairline borders, restrained graphite + violet.
+        * No bounce, springs, ripples, shadows, particles or decorative
+          motion: short colour fades only.
         * Original control implementations and public library methods retained.
 
     Layout
-        Brand rail on the left with monogram, quick tab icons, and status dot.
-        Top bar with app title, page breadcrumb, and window controls.
-        Horizontal workspace tab switcher.
+        Left sidebar with brand block, vertical navigation, and status footer.
+        Top bar with active page title and breadcrumb.
         Two scrolling columns per tab, filled with collapsible cards.
         Static subtle sky tint inside the window.
 
@@ -80,7 +78,7 @@ local Env = {
 -- 2. Library state
 --------------------------------------------------------------------
 local Library = {
-    Version       = "12.5.0",
+    Version       = "13.0.0",
     Unloaded      = false,
     Open          = true,
     Env           = Env,
@@ -126,26 +124,26 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(14, 15, 19),
-    Sidebar     = Color3.fromRGB(18, 19, 24),
-    Card        = Color3.fromRGB(23, 24, 30),
-    CardHover   = Color3.fromRGB(29, 30, 38),
-    Border      = Color3.fromRGB(42, 44, 53),
+    Background  = Color3.fromRGB(12, 13, 16),
+    Sidebar     = Color3.fromRGB(16, 17, 21),
+    Card        = Color3.fromRGB(20, 21, 26),
+    CardHover   = Color3.fromRGB(26, 27, 33),
+    Border      = Color3.fromRGB(38, 40, 48),
     Accent      = Color3.fromRGB(151, 132, 222),
-    AccentSoft  = Color3.fromRGB(43, 39, 58),
-    AccentGlow  = Color3.fromRGB(196, 182, 245),
-    Text        = Color3.fromRGB(241, 242, 247),
-    TextDim     = Color3.fromRGB(171, 175, 187),
-    TextMuted   = Color3.fromRGB(112, 117, 130),
-    Field       = Color3.fromRGB(18, 19, 24),
-    FieldBorder = Color3.fromRGB(48, 50, 59),
-    ToggleOff   = Color3.fromRGB(55, 58, 67),
-    KnobOff     = Color3.fromRGB(190, 193, 202),
-    Knob        = Color3.fromRGB(250, 250, 253),
-    SliderTrack = Color3.fromRGB(45, 47, 56),
-    Risk        = Color3.fromRGB(220, 90, 106),
-    Success     = Color3.fromRGB(96, 186, 139),
-    Warning     = Color3.fromRGB(216, 172, 92),
+    AccentSoft  = Color3.fromRGB(38, 34, 54),
+    AccentGlow  = Color3.fromRGB(190, 176, 240),
+    Text        = Color3.fromRGB(238, 240, 245),
+    TextDim     = Color3.fromRGB(166, 170, 182),
+    TextMuted   = Color3.fromRGB(106, 111, 124),
+    Field       = Color3.fromRGB(15, 16, 20),
+    FieldBorder = Color3.fromRGB(44, 46, 56),
+    ToggleOff   = Color3.fromRGB(52, 55, 64),
+    KnobOff     = Color3.fromRGB(186, 189, 198),
+    Knob        = Color3.fromRGB(248, 248, 252),
+    SliderTrack = Color3.fromRGB(42, 44, 52),
+    Risk        = Color3.fromRGB(214, 88, 102),
+    Success     = Color3.fromRGB(94, 182, 136),
+    Warning     = Color3.fromRGB(212, 168, 88),
     Highlight   = Color3.fromRGB(255, 255, 255),
     Shadow      = Color3.fromRGB(0, 0, 0),
 }
@@ -161,10 +159,10 @@ local Presets = {
     Rose   = Color3.fromRGB(255, 96, 146),
 }
 
-local Radius = { Window = 14, Card = 10, Control = 7, Tab = 8, Tiny = 5, Popup = 10 }
+local Radius = { Window = 6, Card = 5, Control = 4, Tab = 4, Tiny = 3, Popup = 6 }
 
 -- Space between a card and the column scrollbar
-local GUTTER = 12
+local GUTTER = 14
 
 -- Restrained timing set. No bounce, spring or overshoot: real UI menus
 -- use short, predictable fades only.
@@ -730,8 +728,8 @@ local function makeColumn(page, side)
         Parent = page,
     })
     themed(sc, "ScrollBarImageColor3", "Accent")
-    pad(sc, 0, 4, 0, 26)
-    vlist(sc, 16)
+    pad(sc, 0, 6, 0, 22)
+    vlist(sc, 12)
     return sc
 end
 
@@ -808,16 +806,16 @@ local function makeGroup(col, title, iconName, tab)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        Size = UDim2.new(1, 0, 0, 50),
+        Size = UDim2.new(1, 0, 0, 42),
         LayoutOrder = 1,
         Parent = card,
     })
 
     local textX = 18
     if iconName then
-        local ic = icon(header, iconName, 16, "Accent")
-        ic.Position = UDim2.fromOffset(18, 17)
-        textX = 46
+        local ic = icon(header, iconName, 15, "Accent")
+        ic.Position = UDim2.fromOffset(18, 13)
+        textX = 44
     end
     local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 44), 1, 0), UDim2.fromOffset(textX, 0), 14, Library.FontBold)
 
@@ -841,8 +839,8 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = true,
         Parent = card,
     })
-    pad(body, 18, 14, 18, 18)
-    vlist(body, 13)
+    pad(body, 16, 12, 16, 14)
+    vlist(body, 11)
 
     local open = true
     header.MouseButton1Click:Connect(function()
@@ -985,27 +983,27 @@ function Group:AddToggle(idx, opts)
     local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -60, 1, 0))
 
     local track = new("Frame", {
-        Size = UDim2.fromOffset(46, 26),
-        Position = UDim2.new(1, -46, 0.5, -13),
+        Size = UDim2.fromOffset(42, 22),
+        Position = UDim2.new(1, -42, 0.5, -11),
         BorderSizePixel = 0,
         Parent = r,
     })
-    corner(track, 13)
+    corner(track, 11)
     local trackStroke = stroke(track, "AccentGlow", 1, 1)
 
     local knob = new("Frame", {
-        Size = UDim2.fromOffset(20, 20),
+        Size = UDim2.fromOffset(16, 16),
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = track,
     })
-    corner(knob, 10)
+    corner(knob, 8)
 
     local function paint(on)
         themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Quick)
         themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Quick)
         trackStroke.Transparency = on and 0.5 or 1
-        knob.Position = on and UDim2.new(1, -23, 0.5, -10) or UDim2.fromOffset(3, 3)
+        knob.Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3)
     end
 
     obj._visual = function(v) paint(v) end
@@ -1061,13 +1059,13 @@ function Group:AddSlider(idx, opts)
     stroke(chip, "FieldBorder", 1, 0.4)
 
     local track = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 8),
+        Size = UDim2.new(1, 0, 0, 6),
         Position = UDim2.fromOffset(0, 34),
         BorderSizePixel = 0,
         Parent = r,
     })
     themed(track, "BackgroundColor3", "SliderTrack")
-    corner(track, 4)
+    corner(track, 3)
 
     local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
     themed(fill, "BackgroundColor3", "Accent")
@@ -1085,15 +1083,15 @@ function Group:AddSlider(idx, opts)
     })
 
     local thumb = new("Frame", {
-        Size = UDim2.fromOffset(18, 18),
+        Size = UDim2.fromOffset(16, 16),
         AnchorPoint = Vector2.new(0.5, 0.5),
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = track,
     })
     themed(thumb, "BackgroundColor3", "Knob")
-    corner(thumb, 9)
-    stroke(thumb, "Accent", 2.5, 0)
+    corner(thumb, 8)
+    stroke(thumb, "Accent", 2, 0)
 
     local hit = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 22),
@@ -1108,7 +1106,7 @@ function Group:AddSlider(idx, opts)
     local dragging, hovering = false, false
 
     local function growThumb(on)
-        tween(thumb, { Size = on and UDim2.fromOffset(21, 21) or UDim2.fromOffset(18, 18) }, Anim.Quick)
+        tween(thumb, { Size = on and UDim2.fromOffset(18, 18) or UDim2.fromOffset(16, 16) }, Anim.Quick)
         themedTween(chip, "TextColor3", on and "Accent" or "Text", Anim.Quick)
     end
 
@@ -2031,19 +2029,19 @@ local function buildBackdrop(outer, railW, panelW)
 end
 
 --------------------------------------------------------------------
--- 16. Window — Hollowoodz premium workspace layout
+-- 16. Window — classic sidebar workspace
 --------------------------------------------------------------------
+-- A straight, engineered layout: fixed navigation rail on the left,
+-- page header + two-column canvas on the right. Flat surfaces, hairline
+-- borders, no shadows, no scales, no decorative motion.
 function Library:CreateWindow(config)
     config = config or {}
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 360 or 900), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 460 or 610), vp.Y - 24)
-    local railW = isMobile and 48 or 66
-    local tabW = isMobile and 76 or 112
-    local tabGap = 7
-    local tabY = 62
+    local width = math.min(config.Width or (isMobile and 360 or 940), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 460 or 620), vp.Y - 24)
+    local sideW = isMobile and 64 or 200
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2062,132 +2060,150 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
-    stroke(outer, "Border", 1.25, 0.10)
-    buildBackdrop(outer, railW, width)
+    stroke(outer, "Border", 1, 0.08)
+    buildBackdrop(outer, sideW, width)
 
     -- ----------------------------------------------------------------
-    -- Brand rail
+    -- Left navigation
     -- ----------------------------------------------------------------
-    local rail = new("Frame", {
-        Name = "BrandRail",
-        Size = UDim2.new(0, railW, 1, 0),
+    local sidebar = new("Frame", {
+        Name = "Navigation",
+        Size = UDim2.new(0, sideW, 1, 0),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         ZIndex = 3,
         Parent = outer,
     })
-    themed(rail, "BackgroundColor3", "Sidebar")
+    themed(sidebar, "BackgroundColor3", "Sidebar")
 
-    local railDivider = new("Frame", {
+    local sideRule = new("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
+        BackgroundTransparency = 0.25,
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.30,
-        ZIndex = 2,
-        Parent = rail,
+        Parent = sidebar,
     })
-    themed(railDivider, "BackgroundColor3", "Border")
+    themed(sideRule, "BackgroundColor3", "Border")
+
+    local brand = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 60),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Parent = sidebar,
+    })
+    local brandRule = new("Frame", {
+        Size = UDim2.new(1, -24, 0, 1),
+        Position = UDim2.fromOffset(12, 59),
+        BackgroundTransparency = 0.35,
+        BorderSizePixel = 0,
+        Parent = brand,
+    })
+    themed(brandRule, "BackgroundColor3", "Border")
 
     local mark = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        Size = UDim2.fromOffset(isMobile and 28 or 34, isMobile and 28 or 34),
-        Position = UDim2.new(0.5, 0, 0, 18),
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.fromOffset(14, 18),
         BorderSizePixel = 0,
-        ZIndex = 3,
-        Parent = rail,
+        Parent = brand,
     })
     themed(mark, "BackgroundColor3", "AccentSoft")
-    corner(mark, 9)
+    corner(mark, 4)
     stroke(mark, "Accent", 1, 0.35)
-    local markText = textLabel(mark, "H", "AccentGlow", UDim2.fromScale(1, 1), UDim2.new(), 16, Library.FontBold)
+    local markText = textLabel(mark, "H", "AccentGlow", UDim2.fromScale(1, 1), UDim2.new(), 12, Library.FontBold)
     markText.TextXAlignment = Enum.TextXAlignment.Center
 
-    local railCaption = textLabel(rail, "WORKSPACE", "TextMuted",
-        UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 0, 66), 7, Library.FontBold)
-    railCaption.TextXAlignment = Enum.TextXAlignment.Center
-    railCaption.Visible = not isMobile
+    if not isMobile then
+        local brandName = textLabel(brand, "HOLLOWOODZ", "Text",
+            UDim2.new(1, -50, 0, 16), UDim2.fromOffset(48, 16), 13, Library.FontBold)
+        local brandVer = textLabel(brand, "V2.5  ·  CONTROL PANEL", "TextMuted",
+            UDim2.new(1, -50, 0, 12), UDim2.fromOffset(48, 34), 8, Library.FontMedium)
+    end
 
-    -- Quick tab icons on the rail
-    local railTabs = new("Frame", {
-        Size = UDim2.new(1, -12, 1, -140),
-        Position = UDim2.fromOffset(6, 92),
+    local navCaption = textLabel(sidebar, "NAVIGATION", "TextMuted",
+        UDim2.new(1, -24, 0, 12), UDim2.fromOffset(14, 74), 8, Library.FontBold)
+    navCaption.Visible = not isMobile
+
+    local navList = new("Frame", {
+        Size = UDim2.new(1, -16, 1, -152),
+        Position = UDim2.fromOffset(8, 96),
         BackgroundTransparency = 1,
         ZIndex = 2,
-        Parent = rail,
+        Parent = sidebar,
     })
-    vlist(railTabs, 6)
+    pad(navList, 0, 2, 0, 0)
+    vlist(navList, 2)
 
-    -- Footer status pill
-    local statusLbl = textLabel(rail, "READY", "TextMuted",
-        UDim2.new(1, -14, 0, 10), UDim2.new(0, 7, 1, -22), 8, Library.FontBold)
-    statusLbl.TextXAlignment = Enum.TextXAlignment.Center
-    statusLbl.Visible = not isMobile
+    local footRule = new("Frame", {
+        Size = UDim2.new(1, -24, 0, 1),
+        Position = UDim2.fromOffset(12, -56),
+        BackgroundTransparency = 0.35,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Parent = sidebar,
+    })
+    themed(footRule, "BackgroundColor3", "Border")
 
     local statusDot = new("Frame", {
-        Size = UDim2.fromOffset(7, 7),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0.5, -16, 1, -17),
+        Size = UDim2.fromOffset(6, 6),
+        Position = UDim2.fromOffset(14, -34),
         BorderSizePixel = 0,
         ZIndex = 3,
-        Parent = rail,
+        Parent = sidebar,
     })
-    corner(statusDot, 4)
+    corner(statusDot, 3)
     themed(statusDot, "BackgroundColor3", "Success")
-    if isMobile then
-        statusDot.Position = UDim2.new(0.5, -3.5, 1, -22)
-    end
+
+    local statusLbl = textLabel(sidebar, "ONLINE", "TextMuted",
+        UDim2.new(1, -40, 0, 12), UDim2.fromOffset(26, -37), 9, Library.FontBold)
+    statusLbl.Visible = not isMobile
     Library._status = { dot = statusDot, label = statusLbl }
 
+    if isMobile then
+        statusDot.Position = UDim2.fromOffset(29, -30)
+    end
+
     -- ----------------------------------------------------------------
-    -- Main workspace
+    -- Main pane
     -- ----------------------------------------------------------------
     local main = new("Frame", {
-        Name = "MainWorkspace",
-        Size = UDim2.new(1, -railW, 1, 0),
-        Position = UDim2.fromOffset(railW, 0),
+        Name = "MainPane",
+        Size = UDim2.new(1, -sideW, 1, 0),
+        Position = UDim2.fromOffset(sideW, 0),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = outer,
     })
 
     local topBar = new("Frame", {
-        Name = "TopBar",
-        Size = UDim2.new(1, 0, 0, 62),
+        Name = "Header",
+        Size = UDim2.new(1, 0, 0, 56),
         BackgroundTransparency = 1,
         ZIndex = 5,
         Parent = main,
     })
 
-    local appName = textLabel(topBar, config.Title or "Hollowoodz",
-        "Text", UDim2.new(1, -150, 0, 22), UDim2.fromOffset(22, 11), 15, Library.FontBold)
-    appName.ZIndex = 6
-    local appMeta = textLabel(topBar, "CONTROL PANEL  /  V2.5",
-        "TextMuted", UDim2.new(1, -150, 0, 13), UDim2.fromOffset(22, 34), 8, Library.FontMedium)
-    appMeta.ZIndex = 6
+    local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
+        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(20, 10), 16, Library.FontBold)
+    pageTitle.ZIndex = 6
+    local pageSub = textLabel(topBar, "CONTROL PANEL", "TextMuted",
+        UDim2.new(1, -120, 0, 12), UDim2.fromOffset(20, 34), 8, Library.FontMedium)
+    pageSub.ZIndex = 6
 
     local topRule = new("Frame", {
-        Size = UDim2.new(1, -40, 0, 1),
-        Position = UDim2.new(0, 20, 1, -1),
+        Size = UDim2.new(1, -36, 0, 1),
+        Position = UDim2.fromOffset(18, 55),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = topBar,
     })
     themed(topRule, "BackgroundColor3", "Border")
-    new("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.85),
-            NumberSequenceKeypoint.new(0.18, 0),
-            NumberSequenceKeypoint.new(0.85, 0),
-            NumberSequenceKeypoint.new(1, 0.85),
-        }),
-        Parent = topRule,
-    })
 
     local function windowButton(glyph, offset, hoverKey)
         local btn = new("TextButton", {
-            Size = UDim2.fromOffset(28, 28),
-            Position = UDim2.new(1, offset, 0, 16),
+            Size = UDim2.fromOffset(26, 26),
+            Position = UDim2.new(1, offset, 0, 15),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
@@ -2200,10 +2216,9 @@ function Library:CreateWindow(config)
             BorderSizePixel = 0,
             Parent = btn,
         })
-        corner(bg, 7)
+        corner(bg, 4)
         themed(bg, "BackgroundColor3", hoverKey)
         local ic = icon(btn, glyph, 10, "TextMuted")
-        local scale = new("UIScale", { Parent = btn })
         btn.MouseEnter:Connect(function()
             tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
             retint(ic, hoverKey)
@@ -2211,77 +2226,17 @@ function Library:CreateWindow(config)
         btn.MouseLeave:Connect(function()
             tween(bg, { BackgroundTransparency = 1 }, Anim.Quick)
             retint(ic, "TextMuted")
-            press(scale, false)
         end)
-        btn.MouseButton1Down:Connect(function() press(scale, true) end)
-        btn.MouseButton1Up:Connect(function() press(scale, false) end)
         return btn
     end
 
-    local closeBtn = windowButton("close", -18, "Risk")
-    local minBtn = windowButton("minus", -52, "AccentSoft")
-
-    -- ----------------------------------------------------------------
-    -- Horizontal workspace tab switcher with sliding indicator
-    -- ----------------------------------------------------------------
-    local tabBar = new("Frame", {
-        Name = "WorkspaceTabs",
-        Size = UDim2.new(1, -40, 0, 42),
-        Position = UDim2.fromOffset(20, tabY),
-        BackgroundTransparency = 1,
-        ClipsDescendants = true,
-        ZIndex = 4,
-        Parent = main,
-    })
-
-    local pill = new("Frame", {
-        Size = UDim2.fromOffset(tabW, 30),
-        Position = UDim2.fromOffset(0, 2),
-        BackgroundTransparency = 0,
-        BorderSizePixel = 0,
-        ZIndex = 1,
-        Parent = tabBar,
-    })
-    themed(pill, "BackgroundColor3", "AccentSoft")
-    corner(pill, Radius.Tab)
-    local pillStroke = stroke(pill, "Accent", 1, 0.45)
-    local pillBar = new("Frame", {
-        Size = UDim2.fromOffset(24, 2),
-        AnchorPoint = Vector2.new(0.5, 1),
-        Position = UDim2.new(0.5, 0, 1, -2),
-        BorderSizePixel = 0,
-        Parent = pill,
-    })
-    themed(pillBar, "BackgroundColor3", "Accent")
-    corner(pillBar, 1)
-
-    local tabList = new("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        ZIndex = 2,
-        Parent = tabBar,
-    })
-    local tabLayout = new("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, tabGap),
-        Parent = tabList,
-    })
-
-    local tabRule = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.new(0, 0, 1, -1),
-        BackgroundTransparency = 0.42,
-        BorderSizePixel = 0,
-        ZIndex = 3,
-        Parent = tabBar,
-    })
-    themed(tabRule, "BackgroundColor3", "Border")
+    local closeBtn = windowButton("close", -16, "Risk")
+    local minBtn = windowButton("minus", -48, "AccentSoft")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
-        Size = UDim2.new(1, -40, 1, -120),
-        Position = UDim2.fromOffset(20, 112),
+        Size = UDim2.new(1, -36, 1, -74),
+        Position = UDim2.fromOffset(18, 64),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = main,
@@ -2297,7 +2252,9 @@ function Library:CreateWindow(config)
         Title = config.Title,
     }
 
+    makeDraggable(brand, outer, function() return window.Locked end)
     makeDraggable(topBar, outer, function() return window.Locked end)
+
     function window:SetVisible(v)
         v = v and true or false
         if self.Visible == v then return end
@@ -2323,7 +2280,7 @@ function Library:CreateWindow(config)
             Parent = gui,
         })
         themed(float, "BackgroundColor3", "Card")
-        corner(float, 8)
+        corner(float, 4)
         stroke(float, "Border", 1, 0.1)
         local showBtn = new("TextButton", {
             Size = UDim2.new(0.5, 0, 1, 0),
@@ -2355,18 +2312,10 @@ function Library:CreateWindow(config)
         end)
     end
 
-    local function movePill(tab)
-        local x = (tab._index - 1) * (tabW + tabGap)
-        pill.Position = UDim2.fromOffset(x, 2)
-        pillBar.Size = UDim2.fromOffset(24, 2)
-    end
-
     local function setHeader(tab)
-        local heading = window.Title or tab.Name
-        appName.Text = heading
-        appMeta.Text = string.upper(tab.Name)
+        pageTitle.Text = window.Title or tab.Name
+        pageSub.Text = string.upper(tab.Name)
             .. (tab.Subtitle and ("  /  " .. string.upper(tab.Subtitle)) or "")
-            .. "   ·   V2.5"
     end
     window._setHeader = setHeader
 
@@ -2380,16 +2329,11 @@ function Library:CreateWindow(config)
         end
         if not target then return false end
 
-        local previous = self.ActiveTab
-        local first = previous == nil
         self.ActiveTab = target
-        target._slideDir = (not previous or target._index >= previous._index) and 1 or -1
         Library:_closePopup()
         setHeader(target)
-        movePill(target)
-
         for _, t in ipairs(self.Tabs) do
-            t._setActive(t == target, t == previous, first)
+            t._setActive(t == target)
         end
         return true
     end
@@ -2399,55 +2343,32 @@ function Library:CreateWindow(config)
         local tab = { Name = name, Subtitle = subtitle, _cards = {}, _index = #self.Tabs + 1 }
         local glyph = iconName or DefaultTabIcons[name] or "diamond"
 
-        -- Horizontal tab button
         local btn = new("TextButton", {
-            Size = UDim2.fromOffset(tabW, 30),
+            Size = UDim2.new(1, 0, 0, 36),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
             LayoutOrder = tab._index,
-            Parent = tabList,
+            Parent = navList,
         })
         tab._btn = btn
         corner(btn, Radius.Tab)
 
-        local tic = icon(btn, glyph, 12, "TextMuted")
-        tic.Position = UDim2.fromOffset(14, 9)
-        local tabText = textLabel(btn, name, "TextMuted",
-            UDim2.new(1, -28, 1, 0), UDim2.fromOffset(24, 0), 11, Library.FontMedium)
+        local bar = new("Frame", {
+            Size = UDim2.new(0, 3, 0, 20),
+            Position = UDim2.fromOffset(0, 8),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Parent = btn,
+        })
+        themed(bar, "BackgroundColor3", "Accent")
 
-        -- Rail quick-switch icon (desktop only)
-        local railBtn
-        if not isMobile then
-            railBtn = new("TextButton", {
-                Size = UDim2.fromOffset(32, 32),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Text = "",
-                AutoButtonColor = false,
-                LayoutOrder = tab._index,
-                Parent = railTabs,
-            })
-            corner(railBtn, 8)
-            local ric = icon(railBtn, glyph, 14, "TextMuted")
-            ric.Position = UDim2.new(0.5, -7, 0.5, -7)
-            tab._railBtn = railBtn
-            tab._railIcon = ric
-            railBtn.MouseEnter:Connect(function()
-                if window.ActiveTab ~= tab then
-                    retint(ric, "TextDim")
-                end
-            end)
-            railBtn.MouseLeave:Connect(function()
-                if window.ActiveTab ~= tab then
-                    retint(ric, "TextMuted")
-                end
-            end)
-            railBtn.MouseButton1Click:Connect(function()
-                window:SelectTab(tab)
-            end)
-        end
+        local tic = icon(btn, glyph, 14, "TextMuted")
+        tic.Position = isMobile and UDim2.new(0.5, -7, 0.5, -7) or UDim2.fromOffset(14, 11)
+        local tabText = textLabel(btn, name, "TextMuted",
+            UDim2.new(1, -40, 1, 0), UDim2.fromOffset(36, 0), 12, Library.FontMedium)
+        tabText.Visible = not isMobile
 
         local page = new("Frame", {
             Size = UDim2.fromScale(1, 1),
@@ -2458,37 +2379,26 @@ function Library:CreateWindow(config)
         local leftCol = makeColumn(page, "Left")
         local rightCol = makeColumn(page, "Right")
 
-        local function prepareCards()
-            for _, c in ipairs(tab._cards) do
-                c.card.BackgroundTransparency = 0
-            end
-        end
-
         tab._setActive = function(on)
+            themedTween(btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
+            btn.BackgroundTransparency = on and 0 or 1
             themedTween(tabText, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
             retint(tic, on and "AccentGlow" or "TextMuted")
-            if railBtn then
-                themedTween(railBtn, "BackgroundColor3", on and "AccentSoft" or "Sidebar", Anim.Quick)
-                railBtn.BackgroundTransparency = on and 0 or 1
-                retint(tab._railIcon, on and "AccentGlow" or "TextMuted")
-            end
+            bar.BackgroundTransparency = on and 0 or 1
             page.Visible = on
-            page.Position = UDim2.new()
-            if on then
-                prepareCards()
-            end
         end
 
         btn.MouseEnter:Connect(function()
             if window.ActiveTab ~= tab then
+                btn.BackgroundTransparency = 0
+                themedTween(btn, "BackgroundColor3", "CardHover", Anim.Quick)
                 themedTween(tabText, "TextColor3", "TextDim", Anim.Quick)
-                retint(tic, "TextDim")
             end
         end)
         btn.MouseLeave:Connect(function()
             if window.ActiveTab ~= tab then
+                btn.BackgroundTransparency = 1
                 themedTween(tabText, "TextColor3", "TextMuted", Anim.Quick)
-                retint(tic, "TextMuted")
             end
         end)
         btn.MouseButton1Click:Connect(function()
