@@ -1,5 +1,5 @@
 --[[
-    Seraph UI Library v9
+    Seraph UI Library v10
     ======================================================================
     A dashboard-style UI library with a Linoria-compatible API.
 
@@ -69,7 +69,7 @@ local Env = {
 -- 2. Library state
 --------------------------------------------------------------------
 local Library = {
-    Version       = "9.0.0",
+    Version       = "10.0.0",
     Unloaded      = false,
     Open          = true,
     Env           = Env,
@@ -2007,38 +2007,37 @@ local function buildWaves(outer)
         Parent = outer,
     })
 
-    local SEGMENTS = 22
+    -- Three stacked layers per ribbon: a wide soft halo, a body, and a bright core.
+    -- Segments are square-ended and overlap slightly, so the ribbon reads as one
+    -- continuous stroke instead of a chain of beads.
+    local SEG = 36
+    local LAYERS = {
+        { thick = 38, transp = 0.90, key = "Accent" },
+        { thick = 14, transp = 0.58, key = "Accent" },
+        { thick = 3,  transp = 0.10, key = "AccentGlow" },
+    }
     local ribbons = {
-        { phase = 0.0, amp = 0.09, base = 0.80, lift = 0.34, speed = 0.55, start = 0.30, thick = 30, alpha = 0.90 },
-        { phase = 1.7, amp = 0.07, base = 0.92, lift = 0.22, speed = 0.75, start = 0.42, thick = 14, alpha = 0.70 },
-        { phase = 3.3, amp = 0.11, base = 0.66, lift = 0.40, speed = 0.40, start = 0.50, thick = 6,  alpha = 0.55 },
+        { phase = 0.0, amp = 0.085, base = 0.78, lift = 0.30, speed = 0.45, start = 0.28, dim = 1.0 },
+        { phase = 2.1, amp = 0.065, base = 0.92, lift = 0.20, speed = 0.62, start = 0.40, dim = 0.55 },
     }
 
     for _, rb in ipairs(ribbons) do
-        rb.bands, rb.cores = {}, {}
-        for i = 1, SEGMENTS do
-            local t = (i - 1) / SEGMENTS
-            local fade = 0.92 - 0.82 * t
-
-            local band = new("Frame", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                BorderSizePixel = 0,
-                BackgroundTransparency = math.clamp(fade + 0.05, 0, 1),
-                Parent = layer,
-            })
-            themed(band, "BackgroundColor3", "Accent")
-            corner(band, rb.thick / 2)
-            table.insert(rb.bands, band)
-
-            local core = new("Frame", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                BorderSizePixel = 0,
-                BackgroundTransparency = math.clamp(fade - 0.35 * rb.alpha, 0, 1),
-                Parent = layer,
-            })
-            themed(core, "BackgroundColor3", "AccentGlow")
-            corner(core, math.max(rb.thick * 0.2, 1) / 2)
-            table.insert(rb.cores, core)
+        rb.frames = {}
+        for li, L in ipairs(LAYERS) do
+            rb.frames[li] = {}
+            for i = 1, SEG do
+                local f = new("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    BorderSizePixel = 0,
+                    Parent = layer,
+                })
+                themed(f, "BackgroundColor3", L.key)
+                -- Fade in from the left edge; the right side stays strongest
+                local tt = (i - 1) / SEG
+                local transp = L.transp + (1 - L.transp) * 0.9 * (1 - tt)
+                f.BackgroundTransparency = math.clamp(1 - (1 - transp) * rb.dim, 0, 1)
+                rb.frames[li][i] = f
+            end
         end
     end
 
@@ -2053,7 +2052,7 @@ local function buildWaves(outer)
     local function placeSegment(frame, a, b, thickness)
         local dx, dy = b.X - a.X, b.Y - a.Y
         local len = math.sqrt(dx * dx + dy * dy)
-        frame.Size = UDim2.fromOffset(len + 2, thickness)
+        frame.Size = UDim2.fromOffset(len + 3, thickness)
         frame.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
         frame.Rotation = math.deg(math.atan2(dy, dx))
     end
@@ -2071,12 +2070,15 @@ local function buildWaves(outer)
         local time = os.clock() - startTime
 
         for _, rb in ipairs(ribbons) do
-            local prev = point(rb, 0, W, H, time)
-            for i = 1, SEGMENTS do
-                local nextP = point(rb, i / SEGMENTS, W, H, time)
-                placeSegment(rb.bands[i], prev, nextP, rb.thick)
-                placeSegment(rb.cores[i], prev, nextP, math.max(rb.thick * 0.2, 1))
-                prev = nextP
+            -- Sample the path once per ribbon, then reuse the points for every layer
+            local pts = {}
+            for i = 0, SEG do
+                pts[i] = point(rb, i / SEG, W, H, time)
+            end
+            for li, L in ipairs(LAYERS) do
+                for i = 1, SEG do
+                    placeSegment(rb.frames[li][i], pts[i - 1], pts[i], L.thick)
+                end
             end
         end
     end)
