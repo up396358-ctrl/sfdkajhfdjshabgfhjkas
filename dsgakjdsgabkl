@@ -690,9 +690,9 @@ function Library:CreateWindow(config)
     local center     = config.Center ~= false
     local isMobile   = Library.IsMobile
 
-    local winW  = tonumber(config.Width) or (isMobile and 560 or 840)
-    local winH  = tonumber(config.Height) or (isMobile and 400 or 540)
-    local sideW = tonumber(config.SidebarWidth) or (isMobile and 92 or 118)
+    local winW  = tonumber(config.Width) or (isMobile and 580 or 900)
+    local winH  = tonumber(config.Height) or (isMobile and 420 or 560)
+    local sideW = tonumber(config.SidebarWidth) or (isMobile and 86 or 108)
 
     ----------------------------------------------------------------
     -- Root ScreenGui
@@ -968,8 +968,8 @@ function Library:CreateWindow(config)
     local Content = Create("Frame", {
         Name = "Content",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -20, 1, -56),
-        Position = UDim2.fromOffset(10, 48),
+        Size = UDim2.new(1, -24, 1, -56),
+        Position = UDim2.fromOffset(12, 46),
         ZIndex = 3,
         Parent = Main,
     })
@@ -1140,20 +1140,20 @@ function Library:CreateWindow(config)
             Name = "Tab_" .. tabName,
             BackgroundColor3 = Theme.Accent,
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 40),
+            Size = UDim2.new(1, 0, 0, 36),
             Text = "",
             AutoButtonColor = false,
             ZIndex = 5,
             Parent = TabList,
         })
-        Corner(btn, 11)
+        Corner(btn, 10)
 
         local iconLbl = Create("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(24, 40),
+            Size = UDim2.fromOffset(22, 36),
             Position = UDim2.fromOffset(10, 0),
             Font = Library.FontBold,
-            TextSize = 14,
+            TextSize = 13,
             TextColor3 = Theme.TextMuted,
             Text = icon,
             ZIndex = 6,
@@ -1161,10 +1161,10 @@ function Library:CreateWindow(config)
         })
         local nameLbl = Create("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, -42, 1, 0),
-            Position = UDim2.fromOffset(36, 0),
+            Size = UDim2.new(1, -40, 1, 0),
+            Position = UDim2.fromOffset(34, 0),
             Font = Library.FontMedium,
-            TextSize = 13,
+            TextSize = 12,
             TextColor3 = Theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = tabName:lower(),
@@ -1196,8 +1196,8 @@ function Library:CreateWindow(config)
                 ZIndex = 4,
                 Parent = page,
             })
-            ListLayout(scroll, 12)
-            Padding(scroll, 2, 2, 4, 14)
+            ListLayout(scroll, 10)
+            Padding(scroll, 0, 0, 4, 12)
             return scroll
         end
 
@@ -1256,35 +1256,35 @@ function Library:CreateWindow(config)
                 Name = "GB_" .. tostring(gbTitle),
                 BackgroundColor3 = Theme.Card,
                 BorderSizePixel = 0,
-                Size = UDim2.new(1, 0, 0, 52),
+                Size = UDim2.new(1, 0, 0, 48),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 ZIndex = 5,
                 Parent = parent,
             })
-            Corner(card, 14)
-            local cardStroke = Stroke(card, Theme.CardBorder, 1, 0.28)
-            Padding(card, 14, 12, 14, 14)
+            Corner(card, 12)
+            local cardStroke = Stroke(card, Theme.CardBorder, 1, 0.32)
+            Padding(card, 14, 12, 14, 12)
             Library:AddToRegistry(card, { BackgroundColor3 = "Card" })
             Library:AddToRegistry(cardStroke, { Color = "CardBorder" })
 
-            -- hover lift
+            -- subtle border brighten on hover (reference cards stay calm)
             card.MouseEnter:Connect(function()
-                Tween(cardStroke, { Transparency = 0.12, Color = Theme.Accent }, 0.15)
+                Tween(cardStroke, { Transparency = 0.15 }, 0.14)
             end)
             card.MouseLeave:Connect(function()
-                Tween(cardStroke, { Transparency = 0.28, Color = Theme.CardBorder }, 0.15)
+                Tween(cardStroke, { Transparency = 0.32 }, 0.14)
             end)
 
-            -- Header
+            -- Header: accent pip + title (reference style)
             local header = Create("Frame", {
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 22),
+                Size = UDim2.new(1, 0, 0, 20),
                 ZIndex = 6,
                 Parent = card,
             })
             local accentBar = Create("Frame", {
                 BackgroundColor3 = Theme.Accent,
-                Size = UDim2.fromOffset(3, 14),
+                Size = UDim2.fromOffset(3, 12),
                 Position = UDim2.fromOffset(0, 4),
                 BorderSizePixel = 0,
                 ZIndex = 7,
@@ -1295,8 +1295,8 @@ function Library:CreateWindow(config)
 
             Create("TextLabel", {
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, -16, 1, 0),
-                Position = UDim2.fromOffset(12, 0),
+                Size = UDim2.new(1, -48, 1, 0),
+                Position = UDim2.fromOffset(10, 0),
                 Font = Library.FontBold,
                 TextSize = 13,
                 TextColor3 = Theme.Text,
@@ -1305,17 +1305,26 @@ function Library:CreateWindow(config)
                 ZIndex = 7,
                 Parent = header,
             })
+            -- header right slot (for optional master toggle)
+            local headerRight = Create("Frame", {
+                Name = "HeaderRight",
+                BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(42, 20),
+                Position = UDim2.new(1, -42, 0, 0),
+                ZIndex = 8,
+                Parent = header,
+            })
 
             local body = Create("Frame", {
                 Name = "Body",
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
-                Position = UDim2.fromOffset(0, 28),
+                Position = UDim2.fromOffset(0, 26),
                 ZIndex = 6,
                 Parent = card,
             })
-            ListLayout(body, 9)
+            ListLayout(body, 8)
 
             local GB = {
                 Container = card,
@@ -1465,34 +1474,35 @@ function Library:CreateWindow(config)
                 local tip = opts.Tooltip
                 local obj = NewToggle(tostring(idx), default, opts.Callback)
 
-                local r = Row(tip and 36 or 28)
+                -- Reference rows: title + muted subtitle, control right-aligned
+                local r = Row(tip and 38 or 30)
                 LabelBlock(r, text, tip)
 
                 local track = Create("Frame", {
                     BackgroundColor3 = default and Theme.ToggleOn or Theme.ToggleOff,
-                    Size = UDim2.fromOffset(42, 24),
-                    Position = UDim2.new(1, -42, 0.5, -12),
+                    Size = UDim2.fromOffset(40, 22),
+                    Position = UDim2.new(1, -40, 0.5, -11),
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(track, 12)
+                Corner(track, 11)
                 Library:AddToRegistry(track, {}) -- updated via visual
 
                 local knob = Create("Frame", {
                     BackgroundColor3 = Theme.Knob,
-                    Size = UDim2.fromOffset(18, 18),
-                    Position = default and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
+                    Size = UDim2.fromOffset(16, 16),
+                    Position = default and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3),
                     ZIndex = 10,
                     Parent = track,
                 })
-                Corner(knob, 9)
+                Corner(knob, 8)
                 -- subtle shadow under knob
                 local knobStroke = Stroke(knob, Color3.new(0, 0, 0), 1, 0.7)
 
                 local hit = Create("TextButton", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.fromOffset(42, 24),
-                    Position = UDim2.new(1, -42, 0.5, -12),
+                    Size = UDim2.fromOffset(40, 22),
+                    Position = UDim2.new(1, -40, 0.5, -11),
                     Text = "",
                     AutoButtonColor = false,
                     ZIndex = 11,
@@ -1500,10 +1510,10 @@ function Library:CreateWindow(config)
                 })
 
                 obj._visual = function(v)
-                    Spring(track, { BackgroundColor3 = v and Theme.ToggleOn or Theme.ToggleOff }, 0.18)
+                    Spring(track, { BackgroundColor3 = v and Theme.ToggleOn or Theme.ToggleOff }, 0.16)
                     Spring(knob, {
-                        Position = v and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
-                    }, 0.18)
+                        Position = v and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3),
+                    }, 0.16)
                 end
 
                 hit.MouseButton1Click:Connect(function()
