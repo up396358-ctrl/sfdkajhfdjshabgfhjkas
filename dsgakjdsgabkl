@@ -2971,7 +2971,7 @@ function Library:CreateWindow(config)
     self.Window = window
     -- Let the caller add their tabs first, then append Settings at the bottom.
     task.defer(function()
-        if not self.Unloaded and not window._settingsBuilt then
+        if not self.Unloaded and not window._settingsBuilt and not config.NoAutoBuilder then
             self:BuildCustomizeSection(window)
             self:BuildSettingsSection(window)
             self:TryAutoLoad()
@@ -3957,10 +3957,156 @@ function Library:BuildMenuSection(tab)
     return box
 end
 
--- Full UI BUILDER tab with a large staged live preview.
--- Players can assemble a completely different looking menu (shell layout,
--- header, chrome, component styles, edges, colours, typography) from this
--- page. Nothing touches the real menu until "USE CUSTOMIZED UI" is pressed.
+-- Full UI Builder: staged project editor with live preview.
+-- Design the look, assemble tabs / groupboxes / controls, and LAUNCH a
+-- brand-new window (or apply the look to this menu). Nothing touches the
+-- real menu until LAUNCH UI or Apply to menu is pressed.
+
+--------------------------------------------------------------------
+-- Control palette used by the UI Builder
+--------------------------------------------------------------------
+local ControlKinds = {
+    "Toggle", "Slider", "Dropdown", "Input", "Button",
+    "Label", "Divider", "KeyPicker", "ColorPicker",
+}
+local ControlDefaults = {
+    Toggle = { Text = "New toggle", Default = false },
+    Slider = { Text = "New slider", Min = 0, Max = 100, Default = 50, Rounding = 0 },
+    Dropdown = { Text = "New dropdown", Values = { "One", "Two", "Three" }, Default = "One" },
+    Input = { Text = "New input", Default = "" },
+    Button = { Text = "New button" },
+    Label = { Text = "New label" },
+    Divider = {},
+    KeyPicker = { Text = "New keybind", Default = "None", Mode = "Toggle" },
+    ColorPicker = { Text = "New colour", Default = Color3.fromRGB(151, 132, 222) },
+}
+
+-- Builds a single control from a project definition on a real Groupbox
+function Library:_buildProjectControl(group, cd)
+    local kind = cd.Kind or "Toggle"
+    local idx = cd.Idx or cd.Text or ("Ctrl_" .. tostring(math.random(1000000)))
+    local opts = { Text = cd.Text or idx, Tooltip = cd.Tooltip }
+    if kind == "Toggle" then
+        opts.Default = cd.Default
+    elseif kind == "Slider" then
+        opts.Min = cd.Min or 0
+        opts.Max = cd.Max or 100
+        opts.Default = cd.Default or opts.Min
+        opts.Rounding = cd.Rounding
+        opts.Suffix = cd.Suffix
+    elseif kind == "Dropdown" then
+        opts.Values = cd.Values or {}
+        opts.Default = cd.Default
+        opts.Multi = cd.Multi
+    elseif kind == "Input" then
+        opts.Default = cd.Default
+        opts.Placeholder = cd.Placeholder
+        opts.Numeric = cd.Numeric
+        opts.Min = cd.Min
+        opts.Max = cd.Max
+    elseif kind == "Button" then
+        opts.Risky = cd.Risky
+    elseif kind == "Label" then
+        return group:AddLabel(cd.Text or "", { Color = cd.Color or "TextDim", Wrap = cd.Wrap })
+    elseif kind == "Divider" then
+        return group:AddDivider()
+    elseif kind == "KeyPicker" then
+        opts.Default = cd.Default or "None"
+        opts.Mode = cd.Mode or "Toggle"
+    elseif kind == "ColorPicker" then
+        opts.Default = typeof(cd.Default) == "Color3" and cd.Default or Theme.Accent
+    end
+    if kind == "Toggle" then return group:AddToggle(idx, opts)
+    elseif kind == "Slider" then return group:AddSlider(idx, opts)
+    elseif kind == "Dropdown" then return group:AddDropdown(idx, opts)
+    elseif kind == "Input" then return group:AddInput(idx, opts)
+    elseif kind == "Button" then return group:AddButton(opts)
+    elseif kind == "KeyPicker" then return group:AddKeyPicker(idx, opts)
+    elseif kind == "ColorPicker" then return group:AddColorPicker(idx, opts)
+    end
+    return nil
+end
+
+function Library:CloseLaunchedUI()
+    local w = self._launchedWindow
+    if w then
+        pcall(function() w.ScreenGui:Destroy() end)
+        self._launchedWindow = nil
+    end
+end
+
+-- Instantiates a real, independent UI window from a builder project
+function Library:LaunchProject(proj)
+    if type(proj) ~= "table" then return nil end
+    self:CloseLaunchedUI()
+    local host = self.Window
+    local oldW, oldH = self._winW, self._winH
+    local oldToggle = self.ToggleKeybind
+
+    local ok, win = pcall(function()
+        return self:CreateWindow({
+            Title = proj.Title or proj.Name or "Custom UI",
+            Status = proj.Status,
+            Width = proj.Width,
+            Height = proj.Height,
+            ToggleKey = proj.ToggleKey and Enum.KeyCode[proj.ToggleKey] or nil,
+            NoAutoBuilder = true,
+        })
+    end)
+    if not ok or not win then
+        self.Window = host
+        self._winW, self._winH = oldW, oldH
+        self.ToggleKeybind = oldToggle
+        self:Notify("Could not launch UI: " .. tostring(win), 4, "error")
+        return nil
+    end
+
+    -- self.Window is the new window while these apply
+    self:SetPreset(proj.Preset)
+    self:_applyUIThemeData({
+        Preset = proj.Preset,
+        Colors = {
+            Background = proj.Background, Sidebar = proj.Sidebar,
+            Card = proj.Card, CardHover = proj.CardHover,
+            Border = proj.Border, FieldBorder = proj.FieldBorder,
+            Accent = proj.Accent, Text = proj.Text,
+            TextDim = proj.TextDim, TextMuted = proj.TextMuted,
+            Field = proj.Field, KnobOff = proj.KnobOff,
+        },
+        Width = proj.Width, Height = proj.Height, SideW = proj.SideW,
+        CornerScale = proj.CornerScale, TextScale = proj.TextScale,
+        SpacingScale = proj.SpacingScale, Opacity = proj.Opacity,
+        BackgroundImage = proj.BackgroundImage,
+        BackgroundImageTransparency = proj.BackgroundImageTransparency,
+        BackgroundScale = proj.BackgroundScale,
+    })
+    self:applyBuilderOptions(proj)
+    self:_applyEdgeOptions(proj)
+    win._navStyle = proj.NavStyle or "Accent bar"
+    win._refreshNav()
+
+    for _, td in ipairs(proj.Tabs or {}) do
+        local tab = win:AddTab(td.Name or "Tab", td.Icon, td.Subtitle)
+        for _, gd in ipairs(td.Groups or {}) do
+            local group = (gd.Side == "Right" and tab.AddRightGroupbox or tab.AddLeftGroupbox)(tab, gd.Name or "Group", gd.Icon)
+            for _, cd in ipairs(gd.Controls or {}) do
+                self:_buildProjectControl(group, cd)
+            end
+        end
+    end
+
+    -- Keep the editor bound to its own window, not the launched one
+    self.Window = host
+    self._winW, self._winH = oldW, oldH
+    self.ToggleKeybind = oldToggle
+    self._launchedWindow = win
+    self:Notify("Launched " .. tostring(proj.Title or proj.Name or "UI"), 3, "success")
+    return win
+end
+
+--------------------------------------------------------------------
+-- Full UI Builder editor: staged project, live preview, build tools
+--------------------------------------------------------------------
 function Library:BuildCustomizeSection(target)
     local tab
     if target and target.AddTab then
@@ -3976,614 +4122,130 @@ function Library:BuildCustomizeSection(target)
     if not tab or tab._customizeBuilt then return tab end
     tab._customizeBuilt = true
 
-    local win = self.Window
-    local presets = { "Custom" }
-    for _, name in ipairs(self:GetPresets()) do
-        table.insert(presets, name)
-    end
-    local fonts = { "BuilderSans", "Gotham", "SourceSans", "Code", "Arcade" }
+    local presets = self:GetPresets()
+    local presetOptions = { "Custom" }
+    for _, n in ipairs(presets) do table.insert(presetOptions, n) end
     local layouts = { "Sidebar", "Top Bar", "Floating Dock", "Icon Rail" }
     local headers = { "Standard", "Compact", "Tall" }
+    local fonts = { "BuilderSans", "Gotham", "SourceSans", "Code", "Arcade" }
     local cardStyles = { "Flat", "Outlined", "Glass" }
     local toggleStyles = { "Pill", "Square", "Outline" }
     local buttonStyles = { "Flat", "Outlined", "Filled", "Ghost" }
+    local navStyles = { "Accent bar", "Underline", "None" }
+    local backdropStyles = { "Subtle tint", "Aurora", "Sunset", "None" }
+    local scaleTypes = { "Crop", "Fit", "Stretch", "Tile" }
+    local modes = { "Design", "Pages", "Build" }
+    local recipes = {
+        { Name = "Hollowoodz Classic", Preset = "Violet" },
+        { Name = "Linear Minimal", Preset = "Monochrome" },
+        { Name = "Top Bar Pro", Preset = "Blue" },
+        { Name = "Floating Dock", Preset = "Cyan" },
+        { Name = "Icon Rail", Preset = "Tokyo Night" },
+        { Name = "Cyber Neon", Preset = "Rose" },
+        { Name = "Nordic Clean", Preset = "Nord" },
+        { Name = "Stealth Black", Preset = "Monochrome" },
+        { Name = "Modern Glass", Preset = "Glass" },
+        { Name = "Aurora Light", Preset = "Aurora Light" },
+        { Name = "Emerald Terminal", Preset = "Green" },
+    }
 
-    local function newDraft()
-        return extendStyle(BaseStyle, {
+    local function newProject(blank)
+        local p = extendStyle(BaseStyle, {
+            Name = "MyUI", Title = "My UI", Status = "ready", ToggleKey = "RightShift",
             Preset = self.CurrentPreset or "Violet",
+            Width = self._winW or 940, Height = self._winH or 620, SideW = 200,
             Background = Theme.Background, Sidebar = Theme.Sidebar,
-            Card = Theme.Card, Border = Theme.Border, Accent = Theme.Accent,
-            Text = Theme.Text, Field = Theme.Field,
-            Width = self._winW or 940, Height = self._winH or 620,
-            SideW = 200, CornerScale = self.CornerScale or 1,
-            TextScale = self.TextScale or 1, SpacingScale = self.SpacingScale or 1,
+            Card = Theme.Card, CardHover = Theme.CardHover,
+            Border = Theme.Border, FieldBorder = Theme.FieldBorder,
+            Accent = Theme.Accent, Text = Theme.Text,
+            TextDim = Theme.TextDim, TextMuted = Theme.TextMuted,
+            Field = Theme.Field, KnobOff = Theme.KnobOff,
+            CornerScale = self.CornerScale or 1,
+            TextScale = self.TextScale or 1,
+            SpacingScale = self.SpacingScale or 1,
             Opacity = self.PanelTransparency or 0,
             WinEdgeThick = 1, WinEdgeTrans = 0.08,
             CardEdgeThick = 1, CardEdgeTrans = 0.22,
             TabGap = 2, ControlEdgeThick = 1, ControlEdgeTrans = 0.40,
-            ScrollThickness = 3,
-            TooltipsEnabled = true, RowHoverEnabled = true,
+            ScrollThickness = 3, TooltipsEnabled = true, RowHoverEnabled = true,
             NotifyCorner = "Top Right", HeaderAlign = "Left",
+            Tabs = {}, SelectedTab = 1, SelectedGroup = 1, SelectedControl = 1,
         })
+        if blank then
+            p.Tabs = { { Name = "Main", Icon = "diamond", Subtitle = "General", Groups = {} } }
+        else
+            p.Tabs = {
+                { Name = "Main", Icon = "diamond", Subtitle = "General", Groups = {
+                    { Name = "General", Icon = "sliders", Side = "Left", Controls = {
+                        { Kind = "Toggle", Idx = "Enabled", Text = "Enabled", Default = true },
+                        { Kind = "Slider", Idx = "FOV", Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" },
+                        { Kind = "Button", Idx = "ResetBtn", Text = "Reset settings" },
+                    }},
+                }},
+                { Name = "Visuals", Icon = "eye", Subtitle = "Appearance", Groups = {
+                    { Name = "Visuals", Icon = "eye", Side = "Left", Controls = {
+                        { Kind = "Toggle", Idx = "Boxes", Text = "Bounding box", Default = false },
+                        { Kind = "ColorPicker", Idx = "BoxColor", Text = "Box colour", Default = Color3.fromRGB(151, 132, 222) },
+                    }},
+                }},
+            }
+        end
+        return p
     end
 
-    local applied = newDraft()
-    local draft = newDraft()
+    local project = newProject(false)
     local controls = {}
     local statusLbl
     local holder
+    local modePages = {}
+    local modeBtns = {}
+    local modeUnderlines = {}
     local refreshPreview
+    local refreshPages
+    local syncControls
+    local selectMode
+    local saveProject
+    local loadProject
+    local applyDesignToHost
+    local launchNewUI
+    local resetProject
 
-    local function markDirty()
-        if statusLbl then statusLbl.Text = ("Unsaved build  ·  press USE CUSTOMIZED UI to apply") end
+    local function selectedTabData()
+        return project.Tabs[project.SelectedTab] or project.Tabs[1]
+    end
+    local function selectedGroupData()
+        local td = selectedTabData()
+        return td and td.Groups[project.SelectedGroup] or (td and td.Groups[1])
+    end
+    local function selectedControlData()
+        local gd = selectedGroupData()
+        return gd and gd.Controls[project.SelectedControl] or (gd and gd.Controls[1])
+    end
+    local function markDirty(msg)
+        if statusLbl then statusLbl.Text = msg or ("Unsaved build  ·  " .. tostring(project.Name)) end
     end
 
-    local function snapshot(src)
-        local out = {}
-        for k, v in pairs(src) do out[k] = v end
-        return out
-    end
-
-    local function syncControls()
-        for key, obj in pairs(controls) do
-            if obj and draft[key] ~= nil then
-                pcall(function() obj:SetValue(draft[key], true) end)
+    local function applyPresetToProject(name)
+        local p = Presets[name]
+        local st = PresetStyles[name]
+        if p then
+            for k, v in pairs(p) do
+                if project[k] ~= nil then project[k] = v end
             end
         end
-    end
-
-    local function applyDraft()
-        if draft.Preset ~= "Custom" and Presets[draft.Preset] then
-            self:SetPreset(draft.Preset)
-        end
-        for _, k in ipairs({ "Background", "Sidebar", "Card", "Border", "Text", "Field" }) do
-            if Theme[k] ~= draft[k] then Theme[k] = draft[k] end
-        end
-        self:SetAccent(draft.Accent)
-        self:_recomputeDerived()
-        self:_applyTheme()
-        self.CurrentPreset = draft.Preset
-
-        if draft.CardStyle == "Glass" then
-            draft.Opacity = 0.22
-            self:SetPanelTransparency(0.22)
-        elseif draft.CardStyle == "Outlined" then
-            draft.CardBorders = true
-            draft.CardEdgeTrans = 0.05
-            self:SetPanelTransparency(0)
-        else
-            self:SetPanelTransparency(draft.Opacity)
-        end
-
-        self:SetCornerScale(draft.CornerScale)
-        self:SetTextScale(draft.TextScale)
-        self:SetSpacingScale(draft.SpacingScale)
-        self:SetWindowSize(draft.Width, draft.Height)
-        self:SetSidebarWidth(draft.SideW)
-        self:_applyEdgeOptions(draft)
-        self:applyBuilderOptions(draft)
-
-        if win then
-            win._navStyle = draft.NavStyle
-            win._refreshNav()
-            if win._statusDot then win._statusDot.Visible = draft.ShowStatus end
-            if win._keyHint then win._keyHint.Visible = draft.ShowHint end
-            for _, ic in ipairs(win._navIcons) do ic.Visible = draft.ShowIcons end
-        end
-
-        applied = snapshot(draft)
-        syncControls()
-        self.Flags["__UITheme"] = {
-            Preset = draft.Preset,
-            Colors = {
-                Background = draft.Background, Sidebar = draft.Sidebar,
-                Card = draft.Card, CardHover = Theme.CardHover,
-                Border = draft.Border, FieldBorder = Theme.FieldBorder,
-                Accent = draft.Accent, Text = draft.Text,
-                TextDim = Theme.TextDim, TextMuted = Theme.TextMuted,
-                Field = draft.Field, KnobOff = Theme.KnobOff,
-            },
-            Layout = draft.Layout, HeaderStyle = draft.HeaderStyle,
-            Font = draft.Font, CardStyle = draft.CardStyle,
-            ToggleStyle = draft.ToggleStyle, ButtonStyle = draft.ButtonStyle,
-            CornerScale = draft.CornerScale, TextScale = draft.TextScale,
-            SpacingScale = draft.SpacingScale, Opacity = draft.Opacity,
-            WinRadius = draft.WinRadius, WinEdgeThick = draft.WinEdgeThick,
-            WinEdgeTrans = draft.WinEdgeTrans, CardRadius = draft.CardRadius,
-            CardEdgeThick = draft.CardEdgeThick, CardEdgeTrans = draft.CardEdgeTrans,
-            CardDividers = draft.CardDividers, CardHeaderH = draft.CardHeaderH,
-            TabRadius = draft.TabRadius, TabHeight = draft.TabHeight,
-            TabGap = draft.TabGap, ControlRadius = draft.ControlRadius,
-            ControlEdgeThick = draft.ControlEdgeThick,
-            ControlEdgeTrans = draft.ControlEdgeTrans, SliderThick = draft.SliderThick,
-            NavStyle = draft.NavStyle, ShowIcons = draft.ShowIcons,
-            ShowStatus = draft.ShowStatus, ShowHint = draft.ShowHint,
-            ShowBrand = draft.ShowBrand, ShowNavCaption = draft.ShowNavCaption,
-            ShowHeaderRule = draft.ShowHeaderRule, ShowBreadcrumb = draft.ShowBreadcrumb,
-            ShowWinButtons = draft.ShowWinButtons, CardBorders = draft.CardBorders,
-            Uppercase = draft.Uppercase, RoundedDock = draft.RoundedDock,
-            Width = draft.Width, Height = draft.Height, SideW = draft.SideW,
-            WindowOpacity = draft.WindowOpacity, ScrollThickness = draft.ScrollThickness,
-            TooltipsEnabled = draft.TooltipsEnabled, RowHoverEnabled = draft.RowHoverEnabled,
-            NotifyCorner = draft.NotifyCorner, HeaderAlign = draft.HeaderAlign,
-            BackdropStyle = draft.BackdropStyle, BackdropStrength = draft.BackdropStrength,
-            BackgroundImage = draft.BackgroundImage,
-            BackgroundImageTransparency = draft.BackgroundImageTransparency,
-            BackgroundScale = draft.BackgroundScale,
-        }
-        if self.AutoSaveConfig then self:_queueAutoSave() end
-        if statusLbl then statusLbl.Text = ("Applied  ·  menu rebuilt") end
-        self:Notify("Custom UI applied", 2, "success")
-    end
-
-    local function discard()
-        local src = applied
-        draft = {}
-        for k, v in pairs(src) do draft[k] = v end
-        syncControls()
-        refreshPreview()
-        if statusLbl then statusLbl.Text = ("Build discarded  ·  preview restored") end
-    end
-
-    local oldSetActive = tab._setActive
-    tab._setActive = function(on, prev, instant)
-        oldSetActive(on, prev, instant)
-        if on and tab._refreshPreview then task.defer(tab._refreshPreview) end
-    end
-
-    local function pvText(parent, str, color, size, pos, textSize, font)
-        return new("TextLabel", {
-            BackgroundTransparency = 1,
-            Size = size or UDim2.new(1, 0, 1, 0),
-            Position = pos or UDim2.new(),
-            Font = font or Enum.Font.BuilderSans,
-            TextSize = textSize or 9,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextYAlignment = Enum.TextYAlignment.Center,
-            TextColor3 = color or Theme.Text,
-            Text = tostring(str),
-            Parent = parent,
-        })
-    end
-
-    refreshPreview = function()
-        local ok, err = pcall(function()
-        for _, c in ipairs(holder:GetChildren()) do
-            if c:IsA("Frame") then c:Destroy() end
-        end
-        local d = setmetatable({}, { __index = function(_, k)
-            if draft[k] ~= nil then return draft[k] end
-            return Theme[k]
-        end })
-        local hw = holder.AbsoluteSize.X
-        local hh = holder.AbsoluteSize.Y
-        if hw <= 0 then hw = 560 end
-        if hh <= 0 then hh = 270 end
-        local s = (hw - 12) / math.max(d.Width, 400)
-        local pw, ph = d.Width * s, d.Height * s
-        local layout = d.Layout or "Sidebar"
-        local isSide = layout == "Sidebar"
-        local isRail = layout == "Icon Rail"
-        local isTop = layout == "Top Bar"
-        local isDock = layout == "Floating Dock"
-        local sw = (isSide and d.SideW or (isRail and 62 or 0)) * s
-        local rad = math.max(1, d.WinRadius * s)
-        local crad = math.max(1, d.CardRadius * s)
-        local font = Enum.Font[d.Font] or Enum.Font.BuilderSans
-        local hhPx = (d.HeaderStyle == "Compact" and 44 or (d.HeaderStyle == "Tall" and 70 or 56)) * s
-
-        local m = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, 0),
-            Size = UDim2.fromOffset(pw, ph),
-            BackgroundColor3 = d.Background,
-            BorderSizePixel = 0,
-            Parent = holder,
-        })
-        corner(m, rad)
-        new("UIStroke", {
-            Thickness = math.max(0.7, d.WinEdgeThick * s),
-            Transparency = d.WinEdgeTrans,
-            Color = d.Border,
-            Parent = m,
-        })
-
-        -- Backdrop image (asset ID) and modern gradient tint in the preview
-        local asset = normalizeAsset(d.BackgroundImage or "")
-        if asset ~= "" then
-            new("ImageLabel", {
-                Size = UDim2.fromScale(1, 1),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Image = asset,
-                ImageTransparency = tonumber(d.BackgroundImageTransparency) or 0.15,
-                ScaleType = Enum.ScaleType[d.BackgroundScale or "Crop"] or Enum.ScaleType.Crop,
-                ZIndex = 0,
-                Parent = m,
-            })
-        end
-        if d.BackdropStyle ~= "None" then
-            local strength = math.clamp(tonumber(d.BackdropStrength or 0.08), 0, 0.6)
-            local pgrad = new("UIGradient", {
-                Rotation = (d.BackdropStyle == "Aurora") and 135
-                    or ((d.BackdropStyle == "Sunset") and 45 or 90),
-                Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0.00, 1 - strength),
-                    NumberSequenceKeypoint.new(1.00, 1),
-                }),
-                Parent = m,
-            })
-            if d.BackdropStyle == "Aurora" or d.BackdropStyle == "Sunset" then
-                pgrad.Color = ColorSequence.new({
-                    ColorSequenceKeypoint.new(0.00, d.Accent or Theme.Accent),
-                    ColorSequenceKeypoint.new(1.00, (d.BackdropStyle == "Aurora")
-                        and (d.Success or Theme.Success) or (d.Risk or Theme.Risk)),
-                })
+        if st then
+            for k, v in pairs(st) do
+                if project[k] ~= nil then project[k] = v end
             end
         end
-
-        local contentTop = hhPx
-        local mainX = sw
-
-        if isSide or isRail then
-            local sb = new("Frame", {
-                Size = UDim2.new(0, sw, 1, 0),
-                BackgroundColor3 = d.Sidebar,
-                BackgroundTransparency = d.Opacity,
-                BorderSizePixel = 0,
-                Parent = m,
-            })
-            new("Frame", {
-                Size = UDim2.new(0, 1, 1, 0),
-                Position = UDim2.new(1, -1, 0, 0),
-                BackgroundColor3 = d.Border,
-                BackgroundTransparency = 0.25,
-                BorderSizePixel = 0,
-                Parent = sb,
-            })
-            if d.ShowBrand then
-                local badge = new("Frame", {
-                    Size = UDim2.fromOffset(math.max(10, 24 * s), math.max(10, 24 * s)),
-                    Position = UDim2.fromOffset(8 * s, 9 * s),
-                    BackgroundColor3 = Util.lerpColor(d.Background, d.Accent, 0.22),
-                    BorderSizePixel = 0,
-                    Parent = sb,
-                })
-                corner(badge, math.max(2, 4 * d.CornerScale * s))
-                local bt = pvText(badge, "H", d.Accent, UDim2.fromScale(1, 1), UDim2.new(),
-                    math.max(6, math.floor(11 * d.TextScale * s + 0.5)), Library.FontBold)
-                bt.TextXAlignment = Enum.TextXAlignment.Center
-            end
-            if d.ShowNavCaption and not isRail then
-                pvText(sb, "NAVIGATION", d.Text, UDim2.new(1, -12 * s, 0, 10 * s),
-                    UDim2.fromOffset(10 * s, 38 * s), math.max(4, math.floor(6 * d.TextScale * s + 0.5)), font).TextTransparency = 0.6
-            end
-            for i = 1, 4 do
-                local ny = 52 * s + (i - 1) * (d.TabHeight + d.TabGap) * s
-                local active = (i == 2)
-                local item = new("Frame", {
-                    Size = UDim2.new(1, -10 * s, 0, d.TabHeight * s),
-                    Position = UDim2.fromOffset(5 * s, ny),
-                    BackgroundColor3 = active and Util.lerpColor(d.Background, d.Accent, 0.20) or d.Sidebar,
-                    BackgroundTransparency = active and 0 or 1,
-                    BorderSizePixel = 0,
-                    Parent = sb,
-                })
-                corner(item, d.TabRadius * s)
-                if d.NavStyle == "Accent bar" and active then
-                    local bar = new("Frame", {
-                        Size = UDim2.new(0, math.max(1, 3 * s), 0, 14 * s),
-                        Position = UDim2.fromOffset(0, (d.TabHeight * s - 14 * s) / 2),
-                        BackgroundColor3 = d.Accent, BorderSizePixel = 0, Parent = item,
-                    })
-                    corner(bar, 1)
-                elseif d.NavStyle == "Underline" and active then
-                    new("Frame", {
-                        Size = UDim2.new(1, -8 * s, 0, math.max(1, 2 * s)),
-                        Position = UDim2.new(0, 4 * s, 1, -2 * s),
-                        BackgroundColor3 = d.Accent, BorderSizePixel = 0, Parent = item,
-                    })
-                end
-                if d.ShowIcons then
-                    local dot = new("Frame", {
-                        Size = UDim2.fromOffset(5 * s, 5 * s),
-                        Position = UDim2.fromOffset(8 * s, (d.TabHeight * s - 5 * s) / 2),
-                        BackgroundColor3 = active and d.Accent or d.Text,
-                        BackgroundTransparency = active and 0 or 0.5,
-                        BorderSizePixel = 0, Parent = item,
-                    })
-                    corner(dot, 999)
-                end
-                if not isRail then
-                    pvText(item, active and "Active" or "Tab " .. i, d.Text,
-                        UDim2.new(1, -24 * s, 1, 0), UDim2.fromOffset(18 * s, 0),
-                        math.max(5, math.floor(9 * d.TextScale * s + 0.5)), font).TextTransparency = active and 0 or 0.4
-                end
-            end
-            if d.ShowStatus then
-                local dot = new("Frame", {
-                    Size = UDim2.fromOffset(4 * s, 4 * s),
-                    Position = UDim2.fromOffset(10 * s, ph - 12 * s),
-                    BackgroundColor3 = Color3.fromRGB(94, 182, 136), BorderSizePixel = 0, Parent = sb,
-                })
-                corner(dot, 999)
-            end
-        end
-
-        -- header
-        local header = new("Frame", {
-            Size = UDim2.new(1, -sw, 0, hhPx),
-            Position = UDim2.fromOffset(sw, 0),
-            BackgroundTransparency = 1, Parent = m,
-        })
-        pvText(header, "Hollowoodz v2", d.Text,
-            UDim2.new(1, -42 * s, 0, 14 * s), UDim2.fromOffset(12 * s, 6 * s),
-            math.max(6, math.floor(12 * d.TextScale * s + 0.5)), Library.FontBold)
-        if d.ShowBreadcrumb and d.HeaderStyle ~= "Compact" then
-            pvText(header, d.Uppercase and "PREVIEW / BUILDER" or "Preview / Builder", d.Text,
-                UDim2.new(1, -42 * s, 0, 9 * s), UDim2.fromOffset(12 * s, hhPx - 13 * s),
-                math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font).TextTransparency = 0.5
-        end
-        if d.ShowWinButtons then
-            for j = 0, 2 do
-                local b = new("Frame", {
-                    Size = UDim2.fromOffset(12 * s, 12 * s),
-                    Position = UDim2.new(1, -(10 + j * 16) * s, 0, (hhPx - 12 * s) / 2),
-                    BackgroundTransparency = 1, BorderSizePixel = 0, Parent = header,
-                })
-                corner(b, math.max(1, 3 * d.CornerScale * s))
-                new("UIStroke", { Thickness = 0.7, Transparency = 0.45, Color = d.Border, Parent = b })
-                if j == 0 then
-                    for _, rot in ipairs({ 45, -45 }) do
-                        new("Frame", { Size = UDim2.fromOffset(6 * s, 1.4),
-                            Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
-                            Rotation = rot, BackgroundColor3 = d.Text, BackgroundTransparency = 0.2,
-                            BorderSizePixel = 0, Parent = b })
-                    end
-                elseif j == 1 then
-                    new("Frame", { Size = UDim2.fromOffset(6 * s, 1.4), Position = UDim2.fromScale(0.5, 0.5),
-                        AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = d.Text,
-                        BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = b })
-                else
-                    for k = 0, 1 do
-                        new("Frame", { Size = UDim2.fromOffset(5 * s, 1.2),
-                            Position = UDim2.new(0.2, 0, 0.32 + k * 0.3, 0),
-                            BackgroundColor3 = d.Text, BackgroundTransparency = 0.2,
-                            BorderSizePixel = 0, Parent = b })
-                    end
-                end
-            end
-        end
-        if d.ShowHeaderRule then
-            new("Frame", {
-                Size = UDim2.new(1, -16 * s, 0, 1),
-                Position = UDim2.fromOffset(sw + 8 * s, hhPx),
-                BackgroundColor3 = d.Border, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = m,
-            })
-        end
-
-        -- Top Bar / Floating Dock nav shells
-        if isTop or isDock then
-            local navHost
-            if isTop then
-                navHost = new("Frame", {
-                    Size = UDim2.new(1, -24 * s, 0, 32 * s),
-                    Position = UDim2.fromOffset(sw + 12 * s, hhPx + 6 * s),
-                    BackgroundTransparency = 1, Parent = m,
-                })
-            else
-                navHost = new("Frame", {
-                    AnchorPoint = Vector2.new(0.5, 0),
-                    Size = UDim2.new(0.8, 0, 0, (d.RoundedDock and 34 or d.TabHeight) * s),
-                    Position = UDim2.new(0.5, 0, 0, hhPx + 4 * s),
-                    BackgroundColor3 = d.Card, BackgroundTransparency = d.Opacity,
-                    BorderSizePixel = 0, Parent = m,
-                })
-                corner(navHost, d.RoundedDock and 999 or d.TabRadius * s)
-                new("UIStroke", { Thickness = 0.8, Transparency = 0.35, Color = d.Border, Parent = navHost })
-            end
-            contentTop = hhPx + 44 * s
-            local count = 4
-            local cellW = (navHost.AbsoluteSize.X > 0 and navHost.AbsoluteSize.X or (pw - sw - 30 * s)) / count
-            for i = 1, count do
-                local active = (i == 2)
-                local item = new("Frame", {
-                    Size = UDim2.new(0, cellW - 4 * s, 0, 24 * s),
-                    Position = UDim2.fromOffset((i - 1) * cellW + 2 * s, 3 * s),
-                    BackgroundColor3 = active and Util.lerpColor(d.Background, d.Accent, 0.20) or d.Card,
-                    BackgroundTransparency = active and 0 or 1,
-                    BorderSizePixel = 0, Parent = navHost,
-                })
-                corner(item, d.TabRadius * s)
-                if active and d.NavStyle == "Underline" then
-                    new("Frame", { Size = UDim2.new(1, -8 * s, 0, 1.5),
-                        Position = UDim2.new(0, 4 * s, 1, -1.5), BackgroundColor3 = d.Accent,
-                        BorderSizePixel = 0, Parent = item })
-                end
-                pvText(item, active and "Active" or ("Tab " .. i), d.Text,
-                    UDim2.new(1, -8 * s, 1, 0), UDim2.fromOffset(6 * s, 0),
-                    math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font).TextTransparency = active and 0 or 0.45
-            end
-        end
-
-        -- two miniature groupbox cards
-        local gap = 8 * s
-        local avail = pw - sw - 24 * s
-        local cw = (avail - gap) / 2
-        local ch = math.max(60 * s, ph - contentTop - 10 * s)
-        local cardTrans = d.CardStyle == "Glass" and math.max(d.Opacity, 0.22) or d.Opacity
-        for ci = 1, 2 do
-            local card = new("Frame", {
-                Size = UDim2.fromOffset(cw, ch),
-                Position = UDim2.fromOffset(sw + 12 * s + (ci - 1) * (cw + gap), contentTop + 6 * s),
-                BackgroundColor3 = d.Card, BackgroundTransparency = cardTrans,
-                BorderSizePixel = 0, Parent = m,
-            })
-            corner(card, crad)
-            if d.CardBorders then
-                new("UIStroke", {
-                    Thickness = math.max(0.7, d.CardEdgeThick * s),
-                    Transparency = d.CardStyle == "Outlined" and 0.06 or d.CardEdgeTrans,
-                    Color = d.Border, Parent = card,
-                })
-            end
-            local hdrH = d.CardHeaderH * s
-            pvText(card, d.Uppercase and (ci == 1 and "AIMBOT" or "MISC") or (ci == 1 and "Aimbot" or "Misc"),
-                d.Text, UDim2.new(1, -14 * s, 0, hdrH - 4 * s), UDim2.fromOffset(8 * s, 2 * s),
-                math.max(5, math.floor(9 * d.TextScale * s + 0.5)), Library.FontBold)
-            if d.CardDividers then
-                new("Frame", {
-                    Size = UDim2.new(1, -12 * s, 0, 1),
-                    Position = UDim2.fromOffset(6 * s, hdrH),
-                    BackgroundColor3 = d.Border, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = card,
-                })
-            end
-            local baseY = hdrH + 8 * s
-            local rowGap = 20 * s * d.SpacingScale
-            pvText(card, "Enabled", d.Text, UDim2.new(0.55, 0, 0, 12 * s),
-                UDim2.fromOffset(8 * s, baseY), math.max(5, math.floor(8 * d.TextScale * s + 0.5)), font)
-            local tw = math.max(12, 26 * s)
-            local th = d.ToggleStyle == "Pill" and math.max(8, 14 * s) or math.max(8, 13 * s)
-            local track = new("Frame", {
-                Size = UDim2.fromOffset(tw, th),
-                Position = UDim2.new(1, -(tw + 8 * s), 0, baseY + (12 * s - th) / 2),
-                BackgroundColor3 = d.ToggleStyle == "Outline" and d.Card or d.Accent,
-                BackgroundTransparency = d.ToggleStyle == "Outline" and 0.9 or 0,
-                BorderSizePixel = 0, Parent = card,
-            })
-            corner(track, d.ToggleStyle == "Pill" and th / 2 or math.max(1, 3 * d.CornerScale * s))
-            new("UIStroke", { Thickness = 0.8, Transparency = d.ToggleStyle == "Outline" and 0.1 or 0.5,
-                Color = d.Accent, Parent = track })
-            local knob = new("Frame", {
-                Size = UDim2.fromOffset(th - 4 * s, th - 4 * s),
-                Position = UDim2.new(1, -(th - 2 * s), 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.new(1, 1, 1),
-                BorderSizePixel = 0, Parent = track,
-            })
-            corner(knob, 999)
-
-            local sy = baseY + rowGap
-            local st = math.max(2, d.SliderThick * s)
-            local strack = new("Frame", {
-                Size = UDim2.new(1, -16 * s, 0, st),
-                Position = UDim2.fromOffset(8 * s, sy + 10 * s),
-                BackgroundColor3 = d.Border, BorderSizePixel = 0, Parent = card,
-            })
-            corner(strack, st / 2)
-            local fill = new("Frame", {
-                Size = UDim2.new(0.55, 0, 1, 0), BackgroundColor3 = d.Accent, BorderSizePixel = 0, Parent = strack,
-            })
-            corner(fill, st / 2)
-            local thumb = new("Frame", {
-                Size = UDim2.fromOffset(st + 5 * s, st + 5 * s), AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0.55, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1),
-                BorderSizePixel = 0, Parent = strack,
-            })
-            corner(thumb, 999)
-
-            local fy = sy + rowGap
-            local field = new("Frame", {
-                Size = UDim2.new(1, -16 * s, 0, 15 * s),
-                Position = UDim2.fromOffset(8 * s, fy),
-                BackgroundColor3 = d.Field or d.Background,
-                BackgroundTransparency = d.ButtonStyle == "Ghost" and 0.9 or 0,
-                BorderSizePixel = 0, Parent = card,
-            })
-            corner(field, math.max(1, d.ControlRadius * s))
-            new("UIStroke", { Thickness = math.max(0.6, d.ControlEdgeThick * s),
-                Transparency = d.ButtonStyle == "Outlined" and 0.08 or d.ControlEdgeTrans,
-                Color = d.Border, Parent = field })
-            pvText(field, "Option", d.Text, UDim2.new(1, -10 * s, 1, 0),
-                UDim2.fromOffset(6 * s, 0), math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font)
-        end
-        end)
-        if not ok and not refreshPreview._errored then
-            refreshPreview._errored = true
-            self:Notify("UI builder preview error: " .. tostring(err), 6, "error")
-        end
+        project.Preset = name
+        if syncControls then syncControls() end
+        if refreshPreview then refreshPreview() end
+        markDirty("Preset loaded: " .. tostring(name))
     end
 
     -- ------------------------------------------------------------
-    -- ------------------------------------------------------------
-    -- Builder studio shell
-    -- ------------------------------------------------------------
-    local recipes = {
-        {
-            Name = "Hollowoodz Classic", Layout = "Sidebar", HeaderStyle = "Standard",
-            Preset = "Violet", CardStyle = "Flat", ToggleStyle = "Pill",
-            ButtonStyle = "Flat", Font = "BuilderSans", WinRadius = 6,
-            CardRadius = 5, NavStyle = "Accent bar", Uppercase = false,
-        },
-        {
-            Name = "Linear Minimal", Layout = "Sidebar", HeaderStyle = "Compact",
-            Preset = "Monochrome", CardStyle = "Outlined", ToggleStyle = "Square",
-            ButtonStyle = "Ghost", Font = "Gotham", WinRadius = 2,
-            CardRadius = 2, NavStyle = "Underline", Uppercase = true,
-        },
-        {
-            Name = "Top Bar Pro", Layout = "Top Bar", HeaderStyle = "Standard",
-            Preset = "Blue", CardStyle = "Flat", ToggleStyle = "Pill",
-            ButtonStyle = "Outlined", Font = "Gotham", WinRadius = 8,
-            CardRadius = 6, NavStyle = "Underline", Uppercase = false,
-        },
-        {
-            Name = "Floating Dock", Layout = "Floating Dock", HeaderStyle = "Compact",
-            Preset = "Cyan", CardStyle = "Glass", ToggleStyle = "Pill",
-            ButtonStyle = "Ghost", Font = "BuilderSans", WinRadius = 14,
-            CardRadius = 10, NavStyle = "None", RoundedDock = true, Uppercase = false,
-        },
-        {
-            Name = "Icon Rail", Layout = "Icon Rail", HeaderStyle = "Standard",
-            Preset = "Tokyo Night", CardStyle = "Flat", ToggleStyle = "Outline",
-            ButtonStyle = "Outlined", Font = "Code", WinRadius = 4,
-            CardRadius = 4, NavStyle = "Accent bar", Uppercase = true,
-        },
-        {
-            Name = "Cyber Neon", Layout = "Top Bar", HeaderStyle = "Tall",
-            Preset = "Rose", CardStyle = "Outlined", ToggleStyle = "Pill",
-            ButtonStyle = "Filled", Font = "Code", WinRadius = 10,
-            CardRadius = 8, NavStyle = "Accent bar", Uppercase = true,
-        },
-        {
-            Name = "Nordic Clean", Layout = "Sidebar", HeaderStyle = "Standard",
-            Preset = "Nord", CardStyle = "Outlined", ToggleStyle = "Square",
-            ButtonStyle = "Flat", Font = "SourceSans", WinRadius = 6,
-            CardRadius = 4, NavStyle = "Underline", Uppercase = false,
-        },
-        {
-            Name = "Stealth Black", Layout = "Icon Rail", HeaderStyle = "Compact",
-            Preset = "Monochrome", CardStyle = "Flat", ToggleStyle = "Outline",
-            ButtonStyle = "Ghost", Font = "Gotham", WinRadius = 0,
-            CardRadius = 0, NavStyle = "None", ShowHeaderRule = false,
-            ShowBreadcrumb = false, Uppercase = true,
-        },
-        {
-            Name = "Modern Glass", Layout = "Floating Dock", HeaderStyle = "Compact",
-            Preset = "Glass", CardStyle = "Glass", ToggleStyle = "Pill",
-            ButtonStyle = "Ghost", Font = "BuilderSans", WinRadius = 18,
-            CardRadius = 14, NavStyle = "None", Uppercase = false,
-            BackdropStyle = "Aurora", Opacity = 0.28, WindowOpacity = 0.24,
-        },
-        {
-            Name = "Aurora Light", Layout = "Sidebar", HeaderStyle = "Standard",
-            Preset = "Aurora Light", CardStyle = "Glass", ToggleStyle = "Pill",
-            ButtonStyle = "Filled", Font = "BuilderSans", WinRadius = 14,
-            CardRadius = 12, NavStyle = "Accent bar", Uppercase = false,
-            BackdropStyle = "Sunset", Opacity = 0.14,
-        },
-        {
-            Name = "Emerald Terminal", Layout = "Sidebar", HeaderStyle = "Tall",
-            Preset = "Green", CardStyle = "Outlined", ToggleStyle = "Square",
-            ButtonStyle = "Outlined", Font = "Code", WinRadius = 3,
-            CardRadius = 3, NavStyle = "Accent bar", Uppercase = true,
-        },
-    }
-
-
-
-    -- ------------------------------------------------------------
-    -- Builder header (toolbar, category pills, live preview) sits above
-    -- the native two-column canvas, so editor cards always render.
+    -- Header: toolbar, mode tabs, live preview
     -- ------------------------------------------------------------
     local page = tab._page
     if tab._leftCol then tab._leftCol.Visible = false end
@@ -4594,7 +4256,6 @@ function Library:BuildCustomizeSection(target)
         Size = UDim2.new(1, -36, 0, 288),
         Position = UDim2.fromOffset(18, 8),
         BackgroundTransparency = 1,
-        BorderSizePixel = 0,
         Parent = page,
     })
 
@@ -4614,30 +4275,25 @@ function Library:BuildCustomizeSection(target)
         themed(b, "TextColor3", accent and "Knob" or "Text")
         corner(b, 4)
         stroke(b, accent and "Accent" or "Border", 1, accent and 0.2 or 0.5)
-        b.MouseEnter:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.3 }, Anim.Quick) end)
+        b.MouseEnter:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.25 }, Anim.Quick) end)
         b.MouseLeave:Connect(function() tween(b, { BackgroundTransparency = accent and 0 or 0.55 }, Anim.Quick) end)
         return b
     end
 
-    -- Toolbar: title | flexible spacer | status | build name | buttons
     local toolbar = new("Frame", {
         Size = UDim2.new(1, 0, 0, 52),
         Position = UDim2.fromOffset(0, 0),
         BackgroundTransparency = 1,
-        BorderSizePixel = 0,
         Parent = stage,
     })
     local titleLbl = textLabel(toolbar, "UI BUILDER", "Text",
         UDim2.fromOffset(96, 18), UDim2.fromOffset(12, 16), 13, Library.FontBold)
     titleLbl.TextTransparency = 0.1
-
-    -- Right-aligned action strip (a full-width spacer would push these off-screen)
     local actions = new("Frame", {
         AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -12, 0.5, 0),
         Size = UDim2.fromOffset(510, 30),
         BackgroundTransparency = 1,
-        BorderSizePixel = 0,
         Parent = toolbar,
     })
     new("UIListLayout", {
@@ -4648,10 +4304,10 @@ function Library:BuildCustomizeSection(target)
         SortOrder = Enum.SortOrder.LayoutOrder,
         Parent = actions,
     })
-    local buildName = new("TextBox", {
-        Size = UDim2.fromOffset(80, 26),
-        Text = tostring(self.AutoLoadName or "default"),
-        PlaceholderText = "build name",
+    local projectNameBox = new("TextBox", {
+        Size = UDim2.fromOffset(86, 26),
+        Text = project.Name,
+        PlaceholderText = "project",
         ClearTextOnFocus = false,
         Font = Library.FontMedium,
         TextSize = 10,
@@ -4659,50 +4315,47 @@ function Library:BuildCustomizeSection(target)
         LayoutOrder = 1,
         Parent = actions,
     })
-    themed(buildName, "BackgroundColor3", "Field")
-    themed(buildName, "TextColor3", "Text")
-    themed(buildName, "PlaceholderColor3", "TextMuted")
-    corner(buildName, 4)
-    stroke(buildName, "FieldBorder", 1, 0.5)
-    pad(buildName, 8, 0, 8, 0)
+    themed(projectNameBox, "BackgroundColor3", "Field")
+    themed(projectNameBox, "TextColor3", "Text")
+    themed(projectNameBox, "PlaceholderColor3", "TextMuted")
+    corner(projectNameBox, 4)
+    stroke(projectNameBox, "FieldBorder", 1, 0.5)
+    pad(projectNameBox, 8, 0, 8, 0)
+    projectNameBox.FocusLost:Connect(function()
+        project.Name = tostring(projectNameBox.Text)
+        if project.Name == "" then project.Name = "MyUI" end
+        project.Title = project.Name
+        markDirty()
+    end)
 
-    local resetBtn = studioBtn("Reset", 50, false)
-    resetBtn.LayoutOrder = 2
-    resetBtn.Parent = actions
-    local loadBtn = studioBtn("Load build", 74, false)
-    loadBtn.LayoutOrder = 3
-    loadBtn.Parent = actions
-    local saveBtn = studioBtn("Save build", 74, false)
-    saveBtn.LayoutOrder = 4
-    saveBtn.Parent = actions
-    local discardBtn = studioBtn("Discard", 64, false)
-    discardBtn.LayoutOrder = 5
-    discardBtn.Parent = actions
-    local applyBtn = studioBtn("USE CUSTOMIZED UI", 136, true)
-    applyBtn.LayoutOrder = 6
-    applyBtn.Parent = actions
+    local newBtn = studioBtn("New", 48, false)
+    local saveBtn = studioBtn("Save", 56, false)
+    local loadBtn = studioBtn("Load", 56, false)
+    local applyBtn = studioBtn("Apply to menu", 98, false)
+    local launchBtn = studioBtn("LAUNCH UI", 94, true)
+    for order, b in ipairs({ newBtn, saveBtn, loadBtn, applyBtn, launchBtn }) do
+        b.LayoutOrder = order + 1
+        b.Parent = actions
+    end
 
-    -- Category pills
-    local categories = { "Shell", "Colours", "Edges", "Styles", "Chrome", "Extras", "Recipes" }
-    local catBar = new("Frame", {
+    -- Mode tabs
+    local modeBar = new("Frame", {
         Size = UDim2.new(1, 0, 0, 38),
-        Position = UDim2.fromOffset(0, 56),
+        Position = UDim2.fromOffset(0, 54),
         BackgroundTransparency = 1,
         Parent = stage,
     })
-    local catList = new("UIListLayout", {
+    local modeList = new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
         HorizontalAlignment = Enum.HorizontalAlignment.Center,
         VerticalAlignment = Enum.VerticalAlignment.Center,
-        Padding = UDim.new(0, 7),
+        Padding = UDim.new(0, 8),
         SortOrder = Enum.SortOrder.LayoutOrder,
-        Parent = catBar,
+        Parent = modeBar,
     })
-    local catBtns = {}
-    local catUnderlines = {}
-    for i, name in ipairs(categories) do
+    for i, name in ipairs(modes) do
         local b = new("TextButton", {
-            Size = UDim2.fromOffset(92, 28),
+            Size = UDim2.fromOffset(148, 28),
             Text = name,
             Font = Library.FontMedium,
             TextSize = 11,
@@ -4710,24 +4363,32 @@ function Library:BuildCustomizeSection(target)
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             LayoutOrder = i,
-            Parent = catBar,
+            Parent = modeBar,
         })
         themed(b, "TextColor3", "TextDim")
         corner(b, 4)
-        local underline = new("Frame", {
+        local ul = new("Frame", {
             Size = UDim2.new(1, -18, 0, 2),
             Position = UDim2.new(0, 9, 1, -3),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = b,
         })
-        themed(underline, "BackgroundColor3", "Accent")
-        catBtns[name] = b
-        catUnderlines[name] = underline
+        themed(ul, "BackgroundColor3", "Accent")
+        modeBtns[name] = b
+        modeUnderlines[name] = ul
     end
+    local modeRule = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 1, -1),
+        BackgroundTransparency = 0.35,
+        BorderSizePixel = 0,
+        Parent = modeBar,
+    })
+    themed(modeRule, "BackgroundColor3", "Border")
 
-    -- Big preview stage
-    local previewStage = new("Frame", {
+    -- Live preview stage
+    previewStage = new("Frame", {
         Size = UDim2.new(1, 0, 0, 184),
         Position = UDim2.fromOffset(0, 98),
         BorderSizePixel = 0,
@@ -4736,17 +4397,15 @@ function Library:BuildCustomizeSection(target)
     themed(previewStage, "BackgroundColor3", "Card")
     corner(previewStage, Radius.Card)
     stroke(previewStage, "Border", 1, 0.22)
-    textLabel(previewStage, "LIVE PREVIEW", "Text", UDim2.new(0.4, 0, 0, 14),
-        UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
-    textLabel(previewStage, "Scroll the preview to see the whole page  ·  apply to rebuild the menu",
-        "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.new(0, 12, 1, -18), 9, Library.FontMedium)
-    statusLbl = textLabel(previewStage, "Editing a preview  ·  real menu unchanged", "TextMuted",
-        UDim2.new(0.6, 0, 0, 14), UDim2.new(1, -12, 0, 8), 9, Library.FontMedium)
+    textLabel(previewStage, "LIVE PREVIEW  ·  click a nav tab to edit it", "Text",
+        UDim2.new(0.65, 0, 0, 14), UDim2.fromOffset(12, 7), 10, Library.FontBold).TextTransparency = 0.15
+    statusLbl = textLabel(previewStage, "Editing a new UI  ·  press LAUNCH UI when ready", "TextMuted",
+        UDim2.new(0.55, 0, 0, 14), UDim2.new(1, -12, 0, 7), 9, Library.FontMedium)
     statusLbl.TextXAlignment = Enum.TextXAlignment.Right
 
     holder = new("ScrollingFrame", {
-        Size = UDim2.new(1, -24, 1, -46),
-        Position = UDim2.fromOffset(12, 26),
+        Size = UDim2.new(1, -24, 1, -42),
+        Position = UDim2.fromOffset(12, 24),
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 3,
@@ -4758,13 +4417,6 @@ function Library:BuildCustomizeSection(target)
     })
     themed(holder, "ScrollBarImageColor3", "Accent")
     Library._scrolls[holder] = true
-
-    -- Editor cards live in the native tab columns (same proven scrolling
-    -- groupboxes as every other tab), split evenly across left and right.
-    -- Each category pill is a real tab with its own full-height canvas,
-    -- so controls never pile up or feel squished together.
-    local singleColCats = { Colours = true, Chrome = true, Recipes = true }
-    local categoryPages = {}
 
     local function makeFullColumn(host)
         local col = new("ScrollingFrame", {
@@ -4787,224 +4439,484 @@ function Library:BuildCustomizeSection(target)
         return col
     end
 
-    for _, name in ipairs(categories) do
-        local catPage = new("Frame", {
+    for _, name in ipairs(modes) do
+        local mp = new("Frame", {
             Name = "Builder_" .. name,
             Size = UDim2.new(1, 0, 1, -296),
             Position = UDim2.fromOffset(0, 296),
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             Visible = false,
             Parent = page,
         })
-        local left, right
-        if singleColCats[name] then
-            left = makeFullColumn(catPage)
-        else
-            left = makeColumn(catPage, "Left")
-            right = makeColumn(catPage, "Right")
-        end
-        categoryPages[name] = { Page = catPage, Left = left, Right = right, Count = 0 }
+        modePages[name] = {
+            Page = mp,
+            Left = makeColumn(mp, "Left"),
+            Right = makeColumn(mp, "Right"),
+        }
     end
 
-    local function selectCategory(name)
-        for n, b in pairs(catBtns) do
+    selectMode = function(name)
+        for n, b in pairs(modeBtns) do
             local on = (n == name)
             themedTween(b, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
             b.BackgroundTransparency = on and 0 or 1
             themed(b, "BackgroundColor3", "AccentSoft")
-            if catUnderlines[n] then catUnderlines[n].BackgroundTransparency = on and 0 or 1 end
+            modeUnderlines[n].BackgroundTransparency = on and 0 or 1
         end
-        for n, p in pairs(categoryPages) do
-            p.Page.Visible = (n == name)
-        end
+        for n, p in pairs(modePages) do p.Page.Visible = (n == name) end
+        if refreshPages then refreshPages() end
     end
-    for _, name in ipairs(categories) do
-        catBtns[name].MouseButton1Click:Connect(function() selectCategory(name) end)
+    for _, name in ipairs(modes) do
+        modeBtns[name].MouseButton1Click:Connect(function() selectMode(name) end)
     end
 
-    local function addCard(cat, title, iconName)
-        local info = categoryPages[cat]
-        local col = info.Left
-        if info.Right then
-            col = (info.Count % 2 == 0) and info.Left or info.Right
-        end
-        info.Count = info.Count + 1
+    local function addCard(mode, side, title, iconName)
+        local col = side == "Right" and modePages[mode].Right or modePages[mode].Left
         return makeGroup(col, title, iconName, tab)
     end
 
-    applyBtn.MouseButton1Click:Connect(function()
-        applyDraft()
-        statusLbl.Text = ("Applied  ·  menu rebuilt")
-    end)
-    discardBtn.MouseButton1Click:Connect(function() discard() end)
-    resetBtn.MouseButton1Click:Connect(function()
-        local r = recipes[1]
-        local st = PresetStyles[r.Preset]
-        if st then for k, v in pairs(st) do if draft[k] ~= nil then draft[k] = v end end end
-        local p = Presets[r.Preset]
-        if p then for k, v in pairs(p) do if draft[k] ~= nil then draft[k] = v end end end
-        for k, v in pairs(r) do
-            if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
-        end
-        syncControls()
-        refreshPreview()
-        markDirty()
-    end)
-    saveBtn.MouseButton1Click:Connect(function()
-        if not Env.CanWriteFiles then
-            self:Notify("Your executor cannot write files", 3, "error")
-            return
-        end
-        if Env.CanMakeFolder then pcall(makefolder, "HollowoodzBuilds") end
-        local name = tostring(buildName.Text)
-        if name == "" then name = "default" end
-        local ok = pcall(function()
-            writefile("HollowoodzBuilds/" .. name .. ".json", HttpService:JSONEncode(encodeValue(draft)))
-        end)
-        self:Notify(ok and ("Saved build: " .. name) or "Save failed", 2, ok and "success" or "error")
-    end)
-    loadBtn.MouseButton1Click:Connect(function()
-        if not Env.CanReadFiles then
-            self:Notify("Your executor cannot read files", 3, "error")
-            return
-        end
-        local name = tostring(buildName.Text)
-        local path = "HollowoodzBuilds/" .. name .. ".json"
-        if not isfile(path) then
-            self:Notify("Build not found: " .. name, 3, "error")
-            return
-        end
-        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
-        if ok and type(data) == "table" then
-            local d = decodeValue(data)
-            for k, v in pairs(d) do
-                if draft[k] ~= nil then draft[k] = v end
-            end
-            syncControls()
-            refreshPreview()
-            markDirty()
-            self:Notify("Loaded build: " .. name, 2, "success")
-        else
-            self:Notify("Build is corrupt", 3, "error")
-        end
-    end)
-
-    -- Responsive toolbar / category pills; preview redraws on any size change.
-    local function selfHeal()
-        local W = stage.AbsoluteSize.X
-        if W <= 0 then W = (tab._page and tab._page.AbsoluteSize.X or 730) - 36 end
-        if W <= 0 then return end
-
-        buildName.Visible = W >= 680
-        local narrow = W < 700
-        applyBtn.Size = UDim2.fromOffset(narrow and 104 or 136, 30)
-        applyBtn.Text = narrow and "APPLY UI" or "USE CUSTOMIZED UI"
-        actions.Size = UDim2.fromOffset(narrow and 380 or 510, 30)
-        titleLbl.Visible = W >= 480
-
-        local catW = math.clamp(math.floor((W - (#categories - 1) * 7) / #categories), 58, 100)
-        for _, b in pairs(catBtns) do
-            b.Size = UDim2.fromOffset(catW, 28)
-        end
-        catList.Padding = UDim.new(0, 7)
-
-        refreshPreview()
+    -- ------------------------------------------------------------
+    -- Live preview of the actual project
+    -- ------------------------------------------------------------
+    local function pvText(parent, str, color, size, pos, textSize, font)
+        return new("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = size or UDim2.new(1, 0, 1, 0),
+            Position = pos or UDim2.new(),
+            Font = font or Enum.Font.BuilderSans,
+            TextSize = textSize or 9,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            TextColor3 = color or Theme.Text,
+            Text = tostring(str),
+            Parent = parent,
+        })
     end
 
-    connect(stage:GetPropertyChangedSignal("AbsoluteSize"), selfHeal)
-    selectCategory(categories[1])
+    refreshPreview = function()
+        local ok, err = pcall(function()
+            for _, c in ipairs(holder:GetChildren()) do
+                if c:IsA("Frame") then c:Destroy() end
+            end
+            local d = setmetatable({}, { __index = function(_, k)
+                if project[k] ~= nil then return project[k] end
+                return Theme[k]
+            end })
+            local hw = holder.AbsoluteSize.X
+            if hw <= 0 then hw = 560 end
+            local s = (hw - 12) / math.max(d.Width or 940, 400)
+            local pw, ph = (d.Width or 940) * s, (d.Height or 620) * s
+            local layout = d.Layout or "Sidebar"
+            local isSide, isRail = layout == "Sidebar", layout == "Icon Rail"
+            local isTop, isDock = layout == "Top Bar", layout == "Floating Dock"
+            local sw = (isSide and (d.SideW or 200) or (isRail and 62 or 0)) * s
+            local font = Enum.Font[d.Font] or Enum.Font.BuilderSans
+            local hhPx = (d.HeaderStyle == "Compact" and 44 or (d.HeaderStyle == "Tall" and 70 or 56)) * s
 
+            local m = new("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0),
+                Position = UDim2.new(0.5, 0, 0, 0),
+                Size = UDim2.fromOffset(pw, ph),
+                BackgroundColor3 = d.Background or Theme.Background,
+                BorderSizePixel = 0,
+                Parent = holder,
+            })
+            corner(m, math.max(1, (d.WinRadius or 6) * s))
+            new("UIStroke", {
+                Thickness = math.max(0.7, (d.WinEdgeThick or 1) * s),
+                Transparency = d.WinEdgeTrans or 0.08,
+                Color = d.Border or Theme.Border,
+                Parent = m,
+            })
 
-    -- Category cards
+            local asset = normalizeAsset(d.BackgroundImage or "")
+            if asset ~= "" then
+                new("ImageLabel", {
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Image = asset,
+                    ImageTransparency = tonumber(d.BackgroundImageTransparency) or 0.15,
+                    ScaleType = Enum.ScaleType[d.BackgroundScale or "Crop"] or Enum.ScaleType.Crop,
+                    ZIndex = 0,
+                    Parent = m,
+                })
+            end
+            if d.BackdropStyle ~= "None" then
+                local strength = math.clamp(tonumber(d.BackdropStrength or 0.08), 0, 0.6)
+                local pg = new("UIGradient", {
+                    Rotation = (d.BackdropStyle == "Aurora") and 135
+                        or ((d.BackdropStyle == "Sunset") and 45 or 90),
+                    Transparency = NumberSequence.new({
+                        NumberSequenceKeypoint.new(0, 1 - strength),
+                        NumberSequenceKeypoint.new(1, 1),
+                    }),
+                    Parent = m,
+                })
+                if d.BackdropStyle == "Aurora" or d.BackdropStyle == "Sunset" then
+                    pg.Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, d.Accent or Theme.Accent),
+                        ColorSequenceKeypoint.new(1, (d.BackdropStyle == "Aurora")
+                            and Theme.Success or Theme.Risk),
+                    })
+                end
+            end
+
+            local function selectPreviewTab(i)
+                project.SelectedTab = i
+                project.SelectedGroup = 1
+                project.SelectedControl = 1
+                refreshPreview()
+                if refreshPages then refreshPages() end
+            end
+
+            if isSide or isRail then
+                local sb = new("Frame", {
+                    Size = UDim2.new(0, sw, 1, 0),
+                    BackgroundColor3 = d.Sidebar or Theme.Sidebar,
+                    BackgroundTransparency = d.WindowOpacity or 0,
+                    BorderSizePixel = 0,
+                    Parent = m,
+                })
+                new("Frame", {
+                    Size = UDim2.new(0, 1, 1, 0),
+                    Position = UDim2.new(1, -1, 0, 0),
+                    BackgroundColor3 = d.Border or Theme.Border,
+                    BackgroundTransparency = 0.25,
+                    BorderSizePixel = 0,
+                    Parent = sb,
+                })
+                if d.ShowBrand ~= false then
+                    local badge = new("Frame", {
+                        Size = UDim2.fromOffset(math.max(10, 24 * s), math.max(10, 24 * s)),
+                        Position = UDim2.fromOffset(8 * s, 9 * s),
+                        BackgroundColor3 = Util.lerpColor(d.Background or Theme.Background, d.Accent or Theme.Accent, 0.22),
+                        BorderSizePixel = 0,
+                        Parent = sb,
+                    })
+                    corner(badge, math.max(2, 4 * (d.CornerScale or 1) * s))
+                    pvText(badge, "H", d.Accent or Theme.Accent, UDim2.fromScale(1, 1),
+                        UDim2.new(), math.max(6, math.floor(11 * (d.TextScale or 1) * s + 0.5)), Library.FontBold).TextXAlignment = Enum.TextXAlignment.Center
+                end
+                for i, td in ipairs(project.Tabs or {}) do
+                    if i > 6 then break end
+                    local active = (i == project.SelectedTab)
+                    local ny = 50 * s + (i - 1) * ((d.TabHeight or 36) + (d.TabGap or 2)) * s
+                    local item = new("TextButton", {
+                        Size = UDim2.new(1, -10 * s, 0, (d.TabHeight or 36) * s),
+                        Position = UDim2.fromOffset(5 * s, ny),
+                        BackgroundColor3 = active and Util.lerpColor(d.Background or Theme.Background, d.Accent or Theme.Accent, 0.20) or (d.Sidebar or Theme.Sidebar),
+                        BackgroundTransparency = active and 0 or 1,
+                        BorderSizePixel = 0, Text = "", AutoButtonColor = false, Parent = sb,
+                    })
+                    corner(item, (d.TabRadius or 4) * s)
+                    if active and d.NavStyle == "Accent bar" then
+                        local bar = new("Frame", {
+                            Size = UDim2.new(0, math.max(1, 3 * s), 0, 14 * s),
+                            Position = UDim2.fromOffset(0, ((d.TabHeight or 36) * s - 14 * s) / 2),
+                            BackgroundColor3 = d.Accent or Theme.Accent, BorderSizePixel = 0, Parent = item,
+                        })
+                        corner(bar, 1)
+                    elseif active and d.NavStyle == "Underline" then
+                        new("Frame", {
+                            Size = UDim2.new(1, -8 * s, 0, math.max(1, 2 * s)),
+                            Position = UDim2.new(0, 4 * s, 1, -2 * s),
+                            BackgroundColor3 = d.Accent or Theme.Accent, BorderSizePixel = 0, Parent = item,
+                        })
+                    end
+                    if d.ShowIcons ~= false then
+                        local dot = new("Frame", {
+                            Size = UDim2.fromOffset(5 * s, 5 * s),
+                            Position = UDim2.fromOffset(8 * s, ((d.TabHeight or 36) * s - 5 * s) / 2),
+                            BackgroundColor3 = active and (d.Accent or Theme.Accent) or (d.Text or Theme.Text),
+                            BackgroundTransparency = active and 0 or 0.5,
+                            BorderSizePixel = 0, Parent = item,
+                        })
+                        corner(dot, 999)
+                    end
+                    if not isRail then
+                        pvText(item, td.Name or "Tab", d.Text or Theme.Text,
+                            UDim2.new(1, -24 * s, 1, 0), UDim2.fromOffset(18 * s, 0),
+                            math.max(5, math.floor(9 * (d.TextScale or 1) * s + 0.5)), font).TextTransparency = active and 0 or 0.4
+                    end
+                    item.MouseButton1Click:Connect(function() selectPreviewTab(i) end)
+                end
+            end
+
+            local header = new("Frame", {
+                Size = UDim2.new(1, -sw, 0, hhPx),
+                Position = UDim2.fromOffset(sw, 0),
+                BackgroundTransparency = 1, Parent = m,
+            })
+            local activeTd = selectedTabData()
+            pvText(header, d.Title or project.Name or "My UI", d.Text or Theme.Text,
+                UDim2.new(1, -42 * s, 0, 14 * s), UDim2.fromOffset(12 * s, 6 * s),
+                math.max(6, math.floor(12 * (d.TextScale or 1) * s + 0.5)), Library.FontBold)
+            if d.ShowBreadcrumb ~= false and d.HeaderStyle ~= "Compact" then
+                pvText(header, d.Uppercase and string.upper(activeTd and activeTd.Name or "") or (activeTd and activeTd.Name or ""),
+                    d.Text or Theme.Text, UDim2.new(1, -42 * s, 0, 9 * s),
+                    UDim2.fromOffset(12 * s, hhPx - 13 * s),
+                    math.max(4, math.floor(7 * (d.TextScale or 1) * s + 0.5)), font).TextTransparency = 0.5
+            end
+            if d.ShowHeaderRule ~= false then
+                new("Frame", {
+                    Size = UDim2.new(1, -16 * s, 0, 1),
+                    Position = UDim2.fromOffset(sw + 8 * s, hhPx),
+                    BackgroundColor3 = d.Border or Theme.Border, BackgroundTransparency = 0.35,
+                    BorderSizePixel = 0, Parent = m,
+                })
+            end
+
+            local contentTop = hhPx
+            if isTop or isDock then
+                local navHost = isTop
+                    and new("Frame", { Size = UDim2.new(1, -24 * s, 0, 30 * s), Position = UDim2.fromOffset(sw + 12 * s, hhPx + 4 * s), BackgroundTransparency = 1, Parent = m })
+                    or new("Frame", {
+                        AnchorPoint = Vector2.new(0.5, 0),
+                        Size = UDim2.new(0.8, 0, 0, (d.RoundedDock ~= false and 32 or (d.TabHeight or 36)) * s),
+                        Position = UDim2.new(0.5, 0, 0, hhPx + 4 * s),
+                        BackgroundColor3 = d.Card or Theme.Card, BackgroundTransparency = d.Opacity or 0,
+                        BorderSizePixel = 0, Parent = m,
+                    })
+                if isDock then
+                    corner(navHost, d.RoundedDock ~= false and 999 or (d.TabRadius or 4) * s)
+                    new("UIStroke", { Thickness = 0.8, Transparency = 0.35, Color = d.Border or Theme.Border, Parent = navHost })
+                end
+                contentTop = hhPx + 40 * s
+                local tabs = project.Tabs or {}
+                local count = math.max(1, #tabs)
+                local cellW = (pw - sw - 30 * s) / count
+                for i, td in ipairs(tabs) do
+                    local active = (i == project.SelectedTab)
+                    local btn = new("TextButton", {
+                        Size = UDim2.fromOffset(cellW - 4 * s, 24 * s),
+                        Position = UDim2.fromOffset((i - 1) * cellW + 2 * s, 3 * s),
+                        BackgroundColor3 = active and Util.lerpColor(d.Background or Theme.Background, d.Accent or Theme.Accent, 0.20) or (d.Card or Theme.Card),
+                        BackgroundTransparency = active and 0 or 1,
+                        BorderSizePixel = 0, Text = "", AutoButtonColor = false, Parent = navHost,
+                    })
+                    corner(btn, (d.TabRadius or 4) * s)
+                    pvText(btn, td.Name or "Tab", d.Text or Theme.Text,
+                        UDim2.new(1, -8 * s, 1, 0), UDim2.fromOffset(6 * s, 0),
+                        math.max(4, math.floor(7 * (d.TextScale or 1) * s + 0.5)), font).TextTransparency = active and 0 or 0.45
+                    btn.MouseButton1Click:Connect(function() selectPreviewTab(i) end)
+                end
+            end
+
+            -- Real groups and controls of the selected tab
+            local groups = (activeTd and activeTd.Groups) or {}
+            local gap = 8 * s
+            local avail = pw - sw - 24 * s
+            local cw = (avail - gap) / 2
+            local ch = math.max(60 * s, ph - contentTop - 10 * s)
+            local cardTrans = d.CardStyle == "Glass" and math.max(d.Opacity or 0, 0.22) or (d.Opacity or 0)
+            local leftCards, rightCards = {}, {}
+            for _, gd in ipairs(groups) do
+                if gd.Side == "Right" then table.insert(rightCards, gd) else table.insert(leftCards, gd) end
+            end
+            for sideIdx, list in ipairs({ leftCards, rightCards }) do
+                local stackY = contentTop + 6 * s
+                for _, gd in ipairs(list) do
+                    local cardH = math.min(ch - stackY + contentTop + 6 * s, 42 * s + 14 * s + #gd.Controls * 22 * s * (d.SpacingScale or 1))
+                    if cardH < 40 * s then break end
+                    local card = new("Frame", {
+                        Size = UDim2.fromOffset(cw, cardH),
+                        Position = UDim2.fromOffset(sw + 12 * s + (sideIdx - 1) * (cw + gap), stackY),
+                        BackgroundColor3 = d.Card or Theme.Card, BackgroundTransparency = cardTrans,
+                        BorderSizePixel = 0, Parent = m,
+                    })
+                    corner(card, math.max(1, (d.CardRadius or 5) * s))
+                    if d.CardBorders ~= false then
+                        new("UIStroke", {
+                            Thickness = math.max(0.7, (d.CardEdgeThick or 1) * s),
+                            Transparency = d.CardStyle == "Outlined" and 0.06 or (d.CardEdgeTrans or 0.22),
+                            Color = d.Border or Theme.Border, Parent = card,
+                        })
+                    end
+                    local hdrH = (d.CardHeaderH or 42) * s
+                    pvText(card, d.Uppercase and string.upper(gd.Name or "Group") or (gd.Name or "Group"),
+                        d.Text or Theme.Text, UDim2.new(1, -14 * s, 0, hdrH - 4 * s),
+                        UDim2.fromOffset(8 * s, 2 * s),
+                        math.max(5, math.floor(9 * (d.TextScale or 1) * s + 0.5)), Library.FontBold)
+                    if d.CardDividers ~= false then
+                        new("Frame", {
+                            Size = UDim2.new(1, -12 * s, 0, 1), Position = UDim2.fromOffset(6 * s, hdrH),
+                            BackgroundColor3 = d.Border or Theme.Border, BackgroundTransparency = 0.35,
+                            BorderSizePixel = 0, Parent = card,
+                        })
+                    end
+                    local ry = hdrH + 7 * s
+                    local rowStep = 20 * s * (d.SpacingScale or 1)
+                    for ci, cd in ipairs(gd.Controls or {}) do
+                        if ci > 6 then break end
+                        local y = ry + (ci - 1) * rowStep
+                        local kind = cd.Kind or "Toggle"
+                        local label = cd.Text or cd.Idx or kind
+                        local fsz = math.max(4, math.floor(8 * (d.TextScale or 1) * s + 0.5))
+                        if kind == "Divider" then
+                            new("Frame", {
+                                Size = UDim2.new(1, -16 * s, 0, 1), Position = UDim2.fromOffset(8 * s, y + 6 * s),
+                                BackgroundColor3 = d.Border or Theme.Border, BackgroundTransparency = 0.4,
+                                BorderSizePixel = 0, Parent = card,
+                            })
+                        elseif kind == "Button" then
+                            local bf = new("Frame", {
+                                Size = UDim2.new(1, -16 * s, 0, 15 * s), Position = UDim2.fromOffset(8 * s, y),
+                                BackgroundColor3 = d.Field or Theme.Field,
+                                BackgroundTransparency = d.ButtonStyle == "Ghost" and 0.9 or 0,
+                                BorderSizePixel = 0, Parent = card,
+                            })
+                            corner(bf, math.max(1, (d.ControlRadius or 4) * s))
+                            new("UIStroke", { Thickness = 0.7, Transparency = d.ControlEdgeTrans or 0.4, Color = d.Border or Theme.Border, Parent = bf })
+                            pvText(bf, label, cd.Risky and Theme.Risk or (d.Text or Theme.Text),
+                                UDim2.new(1, -10 * s, 1, 0), UDim2.fromOffset(6 * s, 0), fsz, font)
+                        else
+                            pvText(card, label, d.Text or Theme.Text,
+                                UDim2.new(0.58, 0, 0, 12 * s), UDim2.fromOffset(8 * s, y), fsz, font)
+                            if kind == "Toggle" then
+                                local tw, th = math.max(12, 26 * s), math.max(8, 13 * s)
+                                local tr = new("Frame", {
+                                    Size = UDim2.fromOffset(tw, th),
+                                    Position = UDim2.new(1, -(tw + 8 * s), 0, y + (12 * s - th) / 2),
+                                    BackgroundColor3 = cd.Default and (d.Accent or Theme.Accent) or Theme.ToggleOff,
+                                    BackgroundTransparency = d.ToggleStyle == "Outline" and 0.9 or 0,
+                                    BorderSizePixel = 0, Parent = card,
+                                })
+                                corner(tr, d.ToggleStyle == "Pill" and th / 2 or math.max(1, 3 * (d.CornerScale or 1) * s))
+                                local knob = new("Frame", {
+                                    Size = UDim2.fromOffset(th - 4 * s, th - 4 * s),
+                                    Position = cd.Default and UDim2.new(1, -(th - 2 * s), 0.5, 0) or UDim2.fromOffset(2 * s, 2 * s),
+                                    AnchorPoint = cd.Default and Vector2.new(1, 0.5) or Vector2.new(0, 0),
+                                    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = tr,
+                                })
+                                corner(knob, 999)
+                            elseif kind == "Slider" then
+                                local st = math.max(2, (d.SliderThick or 6) * s)
+                                local strack = new("Frame", {
+                                    Size = UDim2.new(1, -16 * s, 0, st), Position = UDim2.fromOffset(8 * s, y + 13 * s),
+                                    BackgroundColor3 = d.Border or Theme.Border, BorderSizePixel = 0, Parent = card,
+                                })
+                                corner(strack, st / 2)
+                                local span = math.max((cd.Max or 100) - (cd.Min or 0), 1)
+                                local frac = math.clamp(((cd.Default or cd.Min or 0) - (cd.Min or 0)) / span, 0, 1)
+                                local fill = new("Frame", {
+                                    Size = UDim2.new(frac, 0, 1, 0), BackgroundColor3 = d.Accent or Theme.Accent,
+                                    BorderSizePixel = 0, Parent = strack,
+                                })
+                                corner(fill, st / 2)
+                            elseif kind == "ColorPicker" then
+                                local sw2 = new("Frame", {
+                                    Size = UDim2.fromOffset(14 * s, 14 * s),
+                                    Position = UDim2.new(1, -16 * s, 0, y - s),
+                                    BackgroundColor3 = typeof(cd.Default) == "Color3" and cd.Default or (d.Accent or Theme.Accent),
+                                    BorderSizePixel = 0, Parent = card,
+                                })
+                                corner(sw2, 999)
+                            else
+                                local field = new("Frame", {
+                                    Size = UDim2.new(0.38, 0, 0, 12 * s),
+                                    Position = UDim2.new(0.6, 0, 0, y),
+                                    BackgroundColor3 = d.Field or Theme.Field,
+                                    BackgroundTransparency = d.ButtonStyle == "Ghost" and 0.9 or 0,
+                                    BorderSizePixel = 0, Parent = card,
+                                })
+                                corner(field, math.max(1, (d.ControlRadius or 4) * s))
+                                local txt = kind == "Dropdown" and tostring((cd.Values or {})[1] or "None")
+                                    or (kind == "KeyPicker" and ("[" .. tostring(cd.Default or "None") .. "]")
+                                    or (kind == "Input" and tostring(cd.Default or "")) or kind)
+                                pvText(field, txt, d.Text or Theme.Text,
+                                    UDim2.new(1, -8 * s, 1, 0), UDim2.fromOffset(4 * s, 0), fsz, font)
+                            end
+                        end
+                    end
+                    stackY = stackY + cardH + 8 * s
+                end
+            end
+        end)
+        if not ok and not refreshPreview._errored then
+            refreshPreview._errored = true
+            self:Notify("Preview error: " .. tostring(err), 6, "error")
+        end
+    end
+
     -- ------------------------------------------------------------
+    -- Design mode
+    -- ------------------------------------------------------------
+    local looks = addCard("Design", "Left", "Quick looks", "diamond")
+    controls.Preset = looks:AddDropdown("BldPreset", {
+        Text = "Preset", Values = presetOptions, Default = project.Preset,
+        Callback = function(v) applyPresetToProject(v) end,
+    })
+    for i, r in ipairs(recipes) do
+        local b = looks:AddButton({ Text = r.Name, Func = function() applyPresetToProject(r.Preset) end })
+        b.Button.LayoutOrder = i + 1
+    end
+
+    local shell = addCard("Design", "Left", "Shell & size", "sliders")
+    for _, sp in ipairs({
+        { "Layout", "BldLayout", layouts },
+        { "Header style", "BldHeader", headers },
+        { "Font", "BldFont", fonts },
+    }) do
+        controls[sp[1]] = shell:AddDropdown(sp[2], {
+            Text = sp[1], Values = sp[3], Default = project[sp[1]],
+            Callback = function(v) project[sp[1]] = v refreshPreview() markDirty() end,
+        })
+    end
     local vpLim = viewport()
     local maxW = math.max(560, math.floor(vpLim.X - 24))
     local maxH = math.max(400, math.floor(vpLim.Y - 24))
-
-    -- Shell
-    local sh = addCard("Shell", "Layout", "diamond", 3)
-    controls.Layout = sh:AddDropdown("EditLayout", {
-        Text = "Layout", Values = layouts, Default = draft.Layout,
-        Callback = function(v) draft.Layout = v refreshPreview() markDirty() end,
-    })
-    controls.HeaderStyle = sh:AddDropdown("EditHeaderStyle", {
-        Text = "Header style", Values = headers, Default = draft.HeaderStyle,
-        Callback = function(v) draft.HeaderStyle = v refreshPreview() markDirty() end,
-    })
-    controls.HeaderAlign = sh:AddDropdown("EditHeaderAlign", {
-        Text = "Header align", Values = { "Left", "Center" }, Default = draft.HeaderAlign,
-        Callback = function(v) draft.HeaderAlign = v refreshPreview() markDirty() end,
-    })
-    local sz = addCard("Shell", "Size", "sliders", 3)
-    controls.Width = sz:AddSlider("EditWidth", {
-        Text = "Width", Min = 560, Max = maxW, Default = math.min(draft.Width, maxW), Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.Width = v refreshPreview() markDirty() end,
-    })
-    controls.Height = sz:AddSlider("EditHeight", {
-        Text = "Height", Min = 400, Max = maxH, Default = math.min(draft.Height, maxH), Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.Height = v refreshPreview() markDirty() end,
-    })
-    controls.SideW = sz:AddSlider("EditSideW", {
-        Text = "Sidebar width", Min = 140, Max = 280, Default = draft.SideW, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.SideW = v refreshPreview() markDirty() end,
-    })
-    controls.WindowOpacity = sz:AddSlider("EditWinOpacity", {
-        Text = "Window opacity", Min = 0, Max = 0.6, Default = draft.WindowOpacity, Rounding = 2,
-        Callback = function(v) draft.WindowOpacity = v refreshPreview() markDirty() end,
-    })
-    local we = addCard("Shell", "Window edges", "sliders", 3)
-    controls.WinRadius = we:AddSlider("EditWinRadius", {
-        Text = "Window corner", Min = 0, Max = 16, Default = draft.WinRadius, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.WinRadius = v refreshPreview() markDirty() end,
-    })
-    controls.WinEdgeThick = we:AddSlider("EditWinThick", {
-        Text = "Window border", Min = 1, Max = 3, Default = draft.WinEdgeThick, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.WinEdgeThick = v refreshPreview() markDirty() end,
-    })
-    controls.WinEdgeTrans = we:AddSlider("EditWinTrans", {
-        Text = "Border visibility", Min = 0, Max = 0.8, Default = draft.WinEdgeTrans, Rounding = 2,
-        Callback = function(v) draft.WinEdgeTrans = v refreshPreview() markDirty() end,
-    })
-    controls.RoundedDock = we:AddToggle("EditRoundedDock", {
-        Text = "Pill dock", Default = draft.RoundedDock,
-        Callback = function(v) draft.RoundedDock = v refreshPreview() markDirty() end,
-    })
-
-    -- Colours
-    local th = addCard("Colours", "Palette", "eye", 2)
-    controls.Preset = th:AddDropdown("EditPreset", {
-        Text = "Preset", Values = presets, Default = draft.Preset,
-        Callback = function(name)
-            local p = Presets[name]
-            if p then
-                for k, v in pairs(p) do
-                    if draft[k] ~= nil then draft[k] = v end
-                end
-                local st = PresetStyles[name]
-                if st then
-                    for k, v in pairs(st) do
-                        if draft[k] ~= nil then draft[k] = v end
-                    end
-                end
-                draft.Preset = name
-                syncControls()
-            end
-            refreshPreview()
-            markDirty()
-        end,
-    })
-    for _, spec in ipairs({
-        { "Background", "EditBg" }, { "Sidebar", "EditSidebar" }, { "Card", "EditCard" },
-        { "Border", "EditBorder" }, { "Accent", "EditAccent" }, { "Text", "EditText" },
-        { "Field", "EditField" },
+    for _, sp in ipairs({
+        { "Width", "BldWidth", 560, maxW, "px" },
+        { "Height", "BldHeight", 400, maxH, "px" },
+        { "Sidebar width", "BldSideW", 140, 280, "px" },
+        { "Window corner", "BldWinRadius", 0, 20, "px" },
+        { "Window border", "BldWinEdge", 1, 3, "px" },
     }) do
-        local key, flag = spec[1], spec[2]
-        controls[key] = th:AddColorPicker(flag, {
-            Text = key, Default = draft[key],
+        controls[sp[1]] = shell:AddSlider(sp[2], {
+            Text = sp[1], Min = sp[3], Max = sp[4],
+            Default = math.clamp(project[sp[1]] or sp[3], sp[3], sp[4]),
+            Rounding = 0, Suffix = sp[5],
+            Callback = function(v) project[sp[1]] = v refreshPreview() markDirty() end,
+        })
+    end
+
+    local back = addCard("Design", "Left", "Backdrop & asset", "eye")
+    controls.BackdropStyle = back:AddDropdown("BldBackdrop", {
+        Text = "Backdrop", Values = backdropStyles, Default = project.BackdropStyle,
+        Callback = function(v) project.BackdropStyle = v refreshPreview() markDirty() end,
+    })
+    controls.BackdropStrength = back:AddSlider("BldStrength", {
+        Text = "Tint strength", Min = 0, Max = 0.6, Default = project.BackdropStrength, Rounding = 2,
+        Callback = function(v) project.BackdropStrength = v refreshPreview() markDirty() end,
+    })
+    controls.BackgroundImage = back:AddInput("BldAsset", {
+        Text = "Background asset ID", Default = tostring(project.BackgroundImage or ""),
+        Placeholder = "rbxassetid://123456789",
+        Callback = function(v) project.BackgroundImage = tostring(v) refreshPreview() markDirty() end,
+    })
+    controls.BackgroundImageTransparency = back:AddSlider("BldAssetFade", {
+        Text = "Image fade", Min = 0, Max = 1, Default = project.BackgroundImageTransparency, Rounding = 2,
+        Callback = function(v) project.BackgroundImageTransparency = v refreshPreview() markDirty() end,
+    })
+    controls.BackgroundScale = back:AddDropdown("BldAssetFit", {
+        Text = "Image fit", Values = scaleTypes, Default = project.BackgroundScale,
+        Callback = function(v) project.BackgroundScale = v refreshPreview() markDirty() end,
+    })
+    back:AddLabel("Paste an image ID or rbxassetid:// link; press Enter to apply.", { Color = "TextMuted", Wrap = true })
+
+    local palette = addCard("Design", "Right", "Palette", "eye")
+    for _, spec in ipairs({
+        { "Background", "BldBg" }, { "Sidebar", "BldSidebar" }, { "Card", "BldCard" },
+        { "Border", "BldBorder" }, { "Accent", "BldAccent" }, { "Text", "BldText" },
+        { "Field", "BldField" },
+    }) do
+        controls[spec[1]] = palette:AddColorPicker(spec[2], {
+            Text = spec[1], Default = project[spec[1]],
             Callback = function(c)
-                draft[key] = c
-                draft.Preset = "Custom"
+                project[spec[1]] = c
+                project.Preset = "Custom"
                 if controls.Preset then controls.Preset:SetValue("Custom", true) end
                 refreshPreview()
                 markDirty()
@@ -5012,177 +4924,563 @@ function Library:BuildCustomizeSection(target)
         })
     end
 
-    -- Edges
-    local ge = addCard("Edges", "Groupbox edges", "sliders", 3)
+    local comps = addCard("Design", "Right", "Component styles", "diamond")
     for _, sp in ipairs({
-        { "CardRadius", "EditCardRadius", "Groupbox corner", 0, 14, "px" },
-        { "CardEdgeThick", "EditCardThick", "Groupbox border", 1, 3, "px" },
-        { "CardEdgeTrans", "EditCardTrans", "Border fade", 0, 0.9, "" },
-        { "CardHeaderH", "EditCardHeader", "Header height", 34, 56, "px" },
-        { "CardDividers", "EditCardDividers", "Dividers", nil, nil, nil },
+        { "CardStyle", "BldCardStyle", cardStyles },
+        { "ToggleStyle", "BldToggleStyle", toggleStyles },
+        { "ButtonStyle", "BldBtnStyle", buttonStyles },
+        { "NavStyle", "BldNavStyle", navStyles },
+        { "HeaderAlign", "BldHeaderAlign", { "Left", "Center" } },
     }) do
-        local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
-        if mn then
-            controls[key] = ge:AddSlider(flag, {
-                Text = label, Min = mn, Max = mx, Default = draft[key],
-                Rounding = mx > 20 and 0 or 2, Suffix = suf,
-                Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
-            })
-        else
-            controls[key] = ge:AddToggle(flag, {
-                Text = label, Default = draft[key],
-                Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
-            })
+        controls[sp[1]] = comps:AddDropdown(sp[2], {
+            Text = sp[1]:gsub("Style", ""), Values = sp[3], Default = project[sp[1]],
+            Callback = function(v) project[sp[1]] = v refreshPreview() markDirty() end,
+        })
+    end
+    controls.Uppercase = comps:AddToggle("BldUppercase", {
+        Text = "Uppercase labels", Default = project.Uppercase,
+        Callback = function(v) project.Uppercase = v refreshPreview() markDirty() end,
+    })
+
+    local fine = addCard("Design", "Right", "Fine tuning", "sliders")
+    for _, sp in ipairs({
+        { "SpacingScale", "BldSpacing", 0.6, 1.6, "x" },
+        { "TextScale", "BldTextSize", 0.8, 1.3, "x" },
+        { "Opacity", "BldOpacity", 0, 0.5, "" },
+        { "WindowOpacity", "BldWindowOpacity", 0, 0.6, "" },
+        { "CardRadius", "BldCardRadius", 0, 16, "px" },
+        { "ControlRadius", "BldCtrlRadius", 0, 12, "px" },
+        { "ScrollThickness", "BldScroll", 1, 8, "px" },
+    }) do
+        controls[sp[1]] = fine:AddSlider(sp[2], {
+            Text = sp[1]:gsub("Scale", ""), Min = sp[3], Max = sp[4],
+            Default = project[sp[1]] or sp[3], Rounding = sp[4] > 20 and 0 or 2, Suffix = sp[5],
+            Callback = function(v) project[sp[1]] = v refreshPreview() markDirty() end,
+        })
+    end
+
+    local vis = addCard("Design", "Right", "Visibility", "dot")
+    for _, sp in ipairs({
+        { "ShowBrand", "BldBrand", "Brand block" },
+        { "ShowNavCaption", "BldNavCaption", "Nav caption" },
+        { "ShowHeaderRule", "BldHeaderRule", "Header divider" },
+        { "ShowBreadcrumb", "BldBreadcrumb", "Breadcrumb" },
+        { "ShowWinButtons", "BldWinBtns", "Window buttons" },
+        { "ShowIcons", "BldIcons", "Nav icons" },
+        { "ShowStatus", "BldStatus", "Status footer" },
+        { "ShowHint", "BldHint", "Toggle key hint" },
+        { "CardBorders", "BldCardBorders", "Card borders" },
+        { "CardDividers", "BldDividers", "Card dividers" },
+        { "TooltipsEnabled", "BldTooltips", "Tooltips" },
+        { "RowHoverEnabled", "BldHover", "Row hover" },
+    }) do
+        controls[sp[1]] = vis:AddToggle(sp[2], {
+            Text = sp[3], Default = project[sp[1]],
+            Callback = function(v) project[sp[1]] = v refreshPreview() markDirty() end,
+        })
+    end
+
+    -- ------------------------------------------------------------
+    -- Pages mode: build tabs, groupboxes and controls
+    -- ------------------------------------------------------------
+    local tabListCard = addCard("Pages", "Left", "Tabs", "people")
+    local tabListHolder = new("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = 10,
+        Parent = tabListCard.Body,
+    })
+    vlist(tabListHolder, 6)
+    local addTabBtn = tabListCard:AddButton({ Text = "+ Add tab", Func = function()
+        local n = #project.Tabs + 1
+        table.insert(project.Tabs, { Name = "Tab " .. n, Icon = "diamond", Subtitle = "Page " .. n, Groups = {} })
+        project.SelectedTab = n
+        project.SelectedGroup = 1
+        project.SelectedControl = 1
+        refreshPages()
+        refreshPreview()
+        markDirty()
+    end })
+    addTabBtn.Button.LayoutOrder = 20
+    local tabNameBox = tabListCard:AddInput("BldTabName", { Text = "Selected tab name", Default = "", Placeholder = "name" })
+    local tabSubBox = tabListCard:AddInput("BldTabSub", { Text = "Breadcrumb", Default = "", Placeholder = "subtitle" })
+    tabListCard:AddButton({
+        Text = "Update tab",
+        Func = function()
+            local td = selectedTabData()
+            if not td then return end
+            td.Name = tostring(tabNameBox.Value)
+            if td.Name == "" then td.Name = "Tab" end
+            td.Subtitle = tostring(tabSubBox.Value)
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+    tabListCard:AddButton({
+        Text = "Delete selected tab", Risky = true,
+        Func = function()
+            if #project.Tabs <= 1 then
+                self:Notify("Keep at least one tab", 2, "warning")
+                return
+            end
+            table.remove(project.Tabs, project.SelectedTab)
+            project.SelectedTab = math.clamp(project.SelectedTab, 1, #project.Tabs)
+            project.SelectedGroup = 1
+            project.SelectedControl = 1
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+    tabListCard:AddLabel("Click a tab to edit its groups, or add a new page.", { Color = "TextMuted", Wrap = true })
+
+    local groupCard = addCard("Pages", "Right", "Groups", "sliders")
+    groupCard:AddButton({ Text = "+ Left groupbox", Func = function()
+        local td = selectedTabData()
+        if not td then return end
+        local n = #td.Groups + 1
+        table.insert(td.Groups, { Name = "Group " .. n, Icon = "sliders", Side = "Left", Controls = {} })
+        project.SelectedGroup = n
+        project.SelectedControl = 1
+        refreshPages()
+        refreshPreview()
+        markDirty()
+    end })
+    groupCard:AddButton({ Text = "+ Right groupbox", Func = function()
+        local td = selectedTabData()
+        if not td then return end
+        local n = #td.Groups + 1
+        table.insert(td.Groups, { Name = "Group " .. n, Icon = "sliders", Side = "Right", Controls = {} })
+        project.SelectedGroup = n
+        project.SelectedControl = 1
+        refreshPages()
+        refreshPreview()
+        markDirty()
+    end })
+    local groupNameBox = groupCard:AddInput("BldGroupName", { Text = "Selected group name", Default = "", Placeholder = "name" })
+    groupCard:AddButton({
+        Text = "Update group",
+        Func = function()
+            local gd = selectedGroupData()
+            if not gd then return end
+            gd.Name = tostring(groupNameBox.Value)
+            if gd.Name == "" then gd.Name = "Group" end
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+    local groupListHolder = new("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = 30,
+        Parent = groupCard.Body,
+    })
+    vlist(groupListHolder, 6)
+    groupCard:AddButton({
+        Text = "Delete selected group", Risky = true,
+        Func = function()
+            local td = selectedTabData()
+            if not td or #td.Groups == 0 then return end
+            table.remove(td.Groups, project.SelectedGroup)
+            project.SelectedGroup = math.clamp(project.SelectedGroup, 1, math.max(1, #td.Groups))
+            project.SelectedControl = 1
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+
+    local ctrlCard = addCard("Pages", "Right", "Controls", "bolt")
+    local kindDropdown = ctrlCard:AddDropdown("BldCtrlKind", {
+        Text = "Control type", Values = ControlKinds, Default = "Toggle",
+    })
+    ctrlCard:AddButton({
+        Text = "+ Add control",
+        Func = function()
+            local gd = selectedGroupData()
+            if not gd then
+                self:Notify("Add a groupbox first", 2, "warning")
+                return
+            end
+            local kind = kindDropdown.Value or "Toggle"
+            local cd = {}
+            for k, v in pairs(ControlDefaults[kind] or {}) do cd[k] = v end
+            cd.Kind = kind
+            cd.Idx = (gd.Name or "Ctrl"):gsub("%W", "") .. "_" .. tostring(#gd.Controls + 1) .. "_" .. kind
+            table.insert(gd.Controls, cd)
+            project.SelectedControl = #gd.Controls
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+    local ctrlNameBox = ctrlCard:AddInput("BldCtrlText", { Text = "Control label", Default = "", Placeholder = "Label" })
+    local ctrlIdxBox = ctrlCard:AddInput("BldCtrlIdx", { Text = "Flag / index", Default = "", Placeholder = "Enabled" })
+    local ctrlDefaultBox = ctrlCard:AddInput("BldCtrlDefault", { Text = "Default value", Default = "", Placeholder = "true / number / text" })
+    local ctrlMinBox = ctrlCard:AddInput("BldCtrlMin", { Text = "Min (slider)", Default = "0", Numeric = true })
+    local ctrlMaxBox = ctrlCard:AddInput("BldCtrlMax", { Text = "Max (slider)", Default = "100", Numeric = true })
+    local ctrlValuesBox = ctrlCard:AddInput("BldCtrlValues", { Text = "Values (comma list)", Default = "", Placeholder = "One, Two, Three" })
+    local ctrlRiskyBox = ctrlCard:AddToggle("BldCtrlRisky", { Text = "Risky button", Default = false })
+    ctrlCard:AddButton({
+        Text = "Update control",
+        Func = function()
+            local gd, cd = selectedGroupData(), selectedControlData()
+            if not gd or not cd then return end
+            local t = tostring(ctrlNameBox.Value)
+            if t ~= "" then cd.Text = t end
+            local idx = tostring(ctrlIdxBox.Value)
+            if idx ~= "" then cd.Idx = idx end
+            local dv = tostring(ctrlDefaultBox.Value)
+            if dv ~= "" then
+                if cd.Kind == "Toggle" then cd.Default = (dv:lower() == "true" or dv == "1")
+                elseif cd.Kind == "Slider" then cd.Default = tonumber(dv) or cd.Default
+                elseif cd.Kind == "ColorPicker" then
+                    local r, g, b = dv:match("(%d+)%s*,%s*(%d+)%s*,%s*(%d+)")
+                    if r then cd.Default = Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b)) end
+                else cd.Default = dv end
+            end
+            if cd.Kind == "Slider" then
+                cd.Min = tonumber(ctrlMinBox.Value) or 0
+                cd.Max = tonumber(ctrlMaxBox.Value) or 100
+            elseif cd.Kind == "Dropdown" then
+                local vals = {}
+                for part in tostring(ctrlValuesBox.Value):gmatch("[^,]+") do
+                    local trimmed = part:match("^%s*(.-)%s*$")
+                    if trimmed ~= "" then table.insert(vals, trimmed) end
+                end
+                if #vals > 0 then cd.Values = vals end
+            elseif cd.Kind == "Button" then
+                cd.Risky = ctrlRiskyBox.Value
+            end
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+    local ctrlListHolder = new("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = 35,
+        Parent = ctrlCard.Body,
+    })
+    vlist(ctrlListHolder, 6)
+    ctrlCard:AddButton({
+        Text = "Delete selected control", Risky = true,
+        Func = function()
+            local gd = selectedGroupData()
+            if not gd or #gd.Controls == 0 then return end
+            table.remove(gd.Controls, project.SelectedControl)
+            project.SelectedControl = math.clamp(project.SelectedControl, 1, math.max(1, #gd.Controls))
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+
+    local function clearList(frame)
+        for _, c in ipairs(frame:GetChildren()) do
+            if c:IsA("Frame") then c:Destroy() end
         end
     end
-    local te = addCard("Edges", "Tab & control edges", "sliders", 3)
-    for _, sp in ipairs({
-        { "TabRadius", "EditTabRadius", "Tab corner", 0, 12, "px" },
-        { "TabHeight", "EditTabHeight", "Tab height", 28, 48, "px" },
-        { "TabGap", "EditTabGap", "Tab spacing", 0, 10, "px" },
-        { "ControlRadius", "EditCtrlRadius", "Control corner", 0, 12, "px" },
-        { "ControlEdgeThick", "EditCtrlThick", "Control border", 1, 3, "px" },
-        { "ControlEdgeTrans", "EditCtrlTrans", "Control border fade", 0, 1, "" },
-        { "SliderThick", "EditSliderThick", "Slider thickness", 4, 10, "px" },
-    }) do
-        local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
-        controls[key] = te:AddSlider(flag, {
-            Text = label, Min = mn, Max = mx, Default = draft[key],
-            Rounding = mx > 20 and 0 or 2, Suffix = suf,
-            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+    local function addListRow(frame, text, active, order, onSelect)
+        local row = new("Frame", {
+            BackgroundTransparency = active and 0 or 0.55,
+            BorderSizePixel = 0,
+            Size = UDim2.new(1, 0, 0, 28),
+            LayoutOrder = order,
+            Parent = frame,
         })
+        themed(row, "BackgroundColor3", active and "AccentSoft" or "CardHover")
+        corner(row, Radius.Control)
+        local selectBtn = new("TextButton", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Text = tostring(text),
+            Font = active and Library.FontBold or Library.FontMedium,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            AutoButtonColor = false,
+            Parent = row,
+        })
+        themed(selectBtn, "TextColor3", active and "Text" or "TextDim")
+        pad(selectBtn, 10, 0, 6, 0)
+        selectBtn.MouseButton1Click:Connect(onSelect)
     end
 
-    -- Styles
-    local sty = addCard("Styles", "Component styles", "diamond", 3)
-    for _, sp in ipairs({
-        { "CardStyle", "EditCardStyle", "Card style", cardStyles },
-        { "ToggleStyle", "EditToggleStyle", "Toggle style", toggleStyles },
-        { "ButtonStyle", "EditButtonStyle", "Button style", buttonStyles },
-        { "NavStyle", "EditNavStyle", "Tab indicator", { "Accent bar", "Underline", "None" } },
-        { "Font", "EditFont", "Font", fonts },
-    }) do
-        local key, flag, label, vals = sp[1], sp[2], sp[3], sp[4]
-        controls[key] = sty:AddDropdown(flag, {
-            Text = label, Values = vals, Default = draft[key],
-            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
-        })
-    end
-    local fin = addCard("Styles", "Fine tuning", "sliders", 3)
-    for _, sp in ipairs({
-        { "SpacingScale", "EditSpacing", "Spacing", 0.6, 1.6, "x" },
-        { "TextScale", "EditTextSize", "Text size", 0.8, 1.3, "x" },
-        { "Opacity", "EditOpacity", "Panel transparency", 0, 0.5, "" },
-        { "ScrollThickness", "EditScroll", "Scrollbar width", 1, 8, "px" },
-    }) do
-        local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
-        controls[key] = fin:AddSlider(flag, {
-            Text = label, Min = mn, Max = mx, Default = draft[key], Rounding = mx > 20 and 0 or 2, Suffix = suf,
-            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
-        })
-    end
-    controls.Uppercase = fin:AddToggle("EditUppercase", {
-        Text = "Uppercase labels", Default = draft.Uppercase,
-        Callback = function(v) draft.Uppercase = v refreshPreview() markDirty() end,
-    })
-    controls.CardBorders = fin:AddToggle("EditCardBorders", {
-        Text = "Card borders", Default = draft.CardBorders,
-        Callback = function(v) draft.CardBorders = v refreshPreview() markDirty() end,
-    })
-
-    -- Chrome
-    local ch = addCard("Chrome", "Visibility", "dot", 3)
-    for _, t in ipairs({
-        { "ShowBrand", "EditBrand", "Brand block" },
-        { "ShowNavCaption", "EditNavCaption", "Nav caption" },
-        { "ShowHeaderRule", "EditHeaderRule", "Header divider" },
-        { "ShowBreadcrumb", "EditBreadcrumb", "Breadcrumb" },
-        { "ShowWinButtons", "EditWinButtons", "Window buttons" },
-        { "ShowIcons", "EditNavIcons", "Nav icons" },
-        { "ShowStatus", "EditStatusDot", "Status dot" },
-        { "ShowHint", "EditKeyHint", "Toggle key hint" },
-        { "TooltipsEnabled", "EditTooltips", "Tooltips" },
-        { "RowHoverEnabled", "EditRowHover", "Row hover" },
-    }) do
-        local key, flag, label = t[1], t[2], t[3]
-        controls[key] = ch:AddToggle(flag, {
-            Text = label, Default = draft[key],
-            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
-        })
-    end
-
-    -- Extras
-    local ex = addCard("Extras", "Behaviour", "bolt", 2)
-    controls.NotifyCorner = ex:AddDropdown("EditNotifyCorner", {
-        Text = "Notifications", Values = { "Top Right", "Bottom Right", "Top Left" },
-        Default = draft.NotifyCorner,
-        Callback = function(v) draft.NotifyCorner = v markDirty() end,
-    })
-    ex:AddLabel("Build name above the toolbar is used by Save / Load build.", { Color = "TextMuted", Wrap = true })
-
-    local bd = addCard("Extras", "Backdrop & asset", "eye", 2)
-    controls.BackdropStyle = bd:AddDropdown("EditBackdropStyle", {
-        Text = "Backdrop", Values = { "Subtle tint", "Aurora", "Sunset", "None" },
-        Default = draft.BackdropStyle,
-        Callback = function(v) draft.BackdropStyle = v refreshPreview() markDirty() end,
-    })
-    controls.BackdropStrength = bd:AddSlider("EditBackdropStrength", {
-        Text = "Tint strength", Min = 0, Max = 0.6, Default = draft.BackdropStrength, Rounding = 2,
-        Callback = function(v) draft.BackdropStrength = v refreshPreview() markDirty() end,
-    })
-    controls.BackgroundImage = bd:AddInput("EditBackgroundImage", {
-        Text = "Background asset ID", Default = tostring(draft.BackgroundImage or ""),
-        Placeholder = "rbxassetid://123456789",
-        Callback = function(v) draft.BackgroundImage = tostring(v) refreshPreview() markDirty() end,
-    })
-    controls.BackgroundImageTransparency = bd:AddSlider("EditBackgroundTrans", {
-        Text = "Image fade", Min = 0, Max = 1, Default = draft.BackgroundImageTransparency, Rounding = 2,
-        Callback = function(v) draft.BackgroundImageTransparency = v refreshPreview() markDirty() end,
-    })
-    controls.BackgroundScale = bd:AddDropdown("EditBackgroundScale", {
-        Text = "Image fit", Values = { "Crop", "Fit", "Stretch", "Tile" },
-        Default = draft.BackgroundScale,
-        Callback = function(v) draft.BackgroundScale = v refreshPreview() markDirty() end,
-    })
-    bd:AddLabel("Paste an image asset ID or rbxassetid:// link for the window background.", { Color = "TextMuted", Wrap = true })
-
-    -- Recipes
-    local rc = addCard("Recipes", "Complete looks", "diamond", 4)
-    for i, r in ipairs(recipes) do
-        local b = rc:AddButton({
-            Text = r.Name,
-            Func = function()
-                local st = PresetStyles[r.Preset]
-                if st then
-                    for k, v in pairs(st) do
-                        if draft[k] ~= nil then draft[k] = v end
-                    end
+    refreshPages = function()
+        local ok, err = pcall(function()
+            clearList(tabListHolder)
+            for i, td in ipairs(project.Tabs or {}) do
+                addListRow(tabListHolder, (i == project.SelectedTab and "> " or "   ") .. (td.Name or "Tab"),
+                    i == project.SelectedTab, i, function()
+                        project.SelectedTab = i
+                        project.SelectedGroup = 1
+                        project.SelectedControl = 1
+                        refreshPages()
+                        refreshPreview()
+                    end)
+            end
+            clearList(groupListHolder)
+            local activeTd = selectedTabData()
+            for i, gd in ipairs((activeTd and activeTd.Groups) or {}) do
+                addListRow(groupListHolder, (i == project.SelectedGroup and "> " or "   ")
+                    .. (gd.Side or "Left") .. "  ·  " .. (gd.Name or "Group"),
+                    i == project.SelectedGroup, i, function()
+                        project.SelectedGroup = i
+                        project.SelectedControl = 1
+                        refreshPages()
+                        refreshPreview()
+                    end)
+            end
+            clearList(ctrlListHolder)
+            local activeGd = selectedGroupData()
+            for i, cd in ipairs((activeGd and activeGd.Controls) or {}) do
+                addListRow(ctrlListHolder, (i == project.SelectedControl and "> " or "   ")
+                    .. (cd.Kind or "Toggle") .. "  ·  " .. (cd.Text or cd.Idx or ""),
+                    i == project.SelectedControl, i, function()
+                        project.SelectedControl = i
+                        refreshPages()
+                    end)
+            end
+            local td = selectedTabData()
+            if td then
+                if not tabNameBox.Focused then tabNameBox:SetValue(td.Name or "", true) end
+                if not tabSubBox.Focused then tabSubBox:SetValue(td.Subtitle or "", true) end
+            end
+            local gd = selectedGroupData()
+            if gd and not groupNameBox.Focused then groupNameBox:SetValue(gd.Name or "", true) end
+            local cd = selectedControlData()
+            if cd then
+                local function setIfIdle(box, val)
+                    if box and not box.Focused then box:SetValue(val, true) end
                 end
-                local p = Presets[r.Preset]
-                if p then
-                    for k, v in pairs(p) do
-                        if draft[k] ~= nil then draft[k] = v end
-                    end
+                setIfIdle(ctrlNameBox, cd.Text or "")
+                setIfIdle(ctrlIdxBox, cd.Idx or "")
+                local dv = cd.Default
+                if typeof(dv) == "Color3" then
+                    dv = string.format("%d, %d, %d",
+                        math.floor(dv.R * 255 + 0.5), math.floor(dv.G * 255 + 0.5), math.floor(dv.B * 255 + 0.5))
                 end
-                for k, v in pairs(r) do
-                    if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
-                end
-                syncControls()
-                refreshPreview()
-                markDirty()
-                self:Notify("Recipe loaded: " .. r.Name .. " (preview only)", 2, "info")
-            end,
-        })
-        b.Button.LayoutOrder = i
+                setIfIdle(ctrlDefaultBox, dv == nil and "" or tostring(dv))
+                setIfIdle(ctrlMinBox, cd.Kind == "Slider" and tostring(cd.Min or 0) or "0")
+                setIfIdle(ctrlMaxBox, cd.Kind == "Slider" and tostring(cd.Max or 100) or "100")
+                setIfIdle(ctrlValuesBox, cd.Kind == "Dropdown" and table.concat(cd.Values or {}, ", ") or "")
+                setIfIdle(ctrlRiskyBox, cd.Risky and true or false)
+            end
+        end)
+        if not ok and not refreshPages._errored then
+            refreshPages._errored = true
+            self:Notify("Pages error: " .. tostring(err), 6, "error")
+        end
     end
-    rc:AddLabel("Pick a full look, then tweak any category.", { Color = "TextMuted", Wrap = true })
 
+    -- ------------------------------------------------------------
+    -- Build mode: launch / apply / project tools
+    -- ------------------------------------------------------------
+    local runCard = addCard("Build", "Left", "Build & run", "bolt")
+    local projectFileBox = runCard:AddInput("BldProjectFile", {
+        Text = "Project name", Default = project.Name, Placeholder = "MyUI",
+    })
+    local function currentProjectName()
+        local n = tostring(projectFileBox.Value)
+        if n == "" then n = tostring(project.Name or "MyUI") end
+        return n
+    end
 
+    launchNewUI = function()
+        project.Name = currentProjectName()
+        project.Title = project.Name
+        local launched = self:LaunchProject(project)
+        if launched then markDirty("Launched  ·  " .. project.Name) end
+    end
+    applyDesignToHost = function()
+        self:SetPreset(project.Preset)
+        self:_applyUIThemeData({
+            Preset = project.Preset,
+            Colors = {
+                Background = project.Background, Sidebar = project.Sidebar,
+                Card = project.Card, CardHover = project.CardHover,
+                Border = project.Border, FieldBorder = project.FieldBorder,
+                Accent = project.Accent, Text = project.Text,
+                TextDim = project.TextDim, TextMuted = project.TextMuted,
+                Field = project.Field, KnobOff = project.KnobOff,
+            },
+        })
+        self:applyBuilderOptions(project)
+        self:_applyEdgeOptions(project)
+        if self.Window then
+            self.Window._navStyle = project.NavStyle or "Accent bar"
+            self.Window._refreshNav()
+            self:SetWindowSize(project.Width, project.Height)
+            self:SetSidebarWidth(project.SideW)
+            self:SetPanelTransparency(project.Opacity or 0)
+            self.Window.Title = project.Title
+            if self.Window._setHeader and self.Window.ActiveTab then
+                self.Window._setHeader(self.Window.ActiveTab)
+            end
+        end
+        markDirty("Design applied to this menu")
+        self:Notify("Applied design to this menu", 2, "success")
+    end
+    saveProject = function()
+        if not Env.CanWriteFiles then
+            self:Notify("Your executor cannot write files", 3, "error")
+            return
+        end
+        if Env.CanMakeFolder then pcall(makefolder, "HollowoodzProjects") end
+        local name = currentProjectName()
+        local ok = pcall(function()
+            writefile("HollowoodzProjects/" .. name .. ".json", HttpService:JSONEncode(encodeValue(project)))
+        end)
+        self:Notify(ok and ("Saved project: " .. name) or "Save failed", 2, ok and "success" or "error")
+    end
+    loadProject = function()
+        if not Env.CanReadFiles then
+            self:Notify("Your executor cannot read files", 3, "error")
+            return
+        end
+        local name = currentProjectName()
+        local path = "HollowoodzProjects/" .. name .. ".json"
+        if not isfile(path) then
+            self:Notify("Project not found: " .. name, 3, "error")
+            return
+        end
+        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+        if ok and type(data) == "table" then
+            local loaded = decodeValue(data)
+            for k, v in pairs(newProject(true)) do
+                if loaded[k] == nil then loaded[k] = v end
+            end
+            project = loaded
+            projectNameBox:SetValue(tostring(project.Name), true)
+            projectFileBox:SetValue(tostring(project.Name), true)
+            syncControls()
+            refreshPages()
+            refreshPreview()
+            markDirty("Loaded project: " .. name)
+            self:Notify("Loaded project: " .. name, 2, "success")
+        else
+            self:Notify("Project is corrupt", 3, "error")
+        end
+    end
+    resetProject = function()
+        self:CloseLaunchedUI()
+        project = newProject(false)
+        projectNameBox:SetValue(project.Name, true)
+        projectFileBox:SetValue(project.Name, true)
+        syncControls()
+        refreshPages()
+        refreshPreview()
+        markDirty("Starter project restored")
+    end
+
+    runCard:AddButton({ Text = "LAUNCH NEW UI", Func = launchNewUI })
+    runCard:AddButton({
+        Text = "Close launched UI",
+        Func = function()
+            self:CloseLaunchedUI()
+            markDirty("Launched UI closed")
+        end,
+    })
+    runCard:AddButton({ Text = "Apply design to this menu", Func = applyDesignToHost })
+    runCard:AddButton({
+        Text = "New blank project", Risky = true,
+        Func = function()
+            self:CloseLaunchedUI()
+            project = newProject(true)
+            projectNameBox:SetValue(project.Name, true)
+            projectFileBox:SetValue(project.Name, true)
+            syncControls()
+            refreshPages()
+            refreshPreview()
+            markDirty("New blank project")
+        end,
+    })
+    runCard:AddButton({ Text = "Save project", Func = saveProject })
+    runCard:AddButton({ Text = "Load project", Func = loadProject })
+    runCard:AddLabel("Launch creates a separate live window with all your tabs, groups and controls.", { Color = "TextMuted", Wrap = true })
+
+    local summaryCard = addCard("Build", "Right", "Quick tools", "diamond")
+    local summaryLbl = summaryCard:AddLabel("Project: " .. tostring(project.Name), { Color = "Text", Wrap = true })
+    local function updateSummary()
+        local nt = #(project.Tabs or {})
+        local ng, nc = 0, 0
+        for _, td in ipairs(project.Tabs or {}) do
+            ng = ng + #(td.Groups or {})
+            for _, gd in ipairs(td.Groups or {}) do nc = nc + #(gd.Controls or {}) end
+        end
+        summaryLbl.Text = string.format("%s  ·  %d tabs, %d groups, %d controls",
+            tostring(project.Name), nt, ng, nc)
+    end
+    summaryCard:AddButton({
+        Text = "Go to Pages editor",
+        Func = function() selectMode("Pages") end,
+    })
+    summaryCard:AddButton({
+        Text = "Go to Design editor",
+        Func = function() selectMode("Design") end,
+    })
+    summaryCard:AddButton({
+        Text = "Add tab & open Pages",
+        Func = function()
+            local n = #project.Tabs + 1
+            table.insert(project.Tabs, { Name = "Tab " .. n, Icon = "diamond", Subtitle = "Page " .. n, Groups = {} })
+            project.SelectedTab = n
+            project.SelectedGroup = 1
+            project.SelectedControl = 1
+            selectMode("Pages")
+            refreshPages()
+            refreshPreview()
+            markDirty()
+        end,
+    })
+    summaryCard:AddLabel("Changes are staged: the live preview updates first, and LAUNCH NEW UI builds the real menu.", { Color = "TextMuted", Wrap = true })
+
+    -- ------------------------------------------------------------
+    -- Sync / toolbar wiring / responsive sizing
+    -- ------------------------------------------------------------
+    syncControls = function()
+        for key, obj in pairs(controls) do
+            if obj and project[key] ~= nil then
+                pcall(function() obj:SetValue(project[key], true) end)
+            end
+        end
+        updateSummary()
+    end
     self._syncCustomizeControls = syncControls
-    tab._refreshPreview = selfHeal
+
+    newBtn.MouseButton1Click:Connect(resetProject)
+    saveBtn.MouseButton1Click:Connect(saveProject)
+    loadBtn.MouseButton1Click:Connect(loadProject)
+    applyBtn.MouseButton1Click:Connect(applyDesignToHost)
+    launchBtn.MouseButton1Click:Connect(launchNewUI)
+
+    local function selfHeal()
+        local W = stage.AbsoluteSize.X
+        if W <= 0 then W = (tab._page and tab._page.AbsoluteSize.X or 730) - 36 end
+        if W <= 0 then return end
+        local narrow = W < 700
+        actions.Size = UDim2.fromOffset(narrow and 380 or 400, 30)
+        projectNameBox.Visible = W >= 680
+        titleLbl.Visible = W >= 480
+        local btnW = math.clamp(math.floor((W - 48) / #modes), 90, 148)
+        for _, b in pairs(modeBtns) do b.Size = UDim2.fromOffset(btnW, 28) end
+        refreshPreview()
+    end
+    connect(stage:GetPropertyChangedSignal("AbsoluteSize"), selfHeal)
+
+    syncControls()
+    selectMode("Design")
+    refreshPages()
     selfHeal()
     return tab
 end
+
 
 -- Creates (or reuses) a complete Settings tab with theme presets,
 -- custom accent, keybind list toggle, configs, menu controls and info.
@@ -5446,6 +5744,7 @@ function Library:Unload()
     self._keyHint = nil
     self._autoStatus = nil
     self._syncCustomizeControls = nil
+    self._launchedWindow = nil
     table.clear(self._corners)
     table.clear(self._panels)
     table.clear(self._keyListRows)
