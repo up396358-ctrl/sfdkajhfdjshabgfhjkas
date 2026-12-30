@@ -188,9 +188,9 @@ local function mix(a, b, t)
     )
 end
 
-local function makePreset(bg, sidebar, card, cardHover, border, accent, field, fieldBorder, slider)
+local function makePreset(bg, sidebar, card, cardHover, border, accent, field, fieldBorder, slider, extra)
     local white = Color3.new(1, 1, 1)
-    return {
+    local p = {
         Background  = bg,
         Sidebar     = sidebar,
         Card        = card,
@@ -204,7 +204,19 @@ local function makePreset(bg, sidebar, card, cardHover, border, accent, field, f
         SliderTrack = slider or border,
         ToggleOff   = mix(border, white, 0.10),
     }
+    if extra then
+        for k, v in pairs(extra) do p[k] = v end
+    end
+    return p
 end
+
+local LightText = {
+    Text      = Color3.fromRGB(34, 42, 54),
+    TextDim   = Color3.fromRGB(72, 84, 100),
+    TextMuted = Color3.fromRGB(118, 130, 148),
+    Knob      = Color3.new(1, 1, 1),
+    KnobOff   = Color3.fromRGB(160, 172, 188),
+}
 
 local Presets = {
     Violet = makePreset(
@@ -214,59 +226,178 @@ local Presets = {
         Color3.fromRGB(15, 16, 20), Color3.fromRGB(44, 46, 56),
         Color3.fromRGB(42, 44, 52)),
     Blue = makePreset(
-        Color3.fromRGB(10, 13, 20), Color3.fromRGB(14, 18, 27),
-        Color3.fromRGB(18, 23, 34), Color3.fromRGB(24, 30, 44),
-        Color3.fromRGB(36, 45, 62), Color3.fromRGB(91, 140, 255),
-        Color3.fromRGB(12, 16, 24), Color3.fromRGB(42, 52, 70),
-        Color3.fromRGB(39, 49, 66)),
+        Color3.fromRGB(8, 14, 28), Color3.fromRGB(12, 21, 40),
+        Color3.fromRGB(16, 27, 50), Color3.fromRGB(23, 37, 66),
+        Color3.fromRGB(38, 58, 92), Color3.fromRGB(82, 148, 255),
+        Color3.fromRGB(10, 18, 34), Color3.fromRGB(46, 68, 104),
+        Color3.fromRGB(42, 62, 96)),
     Cyan = makePreset(
-        Color3.fromRGB(9, 16, 18), Color3.fromRGB(12, 20, 23),
-        Color3.fromRGB(16, 25, 28), Color3.fromRGB(21, 32, 36),
-        Color3.fromRGB(34, 50, 55), Color3.fromRGB(58, 208, 208),
-        Color3.fromRGB(11, 18, 21), Color3.fromRGB(39, 57, 62),
-        Color3.fromRGB(36, 54, 58)),
+        Color3.fromRGB(7, 19, 22), Color3.fromRGB(10, 26, 30),
+        Color3.fromRGB(14, 34, 39), Color3.fromRGB(20, 46, 52),
+        Color3.fromRGB(36, 66, 72), Color3.fromRGB(64, 224, 214),
+        Color3.fromRGB(9, 24, 28), Color3.fromRGB(44, 76, 82),
+        Color3.fromRGB(40, 70, 76)),
     Green = makePreset(
-        Color3.fromRGB(10, 16, 13), Color3.fromRGB(13, 20, 16),
-        Color3.fromRGB(17, 25, 20), Color3.fromRGB(22, 32, 26),
-        Color3.fromRGB(35, 50, 40), Color3.fromRGB(78, 214, 128),
-        Color3.fromRGB(12, 18, 15), Color3.fromRGB(40, 57, 46),
-        Color3.fromRGB(37, 54, 43)),
+        Color3.fromRGB(8, 18, 13), Color3.fromRGB(11, 25, 18),
+        Color3.fromRGB(15, 33, 24), Color3.fromRGB(20, 44, 32),
+        Color3.fromRGB(34, 62, 46), Color3.fromRGB(86, 232, 136),
+        Color3.fromRGB(10, 22, 16), Color3.fromRGB(42, 72, 54),
+        Color3.fromRGB(38, 68, 50)),
     Amber = makePreset(
-        Color3.fromRGB(17, 14, 11), Color3.fromRGB(21, 18, 14),
-        Color3.fromRGB(26, 22, 17), Color3.fromRGB(33, 28, 22),
-        Color3.fromRGB(51, 43, 34), Color3.fromRGB(240, 171, 72),
-        Color3.fromRGB(19, 16, 13), Color3.fromRGB(58, 49, 38),
-        Color3.fromRGB(54, 46, 36)),
+        Color3.fromRGB(24, 17, 10), Color3.fromRGB(31, 22, 13),
+        Color3.fromRGB(38, 28, 17), Color3.fromRGB(48, 36, 22),
+        Color3.fromRGB(68, 52, 33), Color3.fromRGB(250, 178, 68),
+        Color3.fromRGB(27, 20, 12), Color3.fromRGB(78, 60, 39),
+        Color3.fromRGB(72, 56, 36)),
     Rose = makePreset(
-        Color3.fromRGB(18, 11, 16), Color3.fromRGB(23, 14, 20),
-        Color3.fromRGB(28, 18, 24), Color3.fromRGB(36, 23, 31),
-        Color3.fromRGB(55, 36, 48), Color3.fromRGB(240, 104, 158),
-        Color3.fromRGB(20, 13, 18), Color3.fromRGB(62, 41, 54),
-        Color3.fromRGB(58, 39, 50)),
+        Color3.fromRGB(24, 10, 20), Color3.fromRGB(32, 13, 27),
+        Color3.fromRGB(40, 17, 34), Color3.fromRGB(52, 23, 44),
+        Color3.fromRGB(74, 36, 62), Color3.fromRGB(252, 106, 172),
+        Color3.fromRGB(27, 12, 23), Color3.fromRGB(84, 42, 70),
+        Color3.fromRGB(78, 39, 66)),
     Crimson = makePreset(
-        Color3.fromRGB(17, 11, 12), Color3.fromRGB(22, 14, 15),
-        Color3.fromRGB(27, 18, 19), Color3.fromRGB(35, 23, 25),
-        Color3.fromRGB(54, 37, 39), Color3.fromRGB(228, 82, 94),
-        Color3.fromRGB(19, 13, 14), Color3.fromRGB(61, 42, 44),
-        Color3.fromRGB(57, 40, 42)),
+        Color3.fromRGB(22, 10, 12), Color3.fromRGB(29, 13, 15),
+        Color3.fromRGB(36, 17, 19), Color3.fromRGB(46, 22, 25),
+        Color3.fromRGB(66, 36, 39), Color3.fromRGB(238, 76, 92),
+        Color3.fromRGB(25, 12, 14), Color3.fromRGB(76, 42, 46),
+        Color3.fromRGB(70, 39, 42)),
     Nord = makePreset(
-        Color3.fromRGB(32, 35, 43), Color3.fromRGB(38, 42, 51),
-        Color3.fromRGB(44, 48, 58), Color3.fromRGB(52, 57, 68),
-        Color3.fromRGB(61, 67, 79), Color3.fromRGB(136, 192, 208),
-        Color3.fromRGB(37, 41, 50), Color3.fromRGB(68, 75, 88),
-        Color3.fromRGB(64, 71, 84)),
+        Color3.fromRGB(232, 238, 245), Color3.fromRGB(218, 227, 238),
+        Color3.fromRGB(246, 249, 252), Color3.fromRGB(236, 242, 248),
+        Color3.fromRGB(186, 199, 214), Color3.fromRGB(74, 126, 180),
+        Color3.fromRGB(255, 255, 255), Color3.fromRGB(202, 214, 228),
+        Color3.fromRGB(208, 218, 230), LightText),
     ["Tokyo Night"] = makePreset(
-        Color3.fromRGB(20, 21, 32), Color3.fromRGB(25, 26, 39),
-        Color3.fromRGB(30, 32, 47), Color3.fromRGB(37, 40, 57),
-        Color3.fromRGB(47, 51, 70), Color3.fromRGB(122, 162, 247),
-        Color3.fromRGB(23, 24, 36), Color3.fromRGB(53, 58, 79),
-        Color3.fromRGB(50, 55, 75)),
+        Color3.fromRGB(17, 18, 34), Color3.fromRGB(22, 24, 44),
+        Color3.fromRGB(27, 30, 54), Color3.fromRGB(35, 39, 69),
+        Color3.fromRGB(48, 54, 88), Color3.fromRGB(126, 166, 250),
+        Color3.fromRGB(20, 22, 40), Color3.fromRGB(55, 62, 98),
+        Color3.fromRGB(52, 58, 92)),
     Monochrome = makePreset(
-        Color3.fromRGB(13, 13, 15), Color3.fromRGB(17, 17, 20),
-        Color3.fromRGB(22, 22, 25), Color3.fromRGB(28, 28, 32),
-        Color3.fromRGB(42, 42, 48), Color3.fromRGB(222, 222, 230),
-        Color3.fromRGB(16, 16, 19), Color3.fromRGB(50, 50, 57),
-        Color3.fromRGB(48, 48, 55)),
+        Color3.fromRGB(6, 6, 8), Color3.fromRGB(10, 10, 12),
+        Color3.fromRGB(15, 15, 18), Color3.fromRGB(22, 22, 26),
+        Color3.fromRGB(42, 42, 48), Color3.fromRGB(236, 236, 242),
+        Color3.fromRGB(8, 8, 10), Color3.fromRGB(52, 52, 58),
+        Color3.fromRGB(48, 48, 54)),
+    Glass = makePreset(
+        Color3.fromRGB(18, 26, 40), Color3.fromRGB(23, 33, 50),
+        Color3.fromRGB(34, 48, 70), Color3.fromRGB(44, 62, 88),
+        Color3.fromRGB(76, 98, 128), Color3.fromRGB(108, 224, 240),
+        Color3.fromRGB(16, 23, 36), Color3.fromRGB(78, 100, 130),
+        Color3.fromRGB(56, 74, 102), {
+            Text = Color3.fromRGB(240, 250, 255),
+            TextDim = Color3.fromRGB(176, 198, 220),
+            TextMuted = Color3.fromRGB(124, 148, 176),
+            KnobOff = Color3.fromRGB(188, 206, 224),
+        }),
+    ["Aurora Light"] = makePreset(
+        Color3.fromRGB(238, 236, 248), Color3.fromRGB(228, 224, 244),
+        Color3.fromRGB(250, 249, 255), Color3.fromRGB(240, 236, 252),
+        Color3.fromRGB(206, 198, 228), Color3.fromRGB(130, 104, 224),
+        Color3.fromRGB(255, 255, 255), Color3.fromRGB(216, 208, 236),
+        Color3.fromRGB(220, 214, 240), {
+            Text = Color3.fromRGB(40, 34, 60),
+            TextDim = Color3.fromRGB(92, 82, 124),
+            TextMuted = Color3.fromRGB(138, 128, 168),
+            KnobOff = Color3.fromRGB(178, 168, 206),
+        }),
+}
+
+-- Each preset carries a complete shell/component style, so switching presets
+-- changes the whole UI rather than just the accent colour.
+local function extendStyle(base, overrides)
+    local out = {}
+    for k, v in pairs(base) do out[k] = v end
+    for k, v in pairs(overrides or {}) do out[k] = v end
+    return out
+end
+
+local BaseStyle = {
+    Layout = "Sidebar", HeaderStyle = "Standard", Font = "BuilderSans",
+    CardStyle = "Flat", ToggleStyle = "Pill", ButtonStyle = "Flat",
+    NavStyle = "Accent bar", Uppercase = false, RoundedDock = true,
+    WinRadius = 6, CardRadius = 5, TabRadius = 4, ControlRadius = 4,
+    TabHeight = 36, CardHeaderH = 42, SliderThick = 6,
+    WindowOpacity = 0, Opacity = 0,
+    CardBorders = true, CardDividers = true,
+    ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
+    ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
+    ShowStatus = true, ShowHint = true,
+    BackdropStyle = "Subtle tint", BackdropStrength = 0.08,
+    BackgroundImage = "", BackgroundImageTransparency = 0.15,
+    BackgroundScale = "Cover",
+}
+
+local PresetStyles = {
+    Violet = BaseStyle,
+    Blue = extendStyle(BaseStyle, {
+        Layout = "Top Bar", Font = "Gotham", NavStyle = "Underline",
+        CardStyle = "Outlined", CardEdgeTrans = 0.08, WinRadius = 8,
+        CardRadius = 7, ControlRadius = 5, BackdropStyle = "Aurora",
+    }),
+    Cyan = extendStyle(BaseStyle, {
+        Layout = "Floating Dock", HeaderStyle = "Compact", CardStyle = "Glass",
+        NavStyle = "None", WinRadius = 16, CardRadius = 12,
+        ControlRadius = 8, Opacity = 0.24, WindowOpacity = 0.16,
+        BackdropStyle = "Aurora", BackdropStrength = 0.18,
+    }),
+    Green = extendStyle(BaseStyle, {
+        HeaderStyle = "Tall", Font = "Code", ToggleStyle = "Square",
+        ButtonStyle = "Outlined", Uppercase = true, WinRadius = 3,
+        CardRadius = 3, ControlRadius = 2, BackdropStyle = "Subtle tint",
+    }),
+    Amber = extendStyle(BaseStyle, {
+        Layout = "Icon Rail", HeaderStyle = "Compact", Font = "Gotham",
+        CardStyle = "Outlined", ToggleStyle = "Square",
+        NavStyle = "Underline", Uppercase = true, WinRadius = 4,
+        CardRadius = 4, CardEdgeTrans = 0.06,
+    }),
+    Rose = extendStyle(BaseStyle, {
+        Layout = "Floating Dock", HeaderStyle = "Tall", CardStyle = "Glass",
+        ToggleStyle = "Pill", NavStyle = "None", Font = "SourceSans",
+        WinRadius = 14, CardRadius = 10, ControlRadius = 8,
+        Opacity = 0.20, BackdropStyle = "Sunset", BackdropStrength = 0.18,
+    }),
+    Crimson = extendStyle(BaseStyle, {
+        Layout = "Top Bar", HeaderStyle = "Compact", Font = "Gotham",
+        CardStyle = "Outlined", ToggleStyle = "Outline",
+        ButtonStyle = "Filled", WinRadius = 2, CardRadius = 2,
+        TabRadius = 2, ControlRadius = 2, Uppercase = true,
+    }),
+    Nord = extendStyle(BaseStyle, {
+        CardStyle = "Flat", NavStyle = "Underline", Font = "SourceSans",
+        WinRadius = 8, CardRadius = 6, ControlRadius = 5,
+        BackdropStyle = "Subtle tint", BackdropStrength = 0.05,
+    }),
+    ["Tokyo Night"] = extendStyle(BaseStyle, {
+        Layout = "Icon Rail", Font = "Code", CardStyle = "Outlined",
+        ToggleStyle = "Outline", ButtonStyle = "Outlined",
+        NavStyle = "Underline", Uppercase = true,
+        WinRadius = 6, CardRadius = 5,
+    }),
+    Monochrome = extendStyle(BaseStyle, {
+        Layout = "Icon Rail", HeaderStyle = "Compact", Font = "Gotham",
+        ToggleStyle = "Square", ButtonStyle = "Ghost", NavStyle = "None",
+        Uppercase = true, WinRadius = 0, CardRadius = 0,
+        TabRadius = 0, ControlRadius = 0, ShowHeaderRule = false,
+        ShowBreadcrumb = false, CardDividers = false,
+    }),
+    Glass = extendStyle(BaseStyle, {
+        Layout = "Floating Dock", HeaderStyle = "Compact", CardStyle = "Glass",
+        ToggleStyle = "Pill", ButtonStyle = "Ghost", NavStyle = "None",
+        Font = "BuilderSans", WinRadius = 18, CardRadius = 14,
+        TabRadius = 10, ControlRadius = 10, TabHeight = 40,
+        CardHeaderH = 44, Opacity = 0.28, WindowOpacity = 0.24,
+        CardEdgeTrans = 0.06, BackdropStyle = "Aurora",
+        BackdropStrength = 0.22,
+    }),
+    ["Aurora Light"] = extendStyle(BaseStyle, {
+        CardStyle = "Glass", ButtonStyle = "Filled", NavStyle = "Accent bar",
+        Font = "BuilderSans", WinRadius = 14, CardRadius = 12,
+        TabRadius = 8, ControlRadius = 8, Opacity = 0.14,
+        WindowOpacity = 0.06, BackdropStyle = "Sunset",
+        BackdropStrength = 0.12,
+    }),
 }
 
 local Radius = { Window = 6, Card = 5, Control = 4, Tab = 4, Tiny = 3, Popup = 6 }
@@ -2217,22 +2348,42 @@ function Group:AddKeyPicker(idx, opts)
 end
 
 --------------------------------------------------------------------
--- 15. Backdrop — static subtle sky tint
+-- 15. Backdrop — static gradient tint + optional image asset
 --------------------------------------------------------------------
--- One static gradient inside the window. No particles, glow blobs,
--- shadows outside the window, or per-frame update loops.
-local function buildBackdrop(outer, railW, panelW)
+-- No particles, glow blobs, shadows outside the window, or per-frame loops.
+local function normalizeAsset(id)
+    if typeof(id) == "number" then
+        return "rbxassetid://" .. tostring(math.floor(id))
+    end
+    local s = tostring(id or "")
+    if s == "" then return "" end
+    if s:match("^rbxasset") then return s end
+    if s:match("^%d+$") then return "rbxassetid://" .. s end
+    return s
+end
+
+local function buildBackdrop(outer)
+    local image = new("ImageLabel", {
+        Name = "BackdropImage",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Image = "",
+        ImageTransparency = 0.15,
+        ScaleType = Enum.ScaleType.Crop,
+        ZIndex = 0,
+        Parent = outer,
+    })
     local surface = new("Frame", {
         Name = "WorkspaceSurface",
         Size = UDim2.fromScale(1, 1),
         BorderSizePixel = 0,
         BackgroundTransparency = 0,
-        ZIndex = 0,
+        ZIndex = 1,
         Parent = outer,
     })
-    -- Subtle top tint that follows the active theme preset
     themed(surface, "BackgroundColor3", "Accent")
-    new("UIGradient", {
+    local grad = new("UIGradient", {
         Rotation = 90,
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0.00, 0.92),
@@ -2241,7 +2392,7 @@ local function buildBackdrop(outer, railW, panelW)
         }),
         Parent = surface,
     })
-    return surface
+    return { Image = image, Surface = surface, Gradient = grad }
 end
 
 --------------------------------------------------------------------
@@ -2279,7 +2430,7 @@ function Library:CreateWindow(config)
     Library._edges.windowCorner = outerCorner
     local outerStroke = stroke(outer, "Border", 1, 0.08)
     Library._edges.window = outerStroke
-    buildBackdrop(outer, sideW, width)
+    local backdrop = buildBackdrop(outer)
 
     -- ----------------------------------------------------------------
     -- Left navigation
@@ -2542,6 +2693,7 @@ function Library:CreateWindow(config)
         Title = config.Title,
     }
 
+    window._backdrop = backdrop
     window._sidebar = sidebar
     window._main = main
     window._outer = outer
@@ -3140,6 +3292,17 @@ function Library:SetPreset(name)
     end
     self.CurrentPreset = name
     self:_applyTheme()
+
+    local style = PresetStyles[name]
+    if style then
+        if style.Opacity ~= nil then self:SetPanelTransparency(style.Opacity) end
+        if self.Window then
+            self:applyBuilderOptions(style)
+            self:_applyEdgeOptions(style)
+            self.Window._navStyle = style.NavStyle or "Accent bar"
+            self.Window._refreshNav()
+        end
+    end
     return true
 end
 
@@ -3232,6 +3395,9 @@ function Library:ResetCustomization()
         ShowStatus = true, ShowHint = true, RoundedDock = true,
         WindowOpacity = 0, ScrollThickness = 3,
         TooltipsEnabled = true, RowHoverEnabled = true, NotifyCorner = "Top Right",
+        BackdropStyle = "Subtle tint", BackdropStrength = 0.08,
+        BackgroundImage = "", BackgroundImageTransparency = 0.15,
+        BackgroundScale = "Cover",
     })
     self:_applyEdgeOptions({
         WinRadius = 6, WinEdgeThick = 1, WinEdgeTrans = 0.08,
@@ -3246,6 +3412,85 @@ function Library:ResetCustomization()
         self.Window._refreshNav()
     end
     self.CurrentPreset = "Violet"
+end
+
+-- Applies the static gradient tint and/or custom image backdrop
+function Library:_applyBackdropOptions(d)
+    local win = self.Window
+    local bd = win and win._backdrop
+    if not bd or type(d) ~= "table" then return end
+    local img, surf, grad = bd.Image, bd.Surface, bd.Gradient
+    local white = Color3.new(1, 1, 1)
+
+    if d.BackgroundImage ~= nil then img.Image = normalizeAsset(d.BackgroundImage) end
+    if d.BackgroundImageTransparency ~= nil then
+        img.ImageTransparency = math.clamp(tonumber(d.BackgroundImageTransparency) or 0, 0, 1)
+    end
+    if d.BackgroundScale and Enum.ScaleType[d.BackgroundScale] then
+        img.ScaleType = Enum.ScaleType[d.BackgroundScale]
+    end
+    if typeof(d.BackdropTint) == "Color3" then img.ImageColor3 = d.BackdropTint end
+
+    local style = d.BackdropStyle
+    if style == nil then return end
+    local strength = math.clamp(tonumber(d.BackdropStrength or 0.08), 0, 0.6)
+    if style == "None" then
+        surf.BackgroundTransparency = 1
+        return
+    end
+    surf.BackgroundTransparency = 0
+    if style == "Aurora" or style == "Sunset" then
+        grad.Rotation = (style == "Aurora") and 135 or 45
+        local mid, last = (style == "Aurora") and Theme.Success or Theme.Warning,
+                          (style == "Aurora") and Theme.Success or Theme.Risk
+        grad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.00, Theme.Accent),
+            ColorSequenceKeypoint.new(0.50, mid),
+            ColorSequenceKeypoint.new(1.00, last),
+        })
+        grad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.00, 1 - strength),
+            NumberSequenceKeypoint.new(0.45, 0.90),
+            NumberSequenceKeypoint.new(1.00, 1 - strength * 0.6),
+        })
+    else
+        grad.Rotation = 90
+        grad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, white),
+            ColorSequenceKeypoint.new(1, white),
+        })
+        grad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.00, 1 - strength),
+            NumberSequenceKeypoint.new(0.45, 1 - strength * 0.35),
+            NumberSequenceKeypoint.new(1.00, 1.00),
+        })
+    end
+end
+
+-- Sets (or clears) the window's custom background from an asset ID / number
+function Library:SetBackdropImage(id, opts)
+    local asset = normalizeAsset(id)
+    self:_applyBackdropOptions({
+        BackgroundImage = asset,
+        BackgroundImageTransparency = opts and opts.Transparency,
+        BackgroundScale = opts and opts.ScaleType,
+        BackdropTint = opts and opts.Tint,
+    })
+    if type(self.Flags["__UITheme"]) == "table" then
+        self.Flags["__UITheme"].BackgroundImage = asset
+        if self.AutoSaveConfig then self:_queueAutoSave() end
+    end
+    return asset ~= ""
+end
+Library.SetBackgroundImage = Library.SetBackdropImage
+
+function Library:SetBackdropStyle(style, strength)
+    self:_applyBackdropOptions({ BackdropStyle = style, BackdropStrength = strength })
+    if type(self.Flags["__UITheme"]) == "table" then
+        self.Flags["__UITheme"].BackdropStyle = style
+        self.Flags["__UITheme"].BackdropStrength = strength
+        if self.AutoSaveConfig then self:_queueAutoSave() end
+    end
 end
 
 -- Applies whole-UI shell choices from the Customize builder
@@ -3357,6 +3602,7 @@ function Library:applyBuilderOptions(d)
             end
         end
     end
+    self:_applyBackdropOptions(d)
 end
 
 function Library:SetWaves(enabled)
@@ -3743,31 +3989,22 @@ function Library:BuildCustomizeSection(target)
     local buttonStyles = { "Flat", "Outlined", "Filled", "Ghost" }
 
     local function newDraft()
-        return {
+        return extendStyle(BaseStyle, {
             Preset = self.CurrentPreset or "Violet",
             Background = Theme.Background, Sidebar = Theme.Sidebar,
             Card = Theme.Card, Border = Theme.Border, Accent = Theme.Accent,
             Text = Theme.Text, Field = Theme.Field,
-            Layout = "Sidebar", HeaderStyle = "Standard", Font = "BuilderSans",
-            CardStyle = "Flat", ToggleStyle = "Pill", ButtonStyle = "Flat",
             Width = self._winW or 940, Height = self._winH or 620,
             SideW = 200, CornerScale = self.CornerScale or 1,
             TextScale = self.TextScale or 1, SpacingScale = self.SpacingScale or 1,
             Opacity = self.PanelTransparency or 0,
-            WinRadius = 6, WinEdgeThick = 1, WinEdgeTrans = 0.08,
-            CardRadius = 5, CardEdgeThick = 1, CardEdgeTrans = 0.22,
-            CardDividers = true, CardHeaderH = 42,
-            TabRadius = 4, TabHeight = 36, TabGap = 2,
-            ControlRadius = 4, ControlEdgeThick = 1, ControlEdgeTrans = 0.40,
-            SliderThick = 6, NavStyle = "Accent bar",
-            ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
-            ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
-            ShowStatus = true, ShowHint = true, CardBorders = true,
-            Uppercase = false, RoundedDock = true,
-            WindowOpacity = 0, ScrollThickness = 3,
+            WinEdgeThick = 1, WinEdgeTrans = 0.08,
+            CardEdgeThick = 1, CardEdgeTrans = 0.22,
+            TabGap = 2, ControlEdgeThick = 1, ControlEdgeTrans = 0.40,
+            ScrollThickness = 3,
             TooltipsEnabled = true, RowHoverEnabled = true,
             NotifyCorner = "Top Right", HeaderAlign = "Left",
-        }
+        })
     end
 
     local applied = newDraft()
@@ -3775,7 +4012,6 @@ function Library:BuildCustomizeSection(target)
     local controls = {}
     local statusLbl
     local holder
-    local controlsArea
     local refreshPreview
 
     local function markDirty()
@@ -3841,8 +4077,11 @@ function Library:BuildCustomizeSection(target)
             Preset = draft.Preset,
             Colors = {
                 Background = draft.Background, Sidebar = draft.Sidebar,
-                Card = draft.Card, Border = draft.Border, Accent = draft.Accent,
-                Text = draft.Text, Field = draft.Field,
+                Card = draft.Card, CardHover = Theme.CardHover,
+                Border = draft.Border, FieldBorder = Theme.FieldBorder,
+                Accent = draft.Accent, Text = draft.Text,
+                TextDim = Theme.TextDim, TextMuted = Theme.TextMuted,
+                Field = draft.Field, KnobOff = Theme.KnobOff,
             },
             Layout = draft.Layout, HeaderStyle = draft.HeaderStyle,
             Font = draft.Font, CardStyle = draft.CardStyle,
@@ -3867,6 +4106,10 @@ function Library:BuildCustomizeSection(target)
             WindowOpacity = draft.WindowOpacity, ScrollThickness = draft.ScrollThickness,
             TooltipsEnabled = draft.TooltipsEnabled, RowHoverEnabled = draft.RowHoverEnabled,
             NotifyCorner = draft.NotifyCorner, HeaderAlign = draft.HeaderAlign,
+            BackdropStyle = draft.BackdropStyle, BackdropStrength = draft.BackdropStrength,
+            BackgroundImage = draft.BackgroundImage,
+            BackgroundImageTransparency = draft.BackgroundImageTransparency,
+            BackgroundScale = draft.BackgroundScale,
         }
         if self.AutoSaveConfig then self:_queueAutoSave() end
         if statusLbl then statusLbl.Text = ("Applied  ·  menu rebuilt") end
@@ -3944,6 +4187,40 @@ function Library:BuildCustomizeSection(target)
             Color = d.Border,
             Parent = m,
         })
+
+        -- Backdrop image (asset ID) and modern gradient tint in the preview
+        local asset = normalizeAsset(d.BackgroundImage or "")
+        if asset ~= "" then
+            new("ImageLabel", {
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Image = asset,
+                ImageTransparency = tonumber(d.BackgroundImageTransparency) or 0.15,
+                ScaleType = Enum.ScaleType[d.BackgroundScale or "Crop"] or Enum.ScaleType.Crop,
+                ZIndex = 0,
+                Parent = m,
+            })
+        end
+        if d.BackdropStyle ~= "None" then
+            local strength = math.clamp(tonumber(d.BackdropStrength or 0.08), 0, 0.6)
+            local pgrad = new("UIGradient", {
+                Rotation = (d.BackdropStyle == "Aurora") and 135
+                    or ((d.BackdropStyle == "Sunset") and 45 or 90),
+                Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.00, 1 - strength),
+                    NumberSequenceKeypoint.new(1.00, 1),
+                }),
+                Parent = m,
+            })
+            if d.BackdropStyle == "Aurora" or d.BackdropStyle == "Sunset" then
+                pgrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.00, d.Accent or Theme.Accent),
+                    ColorSequenceKeypoint.new(1.00, (d.BackdropStyle == "Aurora")
+                        and (d.Success or Theme.Success) or (d.Risk or Theme.Risk)),
+                })
+            end
+        end
 
         local contentTop = hhPx
         local mainX = sw
@@ -4280,40 +4557,54 @@ function Library:BuildCustomizeSection(target)
             CardRadius = 0, NavStyle = "None", ShowHeaderRule = false,
             ShowBreadcrumb = false, Uppercase = true,
         },
+        {
+            Name = "Modern Glass", Layout = "Floating Dock", HeaderStyle = "Compact",
+            Preset = "Glass", CardStyle = "Glass", ToggleStyle = "Pill",
+            ButtonStyle = "Ghost", Font = "BuilderSans", WinRadius = 18,
+            CardRadius = 14, NavStyle = "None", Uppercase = false,
+            BackdropStyle = "Aurora", Opacity = 0.28, WindowOpacity = 0.24,
+        },
+        {
+            Name = "Aurora Light", Layout = "Sidebar", HeaderStyle = "Standard",
+            Preset = "Aurora Light", CardStyle = "Glass", ToggleStyle = "Pill",
+            ButtonStyle = "Filled", Font = "BuilderSans", WinRadius = 14,
+            CardRadius = 12, NavStyle = "Accent bar", Uppercase = false,
+            BackdropStyle = "Sunset", Opacity = 0.14,
+        },
+        {
+            Name = "Emerald Terminal", Layout = "Sidebar", HeaderStyle = "Tall",
+            Preset = "Green", CardStyle = "Outlined", ToggleStyle = "Square",
+            ButtonStyle = "Outlined", Font = "Code", WinRadius = 3,
+            CardRadius = 3, NavStyle = "Accent bar", Uppercase = true,
+        },
     }
 
 
 
     -- ------------------------------------------------------------
-    -- Responsive builder studio: vertical UIListLayout + self-heal
-    -- pass so nothing ever overlaps at any window size.
+    -- Builder header (toolbar, category pills, live preview) sits above
+    -- the native two-column canvas, so editor cards always render.
     -- ------------------------------------------------------------
-    if tab._leftCol then tab._leftCol.Visible = false end
-    if tab._rightCol then tab._rightCol.Visible = false end
     local page = tab._page
+    if tab._leftCol then
+        tab._leftCol.Visible = true
+        tab._leftCol.Size = UDim2.new(0.5, -30, 1, -300)
+        tab._leftCol.Position = UDim2.fromOffset(24, 300)
+    end
+    if tab._rightCol then
+        tab._rightCol.Visible = true
+        tab._rightCol.Size = UDim2.new(0.5, -30, 1, -300)
+        tab._rightCol.Position = UDim2.new(0.5, 6, 0, 300)
+    end
 
-    local studio = new("ScrollingFrame", {
-        Name = "BuilderStudio",
-        Size = UDim2.fromScale(1, 1),
-        CanvasSize = UDim2.new(),
-        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    local stage = new("Frame", {
+        Name = "BuilderHeader",
+        Size = UDim2.new(1, -36, 0, 286),
+        Position = UDim2.fromOffset(18, 8),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        ScrollBarThickness = 3,
-        ClipsDescendants = true,
         Parent = page,
     })
-    themed(studio, "ScrollBarImageColor3", "Accent")
-    Library._scrolls[studio] = true
-    local studioContent = new("Frame", {
-        Size = UDim2.new(1, -6, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Parent = studio,
-    })
-    local studioPad = pad(studioContent, 18, 16, 18, 16)
-    local studioLayout = vlist(studioContent, 14)
 
     local function studioBtn(text, width, accent)
         local b = new("TextButton", {
@@ -4339,10 +4630,10 @@ function Library:BuildCustomizeSection(target)
     -- Toolbar: title | flexible spacer | status | build name | buttons
     local toolbar = new("Frame", {
         Size = UDim2.new(1, 0, 0, 52),
+        Position = UDim2.fromOffset(0, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        LayoutOrder = 1,
-        Parent = studioContent,
+        Parent = stage,
     })
     local titleLbl = textLabel(toolbar, "UI BUILDER", "Text",
         UDim2.fromOffset(96, 18), UDim2.fromOffset(12, 16), 13, Library.FontBold)
@@ -4403,9 +4694,9 @@ function Library:BuildCustomizeSection(target)
     local categories = { "Shell", "Colours", "Edges", "Styles", "Chrome", "Extras", "Recipes" }
     local catBar = new("Frame", {
         Size = UDim2.new(1, 0, 0, 38),
+        Position = UDim2.fromOffset(0, 56),
         BackgroundTransparency = 1,
-        LayoutOrder = 2,
-        Parent = studioContent,
+        Parent = stage,
     })
     local catList = new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
@@ -4416,9 +4707,7 @@ function Library:BuildCustomizeSection(target)
         Parent = catBar,
     })
     local catBtns = {}
-    local categoryCards = {}
-    local categoryY = {}
-    local categoryHeaders = {}
+    local categoryAnchors = {}
     for i, name in ipairs(categories) do
         local b = new("TextButton", {
             Size = UDim2.fromOffset(92, 28),
@@ -4434,19 +4723,14 @@ function Library:BuildCustomizeSection(target)
         themed(b, "TextColor3", "TextDim")
         corner(b, 4)
         catBtns[name] = b
-        categoryCards[name] = {}
-        categoryHeaders[name] = textLabel(controlsArea, string.upper(name), "AccentGlow",
-            UDim2.new(1, -12, 0, 16), UDim2.fromOffset(4, 0), 10, Library.FontBold)
-        categoryHeaders[name].TextTransparency = 0.25
-        categoryHeaders[name].Visible = false
     end
 
     -- Big preview stage
     local previewStage = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 280),
+        Size = UDim2.new(1, 0, 0, 184),
+        Position = UDim2.fromOffset(0, 98),
         BorderSizePixel = 0,
-        LayoutOrder = 3,
-        Parent = studioContent,
+        Parent = stage,
     })
     themed(previewStage, "BackgroundColor3", "Card")
     corner(previewStage, Radius.Card)
@@ -4474,15 +4758,13 @@ function Library:BuildCustomizeSection(target)
     themed(holder, "ScrollBarImageColor3", "Accent")
     Library._scrolls[holder] = true
 
-    -- Controls area: a single auto-sized block below the preview; the whole
-    -- studio scrolls so cards can never be clipped by a fixed split height.
-    controlsArea = new("Frame", {
-        Size = UDim2.new(1, -6, 0, 0),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        LayoutOrder = 4,
-        Parent = studioContent,
-    })
+    -- Editor cards live in the native tab columns (same proven scrolling
+    -- groupboxes as every other tab), split evenly across left and right.
+    local catColumn = {
+        Shell = tab._leftCol, Edges = tab._leftCol, Chrome = tab._leftCol,
+        Colours = tab._rightCol, Styles = tab._rightCol,
+        Extras = tab._rightCol, Recipes = tab._rightCol,
+    }
 
     local function selectCategory(name)
         for n, b in pairs(catBtns) do
@@ -4491,80 +4773,22 @@ function Library:BuildCustomizeSection(target)
             b.BackgroundTransparency = on and 0 or 1
             themed(b, "BackgroundColor3", "AccentSoft")
         end
-        local y = categoryY[name]
-        if y then
-            local base = controlsArea.Position.Y.Offset or 0
-            studio.CanvasPosition = Vector2.new(0, math.max(0, base + y - 12))
+        local anchor = categoryAnchors[name]
+        if anchor and anchor.card and anchor.col then
+            anchor.col.CanvasPosition = Vector2.new(0, math.max(0, anchor.card.Position.Y.Offset - 8))
         end
     end
     for _, name in ipairs(categories) do
         catBtns[name].MouseButton1Click:Connect(function() selectCategory(name) end)
     end
 
-    local function addCard(cat, title, iconName, cols)
-        local g = makeGroup(controlsArea, title, iconName, tab)
-        g.Card.AutomaticSize = Enum.AutomaticSize.None
-        g.Body.AutomaticSize = Enum.AutomaticSize.None
-        g.Card.Visible = false
-        table.insert(categoryCards[cat], { group = g, cols = cols or 3 })
+    local function addCard(cat, title, iconName)
+        local col = catColumn[cat] or tab._leftCol
+        local g = makeGroup(col, title, iconName, tab)
+        if not categoryAnchors[cat] then
+            categoryAnchors[cat] = { card = g.Card, col = col }
+        end
         return g
-    end
-
-    -- Deterministic grid layout: every card has an explicit pixel size and
-    -- position, avoiding nested AutomaticSize / AutomaticCanvasSize collapse.
-    local function measureGroupHeight(g)
-        local h = 42 + 1 + 12 * Library.SpacingScale + 14 * Library.SpacingScale
-        local gap = 11 * Library.SpacingScale
-        local n = 0
-        for _, child in ipairs(g.Body:GetChildren()) do
-            if not child:IsA("UIListLayout") and child.Visible ~= false then
-                n = n + 1
-                local ch = child.Size.Y.Offset
-                if ch <= 0 then ch = 32 end
-                h = h + ch + (n > 1 and gap or 0)
-            end
-        end
-        return math.max(56, h)
-    end
-
-    local function layoutControls(W)
-        if #categoryCards[categories[1]] == 0 then return end
-        local contentW = math.max(240, W - 18 * 2 - 10)
-        local gapX, rowGap = 12, 14
-        local y = 6
-        for _, name in ipairs(categories) do
-            local hdr = categoryHeaders[name]
-            if hdr.Parent ~= controlsArea then hdr.Parent = controlsArea end
-            categoryY[name] = y
-            hdr.Position = UDim2.fromOffset(4, y)
-            hdr.Visible = true
-            y = y + 22
-            local cards = categoryCards[name]
-            local i = 1
-            while i <= #cards do
-                local cols = cards[i].cols
-                local row = { cards[i] }
-                for j = i + 1, math.min(i + cols - 1, #cards) do
-                    if cards[j].cols == cols then table.insert(row, cards[j]) end
-                end
-                local cardW = (contentW - gapX * (cols - 1)) / cols
-                local rowH = 0
-                for _, entry in ipairs(row) do
-                    local ch = measureGroupHeight(entry.group)
-                    entry.group.Card.Size = UDim2.fromOffset(cardW, ch)
-                    entry.group.Body.Size = UDim2.new(1, 0, 0, math.max(20, ch - 43))
-                    if ch > rowH then rowH = ch end
-                end
-                for idx, entry in ipairs(row) do
-                    entry.group.Card.Position = UDim2.fromOffset((idx - 1) * (cardW + gapX), y)
-                    entry.group.Card.Visible = true
-                end
-                y = y + rowH + rowGap
-                i = i + #row
-            end
-            y = y + 8
-        end
-        controlsArea.Size = UDim2.new(1, -6, 0, y + 8)
     end
 
     applyBtn.MouseButton1Click:Connect(function()
@@ -4574,11 +4798,13 @@ function Library:BuildCustomizeSection(target)
     discardBtn.MouseButton1Click:Connect(function() discard() end)
     resetBtn.MouseButton1Click:Connect(function()
         local r = recipes[1]
+        local st = PresetStyles[r.Preset]
+        if st then for k, v in pairs(st) do if draft[k] ~= nil then draft[k] = v end end end
+        local p = Presets[r.Preset]
+        if p then for k, v in pairs(p) do if draft[k] ~= nil then draft[k] = v end end end
         for k, v in pairs(r) do
             if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
         end
-        local p = Presets[r.Preset]
-        if p then for k, v in pairs(p) do if draft[k] ~= nil then draft[k] = v end end end
         syncControls()
         refreshPreview()
         markDirty()
@@ -4622,14 +4848,12 @@ function Library:BuildCustomizeSection(target)
         end
     end)
 
-    -- Self-healing responsive layout: recomputed on any size change.
+    -- Responsive toolbar / category pills; preview redraws on any size change.
     local function selfHeal()
-        local W = studio.AbsoluteSize.X
+        local W = stage.AbsoluteSize.X
+        if W <= 0 then W = (tab._page and tab._page.AbsoluteSize.X or 730) - 36 end
         if W <= 0 then return end
-        local padX = 18
-        previewStage.Size = UDim2.new(1, 0, 0, math.clamp(W * 0.34, 220, 320))
 
-        -- Toolbar adapts: hide build-name box and shorten apply on narrow windows
         buildName.Visible = W >= 680
         local narrow = W < 700
         applyBtn.Size = UDim2.fromOffset(narrow and 104 or 136, 30)
@@ -4637,22 +4861,16 @@ function Library:BuildCustomizeSection(target)
         actions.Size = UDim2.fromOffset(narrow and 380 or 510, 30)
         titleLbl.Visible = W >= 480
 
-        -- Category pills fit the available width evenly
-        local catW = math.clamp(math.floor((W - padX * 2 - (#categories - 1) * 7) / #categories), 58, 100)
+        local catW = math.clamp(math.floor((W - (#categories - 1) * 7) / #categories), 58, 100)
         for _, b in pairs(catBtns) do
             b.Size = UDim2.fromOffset(catW, 28)
         end
         catList.Padding = UDim.new(0, 7)
 
-        local ok, err = pcall(layoutControls, W)
-        if not ok and not selfHeal._errored then
-            selfHeal._errored = true
-            self:Notify("UI builder layout error: " .. tostring(err), 6, "error")
-        end
         refreshPreview()
     end
 
-    connect(studio:GetPropertyChangedSignal("AbsoluteSize"), selfHeal)
+    connect(stage:GetPropertyChangedSignal("AbsoluteSize"), selfHeal)
     selectCategory(categories[1])
 
 
@@ -4720,6 +4938,12 @@ function Library:BuildCustomizeSection(target)
             if p then
                 for k, v in pairs(p) do
                     if draft[k] ~= nil then draft[k] = v end
+                end
+                local st = PresetStyles[name]
+                if st then
+                    for k, v in pairs(st) do
+                        if draft[k] ~= nil then draft[k] = v end
+                    end
                 end
                 draft.Preset = name
                 syncControls()
@@ -4854,20 +5078,52 @@ function Library:BuildCustomizeSection(target)
     })
     ex:AddLabel("Build name above the toolbar is used by Save / Load build.", { Color = "TextMuted", Wrap = true })
 
+    local bd = addCard("Extras", "Backdrop & asset", "eye", 2)
+    controls.BackdropStyle = bd:AddDropdown("EditBackdropStyle", {
+        Text = "Backdrop", Values = { "Subtle tint", "Aurora", "Sunset", "None" },
+        Default = draft.BackdropStyle,
+        Callback = function(v) draft.BackdropStyle = v refreshPreview() markDirty() end,
+    })
+    controls.BackdropStrength = bd:AddSlider("EditBackdropStrength", {
+        Text = "Tint strength", Min = 0, Max = 0.6, Default = draft.BackdropStrength, Rounding = 2,
+        Callback = function(v) draft.BackdropStrength = v refreshPreview() markDirty() end,
+    })
+    controls.BackgroundImage = bd:AddInput("EditBackgroundImage", {
+        Text = "Background asset ID", Default = tostring(draft.BackgroundImage or ""),
+        Placeholder = "rbxassetid://123456789",
+        Callback = function(v) draft.BackgroundImage = tostring(v) refreshPreview() markDirty() end,
+    })
+    controls.BackgroundImageTransparency = bd:AddSlider("EditBackgroundTrans", {
+        Text = "Image fade", Min = 0, Max = 1, Default = draft.BackgroundImageTransparency, Rounding = 2,
+        Callback = function(v) draft.BackgroundImageTransparency = v refreshPreview() markDirty() end,
+    })
+    controls.BackgroundScale = bd:AddDropdown("EditBackgroundScale", {
+        Text = "Image fit", Values = { "Crop", "Fit", "Stretch", "Tile" },
+        Default = draft.BackgroundScale,
+        Callback = function(v) draft.BackgroundScale = v refreshPreview() markDirty() end,
+    })
+    bd:AddLabel("Paste an image asset ID or rbxassetid:// link for the window background.", { Color = "TextMuted", Wrap = true })
+
     -- Recipes
     local rc = addCard("Recipes", "Complete looks", "diamond", 4)
     for i, r in ipairs(recipes) do
         local b = rc:AddButton({
             Text = r.Name,
             Func = function()
-                for k, v in pairs(r) do
-                    if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
+                local st = PresetStyles[r.Preset]
+                if st then
+                    for k, v in pairs(st) do
+                        if draft[k] ~= nil then draft[k] = v end
+                    end
                 end
                 local p = Presets[r.Preset]
                 if p then
                     for k, v in pairs(p) do
                         if draft[k] ~= nil then draft[k] = v end
                     end
+                end
+                for k, v in pairs(r) do
+                    if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
                 end
                 syncControls()
                 refreshPreview()
