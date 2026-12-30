@@ -114,23 +114,23 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(10, 10, 15),
-    Sidebar     = Color3.fromRGB(12, 12, 18),
-    Card        = Color3.fromRGB(16, 16, 24),
-    CardHover   = Color3.fromRGB(21, 21, 31),
-    Border      = Color3.fromRGB(38, 32, 58),
-    Accent      = Color3.fromRGB(139, 92, 255),
-    AccentSoft  = Color3.fromRGB(38, 28, 66),
-    AccentGlow  = Color3.fromRGB(176, 136, 255),
-    Text        = Color3.fromRGB(240, 240, 248),
-    TextDim     = Color3.fromRGB(150, 150, 170),
-    TextMuted   = Color3.fromRGB(96, 96, 118),
-    Field       = Color3.fromRGB(20, 20, 30),
-    FieldBorder = Color3.fromRGB(44, 40, 68),
-    ToggleOff   = Color3.fromRGB(44, 44, 58),
-    KnobOff     = Color3.fromRGB(160, 160, 176),
+    Background  = Color3.fromRGB(11, 11, 17),
+    Sidebar     = Color3.fromRGB(14, 14, 22),
+    Card        = Color3.fromRGB(20, 20, 30),
+    CardHover   = Color3.fromRGB(26, 26, 38),
+    Border      = Color3.fromRGB(48, 42, 72),
+    Accent      = Color3.fromRGB(145, 98, 255),
+    AccentSoft  = Color3.fromRGB(42, 32, 72),
+    AccentGlow  = Color3.fromRGB(186, 148, 255),
+    Text        = Color3.fromRGB(245, 245, 252),
+    TextDim     = Color3.fromRGB(158, 158, 180),
+    TextMuted   = Color3.fromRGB(105, 105, 128),
+    Field       = Color3.fromRGB(24, 24, 36),
+    FieldBorder = Color3.fromRGB(52, 48, 78),
+    ToggleOff   = Color3.fromRGB(48, 48, 64),
+    KnobOff     = Color3.fromRGB(170, 170, 186),
     Knob        = Color3.fromRGB(255, 255, 255),
-    SliderTrack = Color3.fromRGB(34, 34, 48),
+    SliderTrack = Color3.fromRGB(38, 38, 54),
     Risk        = Color3.fromRGB(255, 80, 100),
     Success     = Color3.fromRGB(70, 210, 120),
     Warning     = Color3.fromRGB(255, 190, 60),
@@ -148,7 +148,7 @@ local Presets = {
     Rose   = Color3.fromRGB(255, 96, 146),
 }
 
-local Radius = { Window = 16, Card = 14, Control = 8, Tab = 10, Tiny = 6, Popup = 10 }
+local Radius = { Window = 18, Card = 15, Control = 9, Tab = 11, Tiny = 7, Popup = 11 }
 
 -- Space between a card and the column scrollbar
 local GUTTER = 14
@@ -762,7 +762,7 @@ local function makeGroup(col, title, iconName, tab)
     })
     themed(card, "BackgroundColor3", "Card")
     corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1, 0.35)
+    local cardStroke = stroke(card, "Border", 1.1, 0.28)
     local cardScale = new("UIScale", { Parent = card })
     vlist(card, 0)
 
@@ -791,7 +791,7 @@ local function makeGroup(col, title, iconName, tab)
     chevron.Position = UDim2.new(1, -30, 0.5, -5)
 
     local divider = new("Frame", {
-        BackgroundTransparency = 0.35,
+        BackgroundTransparency = 0.28,
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 1),
         LayoutOrder = 2,
@@ -807,8 +807,8 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = true,
         Parent = card,
     })
-    pad(body, 20, 16, 20, 20)
-    vlist(body, 14)
+    pad(body, 18, 14, 18, 18)
+    vlist(body, 13)
 
     local open = true
     header.MouseButton1Click:Connect(function()
@@ -820,10 +820,12 @@ local function makeGroup(col, title, iconName, tab)
     header.MouseEnter:Connect(function()
         themedTween(card, "BackgroundColor3", "CardHover", Anim.Quick)
         themedTween(cardStroke, "Color", "Accent", Anim.Quick)
+        tween(cardStroke, { Transparency = 0.15 }, Anim.Quick)
     end)
     header.MouseLeave:Connect(function()
         themedTween(card, "BackgroundColor3", "Card", Anim.Quick)
         themedTween(cardStroke, "Color", "Border", Anim.Quick)
+        tween(cardStroke, { Transparency = 0.28 }, Anim.Quick)
     end)
 
     return setmetatable({ Card = card, Body = body, _n = 0, Title = title }, Group)
@@ -889,7 +891,7 @@ function Group:AddButton(opts)
     themed(b, "BackgroundColor3", "Field")
     themed(b, "TextColor3", opts.Risky and "Risk" or "Text")
     corner(b, Radius.Control)
-    local s = stroke(b, "FieldBorder", 1, 0.3)
+    local s = stroke(b, "FieldBorder", 1, 0.22)
     local sc = new("UIScale", { Parent = b })
 
     b.MouseEnter:Connect(function()
@@ -1175,7 +1177,7 @@ function Group:AddDropdown(idx, opts)
     })
     themed(box, "BackgroundColor3", "Field")
     corner(box, Radius.Control)
-    local boxStroke = stroke(box, "FieldBorder", 1, 0.4)
+    local boxStroke = stroke(box, "FieldBorder", 1, 0.25)
     local boxScale = new("UIScale", { Parent = box })
 
     local valueLbl = new("TextLabel", {
@@ -2012,13 +2014,13 @@ local function buildWaves(outer)
     -- continuous stroke instead of a chain of beads.
     local SEG = 36
     local LAYERS = {
-        { thick = 38, transp = 0.90, key = "Accent" },
-        { thick = 14, transp = 0.58, key = "Accent" },
-        { thick = 3,  transp = 0.10, key = "AccentGlow" },
+        { thick = 34, transp = 0.93, key = "Accent" },
+        { thick = 12, transp = 0.68, key = "Accent" },
+        { thick = 2.5,  transp = 0.18, key = "AccentGlow" },
     }
     local ribbons = {
-        { phase = 0.0, amp = 0.085, base = 0.78, lift = 0.30, speed = 0.45, start = 0.28, dim = 1.0 },
-        { phase = 2.1, amp = 0.065, base = 0.92, lift = 0.20, speed = 0.62, start = 0.40, dim = 0.55 },
+        { phase = 0.0, amp = 0.075, base = 0.80, lift = 0.28, speed = 0.38, start = 0.30, dim = 0.85 },
+        { phase = 2.1, amp = 0.055, base = 0.93, lift = 0.18, speed = 0.52, start = 0.42, dim = 0.45 },
     }
 
     for _, rb in ipairs(ribbons) do
@@ -2115,15 +2117,17 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
-    stroke(outer, "Accent", 1.2, 0.55)
+    stroke(outer, "Border", 1.35, 0.18)
     local outerScale = new("UIScale", { Scale = 0.92, Parent = outer })
 
     buildWaves(outer)
 
-    -- Top highlight line that fades toward the sides
+    -- Soft top edge highlight (subtle, premium)
     local topLine = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 1),
+        Size = UDim2.new(1, -36, 0, 1),
+        Position = UDim2.fromOffset(18, 0),
         BorderSizePixel = 0,
+        BackgroundTransparency = 0.55,
         ZIndex = 6,
         Parent = outer,
     })
