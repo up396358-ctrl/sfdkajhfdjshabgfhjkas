@@ -1,7 +1,16 @@
 --[[
-    Seraph UI Library v10
+    Seraph UI Library v10 (Fixed)
     ======================================================================
     A dashboard-style UI library with a Linoria-compatible API.
+
+    Fixes in this version
+        * Wave ribbons no longer show beads/seams (square segments with a
+          tiny overlap instead of heavily-overlapping rounded capsules).
+        * Ribbons flow in parallel instead of crossing, and fade in after
+          the sidebar and out at the right rim (no hard cut edges).
+        * Window uses a single clean rim (removed the doubling inset rim).
+        * Cleaner show/hide animation, animated close/minimize buttons,
+          and a tab pill that stays aligned while the window scales.
 
     Layout
         Sidebar with a sliding tab pill, a MENU label and a status footer.
@@ -1997,14 +2006,16 @@ function Group:AddKeyPicker(idx, opts)
 end
 
 --------------------------------------------------------------------
+-- 15. Ribbon waves — smooth, layered silk flow
 --------------------------------------------------------------------
---------------------------------------------------------------------
---------------------------------------------------------------------
--- 15. Ribbon waves — full-panel continuous flow
---------------------------------------------------------------------
--- Capsule path + perpendicular soft gradient on every segment so seams
--- disappear. Covers the whole panel, stays readable, animates smoothly.
-local function buildWaves(outer)
+-- * Segments are square-ended rectangles that overlap 1.5px instead of
+--   rounded capsules overlapping by thickness*1.05. The rounded caps were
+--   the beads / dark seams visible along every wave.
+-- * Ribbons share one flow speed and are phase-offset slightly, so they
+--   stay parallel and never pile up into hard X crossings.
+-- * Alpha fades in after the sidebar and fades out at the right edge,
+--   removing the hard vertical cut at the sidebar border.
+local function buildWaves(outer, sidebarW, panelW)
     local layer = new("Frame", {
         Name = "Waves",
         Size = UDim2.fromScale(1, 1),
@@ -2015,58 +2026,65 @@ local function buildWaves(outer)
         Parent = outer,
     })
 
-    local SEG = 110
-    -- Each ribbon: path params + stacked stroke widths (halo / body / core)
+    local SEG = 96
+    sidebarW = sidebarW or 0
+    panelW = panelW or 860
+
+    -- All ribbons share the same speed; only a small phase offset separates
+    -- them, so their vertical order never changes (no crossing/overlap).
     local ribbons = {
         {
-            phase = 0.0, speed = 0.38,
-            amp = 0.10, base = 0.42, lift = 0.08, start = -0.02,
-            dim = 1.00,
+            phase = 0.00, base = 0.27, lift = 0.025, amp = 0.060, dim = 0.78,
             layers = {
-                { thick = 38, t = 0.93, key = "Accent" },
-                { thick = 16, t = 0.86, key = "Accent" },
-                { thick = 5,  t = 0.72, key = "AccentGlow" },
+                { thick = 44, t = 0.940, key = "Accent" },
+                { thick = 18, t = 0.875, key = "Accent" },
+                { thick = 5,  t = 0.760, key = "AccentGlow" },
             },
         },
         {
-            phase = 2.15, speed = 0.48,
-            amp = 0.09, base = 0.58, lift = 0.12, start = 0.00,
-            dim = 0.85,
+            phase = 0.38, base = 0.46, lift = 0.020, amp = 0.056, dim = 0.94,
             layers = {
-                { thick = 32, t = 0.94, key = "Accent" },
-                { thick = 14, t = 0.88, key = "Accent" },
-                { thick = 4,  t = 0.74, key = "AccentGlow" },
+                { thick = 38, t = 0.940, key = "Accent" },
+                { thick = 15, t = 0.865, key = "Accent" },
+                { thick = 4,  t = 0.730, key = "AccentGlow" },
             },
         },
         {
-            phase = 4.1, speed = 0.30,
-            amp = 0.07, base = 0.72, lift = 0.16, start = 0.05,
-            dim = 0.70,
+            phase = 0.76, base = 0.65, lift = 0.015, amp = 0.060, dim = 0.74,
             layers = {
-                { thick = 28, t = 0.95, key = "Accent" },
-                { thick = 11, t = 0.89, key = "AccentGlow" },
-                { thick = 3,  t = 0.78, key = "AccentGlow" },
+                { thick = 36, t = 0.945, key = "Accent" },
+                { thick = 14, t = 0.885, key = "AccentGlow" },
+                { thick = 4,  t = 0.800, key = "AccentGlow" },
             },
         },
         {
-            phase = 1.1, speed = 0.55,
-            amp = 0.08, base = 0.30, lift = -0.04, start = -0.05,
-            dim = 0.55,
+            phase = 1.14, base = 0.83, lift = 0.010, amp = 0.050, dim = 0.58,
             layers = {
-                { thick = 24, t = 0.95, key = "Accent" },
-                { thick = 8,  t = 0.90, key = "AccentGlow" },
+                { thick = 30, t = 0.950, key = "Accent" },
+                { thick = 10, t = 0.900, key = "AccentGlow" },
             },
         },
     }
 
-    -- Soft falloff across the stroke width (kills the bead look)
+    -- Soft falloff across the stroke width (no hard band edges)
     local softEdge = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.22, 0.25),
-        NumberSequenceKeypoint.new(0.50, 0),
-        NumberSequenceKeypoint.new(0.78, 0.25),
-        NumberSequenceKeypoint.new(1, 1),
+        NumberSequenceKeypoint.new(0.00, 1.00),
+        NumberSequenceKeypoint.new(0.18, 0.42),
+        NumberSequenceKeypoint.new(0.50, 0.00),
+        NumberSequenceKeypoint.new(0.82, 0.42),
+        NumberSequenceKeypoint.new(1.00, 1.00),
     })
+
+    local START = -0.02
+    local END_X = 1.06
+
+    local function edgeFade(x)
+        -- Smoothstep in after the sidebar, out near the right rim
+        local a = math.clamp((x - sidebarW) / 120, 0, 1)
+        a = a * a * (3 - 2 * a)
+        local b = math.clamp((panelW * END_X - x) / 70, 0, 1)
+        return a * b
+    end
 
     for _, rb in ipairs(ribbons) do
         rb.frames = {}
@@ -2079,20 +2097,20 @@ local function buildWaves(outer)
                     Parent = layer,
                 })
                 themed(f, "BackgroundColor3", L.key)
-                corner(f, math.floor(L.thick / 2 + 0.5))
+                -- No UICorner: square ends butt together seamlessly.
 
-                -- Perpendicular soft edge
                 new("UIGradient", {
                     Transparency = softEdge,
                     Rotation = 90,
                     Parent = f,
                 })
 
-                -- Fade along the ribbon (left quieter, right stronger)
-                local tt = (i - 1) / (SEG - 1)
-                local along = 0.15 + 0.85 * tt
-                local baseT = 1 - (1 - L.t) * rb.dim * along
-                f.BackgroundTransparency = math.clamp(baseT, 0.55, 0.97)
+                -- Static per-segment alpha: along-ribbon gradient * edge fade.
+                local tt = (i - 0.5) / SEG
+                local x = panelW * (START + (END_X - START) * tt)
+                local along = 0.10 + 0.90 * tt
+                local opacity = (1 - L.t) * rb.dim * along * edgeFade(x)
+                f.BackgroundTransparency = math.clamp(1 - opacity, 0.60, 0.985)
 
                 rb.frames[li][i] = f
             end
@@ -2100,24 +2118,24 @@ local function buildWaves(outer)
     end
 
     local function point(rb, t, W, H, time)
-        -- Full-panel path: x spans width, y sweeps mid-panel with smooth sine
-        local x = W * (rb.start + (1.08 - rb.start) * t)
-        local w1 = math.sin(t * math.pi * 1.6 + rb.phase + time * rb.speed)
-        local w2 = 0.35 * math.sin(t * math.pi * 0.7 - time * rb.speed * 0.65 + rb.phase * 0.5)
-        local y = H * (rb.base + rb.lift * t + rb.amp * (w1 + w2))
+        local x = W * (START + (END_X - START) * t)
+        local flow = math.sin(t * math.pi * 1.25 + time * 0.45 + rb.phase)
+        local ripple = math.sin(t * math.pi * 2.20 - time * 0.30 + rb.phase * 0.55)
+        local y = H * (rb.base + rb.lift * t + rb.amp * (flow + 0.32 * ripple))
         return Vector2.new(x, y)
     end
 
     local function place(frame, a, b, thickness)
         local dx, dy = b.X - a.X, b.Y - a.Y
         local len = math.sqrt(dx * dx + dy * dy)
-        -- Overlap so capsules merge into one continuous ribbon
-        frame.Size = UDim2.fromOffset(math.max(len + thickness * 1.05, thickness + 2), thickness)
+        -- Tiny overlap only; the old thickness * 1.05 overlap made the beads.
+        frame.Size = UDim2.fromOffset(len + 1.5, thickness)
         frame.Position = UDim2.fromOffset((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5)
         frame.Rotation = math.deg(math.atan2(dy, dx))
     end
 
     local t0 = os.clock()
+    local pts = table.create(SEG + 1)
     local conn
     conn = RunService.RenderStepped:Connect(function()
         if Library.Unloaded or not layer.Parent then
@@ -2131,13 +2149,13 @@ local function buildWaves(outer)
         local time = os.clock() - t0
 
         for _, rb in ipairs(ribbons) do
-            local pts = table.create(SEG + 1)
             for i = 0, SEG do
                 pts[i] = point(rb, i / SEG, W, H, time)
             end
             for li, L in ipairs(rb.layers) do
+                local frames = rb.frames[li]
                 for i = 1, SEG do
-                    place(rb.frames[li][i], pts[i - 1], pts[i], L.thick)
+                    place(frames[i], pts[i - 1], pts[i], L.thick)
                 end
             end
         end
@@ -2146,6 +2164,7 @@ local function buildWaves(outer)
     return layer
 end
 
+--------------------------------------------------------------------
 -- 16. Window
 --------------------------------------------------------------------
 function Library:CreateWindow(config)
@@ -2173,41 +2192,30 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
-    -- Outer edge: soft purple rim (reference)
-    stroke(outer, "Accent", 1.5, 0.4)
+    -- Outer edge: one soft rim only. The old extra inner rim doubled the
+    -- outline at the corners, which is what looked sharp/overlapping.
+    stroke(outer, "Accent", 1.25, 0.45)
     local outerScale = new("UIScale", { Scale = 0.92, Parent = outer })
 
-    buildWaves(outer)
+    buildWaves(outer, sideW, width)
 
-    -- Inner rim so corners stay clean / not square
-    local innerRim = new("Frame", {
-        Size = UDim2.new(1, -2, 1, -2),
-        Position = UDim2.fromOffset(1, 1),
-        BackgroundTransparency = 1,
+    -- Soft gloss along the top edge (inset, so it does not fight the rim)
+    local topGlow = new("Frame", {
+        Size = UDim2.new(1, -56, 0, 1),
+        Position = UDim2.fromOffset(28, 2),
         BorderSizePixel = 0,
-        ZIndex = 5,
-        Parent = outer,
-    })
-    corner(innerRim, math.max(Radius.Window - 1, 1))
-    stroke(innerRim, "Border", 1, 0.55)
-
-    -- Soft top edge highlight (fades at corners so edges stay round)
-    local topLine = new("Frame", {
-        Size = UDim2.new(1, -48, 0, 1),
-        Position = UDim2.fromOffset(24, 1),
-        BorderSizePixel = 0,
-        BackgroundTransparency = 0.35,
+        BackgroundTransparency = 0.55,
         ZIndex = 6,
         Parent = outer,
     })
-    themed(topLine, "BackgroundColor3", "Accent")
+    themed(topGlow, "BackgroundColor3", "AccentGlow")
     new("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0.15),
+            NumberSequenceKeypoint.new(0.5, 0),
             NumberSequenceKeypoint.new(1, 1),
         }),
-        Parent = topLine,
+        Parent = topGlow,
     })
 
     -- Sidebar
@@ -2235,7 +2243,7 @@ function Library:CreateWindow(config)
     -- Sliding pill behind the active tab
     local pill = new("Frame", {
         Size = UDim2.new(1, -24, 0, 42),
-        Position = UDim2.fromOffset(12, 46),
+        Position = UDim2.fromOffset(12, 42),
         BorderSizePixel = 0,
         ZIndex = 1,
         Parent = sidebar,
@@ -2326,32 +2334,48 @@ function Library:CreateWindow(config)
         Parent = main,
     })
 
-    local closeBtn = new("TextButton", {
-        Size = UDim2.fromOffset(26, 26),
-        Position = UDim2.new(1, -30, 0, 14),
-        BackgroundTransparency = 1,
-        Text = "",
-        AutoButtonColor = false,
-        ZIndex = 6,
-        Parent = topBar,
-    })
-    local closeIcon = icon(closeBtn, "close", 10, "Accent")
+    local function windowButton(glyph, xOffset, hoverKey)
+        local btn = new("TextButton", {
+            Size = UDim2.fromOffset(28, 28),
+            Position = UDim2.new(1, xOffset, 0, 14),
+            BackgroundTransparency = 1,
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 6,
+            Parent = topBar,
+        })
 
-    local minBtn = new("TextButton", {
-        Size = UDim2.fromOffset(26, 26),
-        Position = UDim2.new(1, -60, 0, 14),
-        BackgroundTransparency = 1,
-        Text = "",
-        AutoButtonColor = false,
-        ZIndex = 6,
-        Parent = topBar,
-    })
-    local minIcon = icon(minBtn, "minus", 10, "Accent")
+        local bg = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 1,
+            Parent = btn,
+        })
+        corner(bg, 14)
+        themed(bg, "BackgroundColor3", hoverKey)
 
-    closeBtn.MouseEnter:Connect(function() retint(closeIcon, "Risk") end)
-    closeBtn.MouseLeave:Connect(function() retint(closeIcon, "Accent") end)
-    minBtn.MouseEnter:Connect(function() retint(minIcon, "AccentGlow") end)
-    minBtn.MouseLeave:Connect(function() retint(minIcon, "Accent") end)
+        local ic = icon(btn, glyph, 10, "Accent")
+        ic.ZIndex = 2
+        local btnScale = new("UIScale", { Parent = btn })
+
+        btn.MouseEnter:Connect(function()
+            tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
+            retint(ic, hoverKey)
+        end)
+        btn.MouseLeave:Connect(function()
+            tween(bg, { BackgroundTransparency = 1 }, Anim.Quick)
+            retint(ic, "Accent")
+            press(btnScale, false)
+        end)
+        btn.MouseButton1Down:Connect(function() press(btnScale, true) end)
+        btn.MouseButton1Up:Connect(function() press(btnScale, false) end)
+
+        return btn, ic
+    end
+
+    local closeBtn, closeIcon = windowButton("close", -34, "Risk")
+    local minBtn, minIcon = windowButton("minus", -66, "AccentGlow")
 
     local window = {
         ScreenGui = gui,
@@ -2366,26 +2390,41 @@ function Library:CreateWindow(config)
     makeDraggable(sidebar, outer, function() return window.Locked end)
     makeDraggable(topBar, outer, function() return window.Locked end)
 
+    window._visTweens = {}
+    window._visToken = 0
+
+    local function playVis(obj, props, info)
+        local prev = window._visTweens[obj]
+        if prev then prev:Cancel() end
+        local t = tween(obj, props, info)
+        window._visTweens[obj] = t
+        return t
+    end
+
     function window:SetVisible(v)
-        self.Visible = v and true or false
-        Library.Open = self.Visible
+        v = v and true or false
+        if self.Visible == v then return end
+        self.Visible = v
+        Library.Open = v
         Library:_closePopup()
-        if self.Visible then
+
+        self._visToken = (self._visToken or 0) + 1
+        local token = self._visToken
+
+        if v then
             outer.Visible = true
-            outerScale.Scale = 0.94
-            outer.BackgroundTransparency = 0.08
-            outerScale.Scale = 0.88
-    outer.BackgroundTransparency = 0.15
-    tween(outerScale, { Scale = 1 }, Anim.Pop)
-    tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
-            tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
+            outerScale.Scale = 0.92
+            outer.BackgroundTransparency = 0.14
+            playVis(outerScale, { Scale = 1 }, Anim.Pop)
+            playVis(outer, { BackgroundTransparency = 0 }, Anim.Soft)
         else
-            tween(outerScale, { Scale = 0.94 }, Anim.Soft)
-            tween(outer, { BackgroundTransparency = 0.08 }, Anim.Soft)
-            task.delay(0.28, function()
-                if not self.Visible then
+            playVis(outerScale, { Scale = 0.94 }, Anim.Soft)
+            local fade = playVis(outer, { BackgroundTransparency = 0.12 }, Anim.Soft)
+            fade.Completed:Connect(function()
+                if token == self._visToken and not self.Visible then
                     outer.Visible = false
                     outer.BackgroundTransparency = 0
+                    outerScale.Scale = 1
                 end
             end)
         end
@@ -2442,13 +2481,15 @@ function Library:CreateWindow(config)
         end)
     end
 
+    -- Button height 40 + list gap 4; pill is 42 tall so offset by -1.
+    -- Layout math avoids AbsolutePosition being distorted while UIScale animates.
     local function movePill(tab, instant)
-        local y = tab._btn.AbsolutePosition.Y - sidebar.AbsolutePosition.Y
+        local y = 42 + (tab._index - 1) * 44 - 1
         if instant then
             pill.Position = UDim2.fromOffset(12, y)
         else
             tween(pill, { Position = UDim2.fromOffset(12, y) },
-                TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
         end
     end
 
@@ -2486,11 +2527,7 @@ function Library:CreateWindow(config)
         self.ActiveTab = target
         Library:_closePopup()
 
-        if first then
-            task.defer(function() movePill(target, true) end)
-        else
-            movePill(target, false)
-        end
+        movePill(target, first)
         setTitle(target, first)
 
         for _, t in ipairs(self.Tabs) do
@@ -2501,7 +2538,7 @@ function Library:CreateWindow(config)
 
     function window:AddTab(name, iconName, subtitle)
         name = tostring(name)
-        local tab = { Name = name, Subtitle = subtitle, _cards = {} }
+        local tab = { Name = name, Subtitle = subtitle, _cards = {}, _index = #self.Tabs + 1 }
 
         local btn = new("TextButton", {
             Size = UDim2.new(1, 0, 0, 40),
@@ -2509,7 +2546,7 @@ function Library:CreateWindow(config)
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
-            LayoutOrder = #self.Tabs + 1,
+            LayoutOrder = tab._index,
             Parent = tabList,
         })
         tab._btn = btn
@@ -2612,10 +2649,10 @@ function Library:CreateWindow(config)
         return tab
     end
 
-    outerScale.Scale = 0.88
-    outer.BackgroundTransparency = 0.15
-    tween(outerScale, { Scale = 1 }, Anim.Pop)
-    tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
+    outerScale.Scale = 0.90
+    outer.BackgroundTransparency = 0.14
+    playVis(outerScale, { Scale = 1 }, Anim.Pop)
+    playVis(outer, { BackgroundTransparency = 0 }, Anim.Soft)
 
     table.insert(self._windows, window)
     self.Window = window
