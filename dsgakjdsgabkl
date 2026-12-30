@@ -89,6 +89,7 @@ local Env = {
 --------------------------------------------------------------------
 local Library = {
     Version       = "13.0.0",
+    Brand         = { "Hollowoodz", "UI Studio" },
     Unloaded      = false,
     Open          = true,
     Env           = Env,
@@ -2495,63 +2496,111 @@ function Library:CreateWindow(config)
     })
     themed(brandRule, "BackgroundColor3", "Border")
 
-    -- Frame-by-frame lettering: writes "Hollowoodz" one character at a time
-    -- with a moving caret, holds, then starts over. No decorative lines.
-    local brandWord = "Hollowoodz"
-    local brandFont = Enum.Font.Code or Library.FontBold
-    local brandSize = isMobile and 9 or 15
-    local charW = brandSize * 0.62
-    local okW, measured = pcall(function()
-        return TextService:GetTextSize("M", brandSize, brandFont, Vector2.new(200, 100)).X
-    end)
-    if okW and type(measured) == "number" and measured > 0 then charW = measured end
-    local startX = isMobile and math.max(4, math.floor((64 - #brandWord * charW) / 2)) or 14
-    local letters = {}
-    for i = 1, #brandWord do
-        local l = new("TextLabel", {
-            BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(charW + 2, 24),
-            Position = UDim2.fromOffset(startX + (i - 1) * charW, 16),
-            Font = brandFont,
-            TextSize = brandSize,
-            Text = brandWord:sub(i, i),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextYAlignment = Enum.TextYAlignment.Center,
-            TextTransparency = 1,
+    -- Multi-word typewriter brand: types a word, erases it letter by letter,
+    -- then types the next. Brand accepts "A | B" or { "A", "B" }.
+    local function normalizeBrandWords(src)
+        local out = {}
+        if type(src) == "string" then
+            for part in src:gmatch("[^|]+") do
+                local t = part:match("^%s*(.-)%s*$")
+                if t ~= "" then table.insert(out, t) end
+            end
+        elseif type(src) == "table" then
+            for _, v in ipairs(src) do
+                local t = tostring(v):match("^%s*(.-)%s*$")
+                if t ~= "" then table.insert(out, t) end
+            end
+        end
+        if #out == 0 then out = { "Hollowoodz", "UI Studio" } end
+        return out
+    end
+
+    local brandTypewriter = nil
+    local function buildBrandTypewriter(src)
+        if brandTypewriter then brandTypewriter() end
+        local words = normalizeBrandWords(src)
+        self.Brand = words
+
+        local brandFont = Enum.Font.Code or Library.FontBold
+        local brandSize = isMobile and 9 or 15
+        local charW = brandSize * 0.62
+        local okW, measured = pcall(function()
+            return TextService:GetTextSize("M", brandSize, brandFont, Vector2.new(200, 100)).X
+        end)
+        if okW and type(measured) == "number" and measured > 0 then charW = measured end
+        local longest = 0
+        for _, w in ipairs(words) do if #w > longest then longest = #w end end
+        local railW = isMobile and 64 or sideW
+        charW = math.min(charW, (railW - 24) / math.max(longest, 1))
+        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 14
+
+        local letters = {}
+        for i = 1, longest do
+            local l = new("TextLabel", {
+                BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(charW + 2, 24),
+                Position = UDim2.fromOffset(startX + (i - 1) * charW, 16),
+                Font = brandFont,
+                TextSize = brandSize,
+                Text = "",
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Center,
+                TextTransparency = 1,
+                Visible = false,
+                Parent = brand,
+            })
+            themed(l, "TextColor3", "Text")
+            letters[i] = l
+        end
+        local caret = new("Frame", {
+            Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.8),
+            Position = UDim2.fromOffset(startX, 21),
+            BackgroundTransparency = 0.4,
+            BorderSizePixel = 0,
             Parent = brand,
         })
-        themed(l, "TextColor3", "Text")
-        letters[i] = l
-    end
-    local caret = new("Frame", {
-        Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.8),
-        Position = UDim2.fromOffset(startX, 21),
-        BackgroundTransparency = 0.5,
-        BorderSizePixel = 0,
-        Parent = brand,
-    })
-    themed(caret, "BackgroundColor3", "TextDim")
+        themed(caret, "BackgroundColor3", "TextDim")
 
-    task.spawn(function()
-        while not Library.Unloaded and brand.Parent do
-            for _, l in ipairs(letters) do l.TextTransparency = 1 end
-            caret.Position = UDim2.fromOffset(startX, 21)
-            caret.BackgroundTransparency = 0.4
-            task.wait(0.3)
-            for i, l in ipairs(letters) do
-                if Library.Unloaded or not brand.Parent then break end
-                l.TextTransparency = 0
-                caret.Position = UDim2.fromOffset(startX + i * charW + 1, 21)
-                task.wait(0.055)
-            end
-            for b = 1, 6 do
-                if Library.Unloaded or not brand.Parent then break end
-                caret.BackgroundTransparency = (b % 2 == 0) and 0.35 or 1
-                task.wait(0.28)
-            end
-            task.wait(1.4)
+        local alive = true
+        brandTypewriter = function()
+            alive = false
+            caret:Destroy()
+            for _, l in ipairs(letters) do l:Destroy() end
         end
-    end)
+
+        task.spawn(function()
+            local wi = 1
+            while alive and not Library.Unloaded and brand.Parent do
+                local word = words[wi]
+                for i = 1, #word do
+                    if not alive or Library.Unloaded or not brand.Parent then break end
+                    local l = letters[i]
+                    l.Text = word:sub(i, i)
+                    l.Visible = true
+                    l.TextTransparency = 0
+                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, 21)
+                    task.wait(0.055)
+                end
+                for b = 1, 4 do
+                    if not alive or Library.Unloaded or not brand.Parent then break end
+                    caret.BackgroundTransparency = (b % 2 == 0) and 0.35 or 1
+                    task.wait(0.25)
+                end
+                caret.BackgroundTransparency = 0.35
+                for i = #word, 1, -1 do
+                    if not alive or Library.Unloaded or not brand.Parent then break end
+                    letters[i].Visible = false
+                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, 21)
+                    task.wait(0.032)
+                end
+                task.wait(0.18)
+                wi = (wi % #words) + 1
+            end
+        end)
+    end
+
+    buildBrandTypewriter(config.Brand or self.Brand)
+    self._brandRefresh = buildBrandTypewriter
 
     if not isMobile then
         local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
@@ -3055,6 +3104,15 @@ function Library:SetTitle(text)
         if self.Window.ActiveTab and self.Window._setHeader then
             self.Window._setHeader(self.Window.ActiveTab)
         end
+    end
+end
+
+-- Changes the animated brand words on the active window.
+-- Accepts a string ("Hollowoodz | UI Studio") or a table of words.
+function Library:SetBrand(brand)
+    self.Brand = brand
+    if self._brandRefresh then
+        self._brandRefresh(brand)
     end
 end
 
@@ -5849,6 +5907,7 @@ function Library:Unload()
     self._keyHint = nil
     self._autoStatus = nil
     self._syncCustomizeControls = nil
+    self._brandRefresh = nil
     self._launchedWindow = nil
     table.clear(self._corners)
     table.clear(self._panels)
