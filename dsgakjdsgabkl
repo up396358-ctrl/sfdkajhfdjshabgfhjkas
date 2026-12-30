@@ -133,6 +133,7 @@ local Library = {
     _textObjects  = setmetatable({}, { __mode = "k" }),
     _layouts      = setmetatable({}, { __mode = "k" }),
     _panels       = setmetatable({}, { __mode = "k" }),
+    _edges        = { cards = {}, tabs = {}, controls = {}, headers = {} },
     CornerScale   = 1,
     TextScale     = 1,
     SpacingScale  = 1,
@@ -948,13 +949,14 @@ local function makeGroup(col, title, iconName, tab)
     })
     themed(card, "BackgroundColor3", "Card")
     panel(card)
-    corner(card, Radius.Card)
+    local cardCorner = corner(card, Radius.Card)
     local cardStroke = stroke(card, "Border", 1, 0.22)
     vlist(card, 0)
 
     if tab then
         table.insert(tab._cards, { card = card })
         table.insert(tab._groupCards, { stroke = cardStroke })
+        table.insert(self._edges.cards, { stroke = cardStroke, corner = cardCorner })
     end
 
     local header = new("TextButton", {
@@ -965,6 +967,7 @@ local function makeGroup(col, title, iconName, tab)
         LayoutOrder = 1,
         Parent = card,
     })
+    table.insert(self._edges.headers, header)
 
     local textX = 18
     if iconName then
@@ -985,6 +988,7 @@ local function makeGroup(col, title, iconName, tab)
         Parent = card,
     })
     themed(divider, "BackgroundColor3", "Border")
+    table.insert(self._edges.cards, { divider = divider })
 
     local body = new("Frame", {
         BackgroundTransparency = 1,
@@ -1079,8 +1083,9 @@ function Group:AddButton(opts)
     })
     themed(b, "BackgroundColor3", "Field")
     themed(b, "TextColor3", opts.Risky and "Risk" or "Text")
-    corner(b, Radius.Control)
+    local bc = corner(b, Radius.Control)
     local s = stroke(b, "FieldBorder", 1, 0.22)
+    table.insert(self._edges.controls, { role = "Button", corner = bc, stroke = s })
     local sc = new("UIScale", { Parent = b })
     local hovering = false
 
@@ -1147,8 +1152,9 @@ function Group:AddToggle(idx, opts)
         BorderSizePixel = 0,
         Parent = r,
     })
-    corner(track, 11)
+    local tc = corner(track, 11)
     local trackStroke = stroke(track, "AccentGlow", 1, 1)
+    table.insert(self._edges.controls, { role = "Toggle", corner = tc, stroke = trackStroke, track = track })
 
     local knob = new("Frame", {
         Size = UDim2.fromOffset(16, 16),
@@ -1228,7 +1234,9 @@ function Group:AddSlider(idx, opts)
         Parent = r,
     })
     themed(track, "BackgroundColor3", "SliderTrack")
-    corner(track, 3)
+    local stc = corner(track, 3)
+    local st = stroke(track, "Border", 1, 1)
+    table.insert(self._edges.controls, { role = "Slider", corner = stc, stroke = st, track = track })
 
     local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
     themed(fill, "BackgroundColor3", "Accent")
@@ -1375,8 +1383,9 @@ function Group:AddDropdown(idx, opts)
         Parent = r,
     })
     themed(box, "BackgroundColor3", "Field")
-    corner(box, Radius.Control)
+    local dbc = corner(box, Radius.Control)
     local boxStroke = stroke(box, "FieldBorder", 1, 0.25)
+    table.insert(self._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
     local boxScale = new("UIScale", { Parent = box })
 
     local valueLbl = new("TextLabel", {
@@ -1847,9 +1856,10 @@ function Group:AddInput(idx, opts)
     themed(box, "BackgroundColor3", "Field")
     themed(box, "TextColor3", "Text")
     themed(box, "PlaceholderColor3", "TextMuted")
-    corner(box, Radius.Control)
+    local ibc = corner(box, Radius.Control)
     pad(box, 10, 0, 10, 0)
     local s = stroke(box, "FieldBorder", 1, 0.4)
+    table.insert(self._edges.controls, { role = "Input", corner = ibc, stroke = s })
 
     box.Focused:Connect(function()
         themedTween(label, "TextColor3", "Accent", Anim.Quick)
@@ -2238,8 +2248,10 @@ function Library:CreateWindow(config)
         Parent = gui,
     })
     themed(outer, "BackgroundColor3", "Background")
-    corner(outer, Radius.Window)
-    stroke(outer, "Border", 1, 0.08)
+    local outerCorner = corner(outer, Radius.Window)
+    self._edges.windowCorner = outerCorner
+    local outerStroke = stroke(outer, "Border", 1, 0.08)
+    self._edges.window = outerStroke
     buildBackdrop(outer, sideW, width)
 
     -- ----------------------------------------------------------------
@@ -2312,7 +2324,8 @@ function Library:CreateWindow(config)
         Parent = sidebar,
     })
     pad(navList, 0, 2, 0, 0)
-    vlist(navList, 2)
+    local navLayout = vlist(navList, 2)
+    self._navLayout = navLayout
 
     local footRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
@@ -2448,6 +2461,7 @@ function Library:CreateWindow(config)
     window._sidebar = sidebar
     window._main = main
     window._outer = outer
+    window._navLayout = self._navLayout
     window._statusDot = statusDot
     window._keyHint = self._keyHint
     window._navIcons = {}
@@ -2566,7 +2580,8 @@ function Library:CreateWindow(config)
             Parent = navList,
         })
         tab._btn = btn
-        corner(btn, Radius.Tab)
+        local navCorner = corner(btn, Radius.Tab)
+        table.insert(self._edges.tabs, { btn = btn, corner = navCorner, bar = bar, label = tabText })
 
         local bar = new("Frame", {
             Size = UDim2.new(0, 3, 0, 20),
@@ -2593,6 +2608,9 @@ function Library:CreateWindow(config)
         })
         local leftCol = makeColumn(page, "Left")
         local rightCol = makeColumn(page, "Right")
+        tab._page = page
+        tab._leftCol = leftCol
+        tab._rightCol = rightCol
 
         tab._setActive = function(on)
             themedTween(btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
@@ -3019,8 +3037,9 @@ end
 function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
-    w = math.clamp(math.floor(tonumber(w) or 940), 320, 1600)
-    h = math.clamp(math.floor(tonumber(h) or 620), 260, 1100)
+    local vp = viewport()
+    w = math.clamp(math.floor(tonumber(w) or 940), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 620), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3324,8 +3343,13 @@ function Library:BuildCustomizeSection(target)
     elseif self.Window then
         tab = self:BuildCustomizeSection(self.Window)
     end
-    if not tab or tab._customizeBuilt then return tab end
-    tab._customizeBuilt = true
+    local oldSetActive = tab._setActive
+    tab._setActive = function(on, prev, instant)
+        oldSetActive(on, prev, instant)
+        if on and tab._refreshPreview then
+            task.defer(tab._refreshPreview)
+        end
+    end
 
     local win = self.Window
     local presets = self:GetPresets()
@@ -3356,6 +3380,20 @@ function Library:BuildCustomizeSection(target)
         d.CardBorders  = true
         d.ToggleShape  = "Pill"
         d.SliderThick  = 6
+        d.WinRadius    = 6
+        d.WinEdgeThick = 1
+        d.WinEdgeTrans = 0.08
+        d.CardRadius   = 5
+        d.CardEdgeThick = 1
+        d.CardEdgeTrans = 0.22
+        d.CardDividers = true
+        d.CardHeaderH  = 42
+        d.TabRadius    = 4
+        d.TabHeight    = 36
+        d.TabGap       = 2
+        d.ControlRadius = 4
+        d.ControlEdgeThick = 1
+        d.ControlEdgeTrans = 0.40
         return d
     end
 
@@ -3368,6 +3406,54 @@ function Library:BuildCustomizeSection(target)
     local function markDirty()
         if statusLbl then
             statusLbl.Text = ("Unsaved changes  ·  press Use customized UI")
+        end
+    end
+
+    local function applyEdges(d)
+        local E = self._edges
+        if E.windowCorner then E.windowCorner.CornerRadius = UDim.new(0, d.WinRadius) end
+        if E.window then
+            E.window.Thickness = d.WinEdgeThick
+            E.window.Transparency = d.WinEdgeTrans
+        end
+        for _, e in ipairs(E.cards) do
+            if e.stroke then
+                e.stroke.Thickness = d.CardEdgeThick
+                e.stroke.Transparency = d.CardBorders and d.CardEdgeTrans or 1
+            end
+            if e.corner then e.corner.CornerRadius = UDim.new(0, d.CardRadius) end
+            if e.divider then e.divider.Visible = d.CardDividers end
+        end
+        for _, h in ipairs(E.headers) do
+            h.Size = UDim2.new(1, 0, 0, d.CardHeaderH)
+        end
+        for _, t in ipairs(E.tabs) do
+            if t.btn then t.btn.Size = UDim2.new(1, 0, 0, d.TabHeight) end
+            if t.corner then t.corner.CornerRadius = UDim.new(0, d.TabRadius) end
+            if t.bar and d.NavStyle == "Accent bar" then
+                t.bar.Position = UDim2.fromOffset(0, math.max(2, (d.TabHeight - 20) / 2))
+            end
+        end
+        if win and win._navLayout then win._navLayout.Padding = UDim.new(0, d.TabGap) end
+        for _, c in ipairs(E.controls) do
+            if c.corner then
+                if c.role == "Toggle" then
+                    c.corner.CornerRadius = UDim.new(0, d.ToggleShape == "Pill" and 11 or d.ControlRadius)
+                elseif c.role == "Slider" then
+                    c.corner.CornerRadius = UDim.new(0, d.SliderThick / 2)
+                else
+                    c.corner.CornerRadius = UDim.new(0, d.ControlRadius)
+                end
+            end
+            if c.stroke then
+                c.stroke.Thickness = d.ControlEdgeThick
+                if c.role ~= "Toggle" and c.role ~= "Slider" then
+                    c.stroke.Transparency = d.ControlEdgeTrans
+                end
+            end
+            if c.role == "Slider" and c.track then
+                c.track.Size = UDim2.new(1, 0, 0, d.SliderThick)
+            end
         end
     end
 
@@ -3388,6 +3474,7 @@ function Library:BuildCustomizeSection(target)
         self:SetPanelTransparency(draft.Opacity)
         self:SetWindowSize(draft.Width, draft.Height)
         self:SetSidebarWidth(draft.SideW)
+        applyEdges(draft)
 
         if win then
             win._navStyle = draft.NavStyle
@@ -3438,6 +3525,14 @@ function Library:BuildCustomizeSection(target)
             ShowStatus = applied.ShowStatus, ShowHint = applied.ShowHint,
             Uppercase = applied.Uppercase, CardBorders = applied.CardBorders,
             ToggleShape = applied.ToggleShape, SliderThick = applied.SliderThick,
+            WinRadius = applied.WinRadius, WinEdgeThick = applied.WinEdgeThick,
+            WinEdgeTrans = applied.WinEdgeTrans, CardRadius = applied.CardRadius,
+            CardEdgeThick = applied.CardEdgeThick, CardEdgeTrans = applied.CardEdgeTrans,
+            CardDividers = applied.CardDividers, CardHeaderH = applied.CardHeaderH,
+            TabRadius = applied.TabRadius, TabHeight = applied.TabHeight,
+            TabGap = applied.TabGap, ControlRadius = applied.ControlRadius,
+            ControlEdgeThick = applied.ControlEdgeThick,
+            ControlEdgeTrans = applied.ControlEdgeTrans,
         }
         syncControls()
         refreshPreview()
@@ -3447,17 +3542,44 @@ function Library:BuildCustomizeSection(target)
     -- ------------------------------------------------------------
     -- Miniature preview (uses DRAFT only, never the live Theme)
     -- ------------------------------------------------------------
-    local previewCard = tab:AddRightGroupbox("Live preview", "eye")
-    local holder = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 214),
+    -- Full-width preview stage at the top of the Customize page; editor
+    -- columns sit below it so the preview is large and easy to inspect.
+    local stage = new("Frame", {
+        Name = "PreviewStage",
+        Size = UDim2.new(1, 0, 0, 320),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        LayoutOrder = 1,
-        Parent = previewCard.Body,
+        Parent = tab._page or tab:AddLeftGroupbox("_", "_").Body,
     })
-    local previewNote = textLabel(holder, "PREVIEW ONLY — edits here do not change the menu until applied.",
-        "TextMuted", UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 196), 9, Library.FontMedium)
-    previewNote.TextWrapped = true
+    local stageCard = new("Frame", {
+        Size = UDim2.new(1, -2, 1, -8),
+        Position = UDim2.fromOffset(1, 0),
+        BorderSizePixel = 0,
+        Parent = stage,
+    })
+    themed(stageCard, "BackgroundColor3", "Card")
+    corner(stageCard, Radius.Card)
+    stroke(stageCard, "Border", 1, 0.22)
+    local stageTitle = textLabel(stageCard, "LIVE PREVIEW", "Text",
+        UDim2.new(0.6, 0, 0, 16), UDim2.fromOffset(12, 8), 10, Library.FontBold)
+    stageTitle.TextTransparency = 0.15
+    local stageHint = textLabel(stageCard, "Preview only — press USE CUSTOMIZED UI to apply",
+        "TextMuted", UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 286), 9, Library.FontMedium)
+
+    local holder = new("Frame", {
+        Size = UDim2.new(1, -24, 1, -44),
+        Position = UDim2.fromOffset(12, 28),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Parent = stageCard,
+    })
+
+    if tab._leftCol and tab._rightCol then
+        tab._leftCol.Size = UDim2.new(0.5, -30, 1, -338)
+        tab._leftCol.Position = UDim2.fromOffset(24, 332)
+        tab._rightCol.Size = UDim2.new(0.5, -30, 1, -338)
+        tab._rightCol.Position = UDim2.new(0.5, 6, 0, 332)
+    end
 
     -- Preview text helper: takes a raw Color3 (not a theme key)
     local function pvText(parent, str, color, size, pos, textSize, font)
@@ -3480,12 +3602,16 @@ function Library:BuildCustomizeSection(target)
             if c:IsA("Frame") then c:Destroy() end
         end
         local d = draft
-        local s = math.min(260 / math.max(d.Width, 400), 174 / math.max(d.Height, 300))
+        local hw = holder.AbsoluteSize.X
+        local hh = holder.AbsoluteSize.Y
+        if hw <= 0 then hw = 560 end
+        if hh <= 0 then hh = 270 end
+        local s = math.min((hw - 12) / math.max(d.Width, 400), (hh - 8) / math.max(d.Height, 300))
         local pw = d.Width * s
-        local ph = math.min(d.Height * s, 174)
+        local ph = d.Height * s
         local sw = d.SideW * s
-        local rad = math.max(2, 6 * d.CornerScale * s)
-        local crad = math.max(1, 5 * d.CornerScale * s)
+        local rad = math.max(2, d.WinRadius * s)
+        local crad = math.max(1, d.CardRadius * s)
 
         local m = new("Frame", {
             AnchorPoint = Vector2.new(0.5, 0),
@@ -3497,8 +3623,8 @@ function Library:BuildCustomizeSection(target)
         })
         corner(m, rad)
         local ms = new("UIStroke", {
-            Thickness = math.max(0.8, d.BorderThick * s),
-            Transparency = d.CardBorders and 0.25 or 1,
+            Thickness = math.max(0.8, d.WinEdgeThick * s),
+            Transparency = d.WinEdgeTrans,
             Color = d.Border,
             Parent = m,
         })
@@ -3653,8 +3779,8 @@ function Library:BuildCustomizeSection(target)
             corner(card, crad)
             if d.CardBorders then
                 new("UIStroke", {
-                    Thickness = math.max(0.7, d.BorderThick * s),
-                    Transparency = 0.22,
+                    Thickness = math.max(0.7, d.CardEdgeThick * s),
+                    Transparency = d.CardEdgeTrans,
                     Color = d.Border,
                     Parent = card,
                 })
@@ -3787,13 +3913,16 @@ function Library:BuildCustomizeSection(target)
         })
     end
 
+    local vpLim = viewport()
+    local maxW = math.max(560, math.floor(vpLim.X - 24))
+    local maxH = math.max(400, math.floor(vpLim.Y - 24))
     local winBox = tab:AddLeftGroupbox("Window", "sliders")
     controls.Width = winBox:AddSlider("EditWidth", {
-        Text = "Width", Min = 560, Max = 1400, Default = draft.Width, Rounding = 0, Suffix = "px",
+        Text = "Width", Min = 560, Max = maxW, Default = math.min(draft.Width, maxW), Rounding = 0, Suffix = "px",
         Callback = function(v) draft.Width = v refreshPreview() markDirty() end,
     })
     controls.Height = winBox:AddSlider("EditHeight", {
-        Text = "Height", Min = 400, Max = 1000, Default = draft.Height, Rounding = 0, Suffix = "px",
+        Text = "Height", Min = 400, Max = maxH, Default = math.min(draft.Height, maxH), Rounding = 0, Suffix = "px",
         Callback = function(v) draft.Height = v refreshPreview() markDirty() end,
     })
     controls.SideW = winBox:AddSlider("EditSideW", {
@@ -3859,6 +3988,67 @@ function Library:BuildCustomizeSection(target)
         Callback = function(v) draft.ShowHint = v refreshPreview() markDirty() end,
     })
 
+    local winEdges = tab:AddLeftGroupbox("Window edges", "sliders")
+    controls.WinRadius = winEdges:AddSlider("EditWinRadius", {
+        Text = "Window corner", Min = 0, Max = 16, Default = draft.WinRadius, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.WinRadius = v refreshPreview() markDirty() end,
+    })
+    controls.WinEdgeThick = winEdges:AddSlider("EditWinThick", {
+        Text = "Window border", Min = 1, Max = 3, Default = draft.WinEdgeThick, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.WinEdgeThick = v refreshPreview() markDirty() end,
+    })
+    controls.WinEdgeTrans = winEdges:AddSlider("EditWinTrans", {
+        Text = "Border visibility", Min = 0, Max = 0.8, Default = draft.WinEdgeTrans, Rounding = 2,
+        Callback = function(v) draft.WinEdgeTrans = v refreshPreview() markDirty() end,
+    })
+
+    local edgeBox = tab:AddRightGroupbox("Groupbox & tab edges", "sliders")
+    controls.CardRadius = edgeBox:AddSlider("EditCardRadius", {
+        Text = "Groupbox corner", Min = 0, Max = 14, Default = draft.CardRadius, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.CardRadius = v refreshPreview() markDirty() end,
+    })
+    controls.CardEdgeThick = edgeBox:AddSlider("EditCardThick", {
+        Text = "Groupbox border", Min = 1, Max = 3, Default = draft.CardEdgeThick, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.CardEdgeThick = v refreshPreview() markDirty() end,
+    })
+    controls.CardEdgeTrans = edgeBox:AddSlider("EditCardTrans", {
+        Text = "Groupbox border fade", Min = 0, Max = 0.9, Default = draft.CardEdgeTrans, Rounding = 2,
+        Callback = function(v) draft.CardEdgeTrans = v refreshPreview() markDirty() end,
+    })
+    controls.CardDividers = edgeBox:AddToggle("EditCardDividers", {
+        Text = "Groupbox dividers", Default = draft.CardDividers,
+        Callback = function(v) draft.CardDividers = v refreshPreview() markDirty() end,
+    })
+    controls.CardHeaderH = edgeBox:AddSlider("EditCardHeader", {
+        Text = "Groupbox header", Min = 34, Max = 56, Default = draft.CardHeaderH, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.CardHeaderH = v refreshPreview() markDirty() end,
+    })
+    controls.TabRadius = edgeBox:AddSlider("EditTabRadius", {
+        Text = "Tab corner", Min = 0, Max = 12, Default = draft.TabRadius, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.TabRadius = v refreshPreview() markDirty() end,
+    })
+    controls.TabHeight = edgeBox:AddSlider("EditTabHeight", {
+        Text = "Tab height", Min = 28, Max = 48, Default = draft.TabHeight, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.TabHeight = v refreshPreview() markDirty() end,
+    })
+    controls.TabGap = edgeBox:AddSlider("EditTabGap", {
+        Text = "Tab spacing", Min = 0, Max = 10, Default = draft.TabGap, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.TabGap = v refreshPreview() markDirty() end,
+    })
+    controls.ControlRadius = edgeBox:AddSlider("EditCtrlRadius", {
+        Text = "Control corner", Min = 0, Max = 12, Default = draft.ControlRadius, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.ControlRadius = v refreshPreview() markDirty() end,
+    })
+    controls.ControlEdgeThick = edgeBox:AddSlider("EditCtrlThick", {
+        Text = "Control border", Min = 1, Max = 3, Default = draft.ControlEdgeThick, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.ControlEdgeThick = v refreshPreview() markDirty() end,
+    })
+    controls.ControlEdgeTrans = edgeBox:AddSlider("EditCtrlTrans", {
+        Text = "Control border fade", Min = 0, Max = 1, Default = draft.ControlEdgeTrans, Rounding = 2,
+        Callback = function(v) draft.ControlEdgeTrans = v refreshPreview() markDirty() end,
+    })
+
+    tab._refreshPreview = refreshPreview
     refreshPreview()
     return tab
 end
