@@ -114,23 +114,23 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(10, 10, 16),
-    Sidebar     = Color3.fromRGB(13, 13, 20),
-    Card        = Color3.fromRGB(18, 18, 28),
-    CardHover   = Color3.fromRGB(24, 24, 36),
-    Border      = Color3.fromRGB(46, 40, 70),
-    Accent      = Color3.fromRGB(139, 92, 255),
-    AccentSoft  = Color3.fromRGB(40, 30, 70),
-    AccentGlow  = Color3.fromRGB(180, 140, 255),
-    Text        = Color3.fromRGB(242, 242, 250),
-    TextDim     = Color3.fromRGB(155, 155, 175),
-    TextMuted   = Color3.fromRGB(100, 100, 122),
-    Field       = Color3.fromRGB(22, 22, 34),
-    FieldBorder = Color3.fromRGB(50, 46, 76),
-    ToggleOff   = Color3.fromRGB(46, 46, 62),
-    KnobOff     = Color3.fromRGB(165, 165, 180),
+    Background  = Color3.fromRGB(8, 8, 14),
+    Sidebar     = Color3.fromRGB(12, 12, 20),
+    Card        = Color3.fromRGB(24, 24, 36),
+    CardHover   = Color3.fromRGB(32, 32, 48),
+    Border      = Color3.fromRGB(60, 50, 100),
+    Accent      = Color3.fromRGB(155, 105, 255),
+    AccentSoft  = Color3.fromRGB(55, 40, 110),
+    AccentGlow  = Color3.fromRGB(200, 160, 255),
+    Text        = Color3.fromRGB(255, 255, 255),
+    TextDim     = Color3.fromRGB(175, 175, 200),
+    TextMuted   = Color3.fromRGB(115, 115, 145),
+    Field       = Color3.fromRGB(16, 16, 26),
+    FieldBorder = Color3.fromRGB(70, 60, 115),
+    ToggleOff   = Color3.fromRGB(55, 55, 75),
+    KnobOff     = Color3.fromRGB(190, 190, 210),
     Knob        = Color3.fromRGB(255, 255, 255),
-    SliderTrack = Color3.fromRGB(36, 36, 52),
+    SliderTrack = Color3.fromRGB(42, 42, 62),
     Risk        = Color3.fromRGB(255, 80, 100),
     Success     = Color3.fromRGB(70, 210, 120),
     Warning     = Color3.fromRGB(255, 190, 60),
@@ -148,7 +148,7 @@ local Presets = {
     Rose   = Color3.fromRGB(255, 96, 146),
 }
 
-local Radius = { Window = 18, Card = 15, Control = 9, Tab = 11, Tiny = 7, Popup = 11 }
+local Radius = { Window = 22, Card = 16, Control = 10, Tab = 12, Tiny = 8, Popup = 12 }
 
 -- Space between a card and the column scrollbar
 local GUTTER = 14
@@ -763,7 +763,7 @@ local function makeGroup(col, title, iconName, tab)
     })
     themed(card, "BackgroundColor3", "Card")
     corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1.1, 0.28)
+    local cardStroke = stroke(card, "Border", 1.25, 0.12)
     local cardScale = new("UIScale", { Parent = card })
     vlist(card, 0)
 
@@ -775,7 +775,7 @@ local function makeGroup(col, title, iconName, tab)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        Size = UDim2.new(1, 0, 0, 52),
+        Size = UDim2.new(1, 0, 0, 48),
         LayoutOrder = 1,
         Parent = card,
     })
@@ -821,12 +821,12 @@ local function makeGroup(col, title, iconName, tab)
     header.MouseEnter:Connect(function()
         themedTween(card, "BackgroundColor3", "CardHover", Anim.Quick)
         themedTween(cardStroke, "Color", "Accent", Anim.Quick)
-        tween(cardStroke, { Transparency = 0.15 }, Anim.Quick)
+        tween(cardStroke, { Transparency = 0.05 }, Anim.Quick)
     end)
     header.MouseLeave:Connect(function()
         themedTween(card, "BackgroundColor3", "Card", Anim.Quick)
         themedTween(cardStroke, "Color", "Border", Anim.Quick)
-        tween(cardStroke, { Transparency = 0.28 }, Anim.Quick)
+        tween(cardStroke, { Transparency = 0.12 }, Anim.Quick)
     end)
 
     return setmetatable({ Card = card, Body = body, _n = 0, Title = title }, Group)
@@ -942,29 +942,29 @@ function Group:AddToggle(idx, opts)
     local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -60, 1, 0))
 
     local track = new("Frame", {
-        Size = UDim2.fromOffset(44, 24),
-        Position = UDim2.new(1, -44, 0.5, -12),
+        Size = UDim2.fromOffset(46, 26),
+        Position = UDim2.new(1, -46, 0.5, -13),
         BorderSizePixel = 0,
         Parent = r,
     })
-    corner(track, 12)
+    corner(track, 13)
 
     local knob = new("Frame", {
-        Size = UDim2.fromOffset(18, 18),
+        Size = UDim2.fromOffset(20, 20),
         BorderSizePixel = 0,
         Parent = track,
     })
-    corner(knob, 9)
+    corner(knob, 10)
 
     local function paint(on, animate)
-        local pos = on and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3)
+        local pos = on and UDim2.new(1, -23, 0.5, -10) or UDim2.fromOffset(3, 3)
         if animate then
             themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Soft)
             themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Soft)
-            tween(knob, { Position = pos, Size = UDim2.fromOffset(22, 18) }, Anim.Quick)
+            tween(knob, { Position = pos, Size = UDim2.fromOffset(24, 20) }, Anim.Quick)
             task.delay(0.09, function()
                 if knob.Parent then
-                    tween(knob, { Size = UDim2.fromOffset(18, 18) }, Anim.Spring)
+                    tween(knob, { Size = UDim2.fromOffset(20, 20) }, Anim.Spring)
                 end
             end)
         else
@@ -1026,17 +1026,17 @@ function Group:AddSlider(idx, opts)
     stroke(chip, "FieldBorder", 1, 0.4)
 
     local track = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 5),
+        Size = UDim2.new(1, 0, 0, 8),
         Position = UDim2.fromOffset(0, 34),
         BorderSizePixel = 0,
         Parent = r,
     })
     themed(track, "BackgroundColor3", "SliderTrack")
-    corner(track, 3)
+    corner(track, 4)
 
     local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
     themed(fill, "BackgroundColor3", "Accent")
-    corner(fill, 3)
+    corner(fill, 4)
     new("UIGradient", {
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
@@ -1050,15 +1050,15 @@ function Group:AddSlider(idx, opts)
     })
 
     local thumb = new("Frame", {
-        Size = UDim2.fromOffset(14, 14),
+        Size = UDim2.fromOffset(18, 18),
         AnchorPoint = Vector2.new(0.5, 0.5),
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = track,
     })
     themed(thumb, "BackgroundColor3", "Knob")
-    corner(thumb, 8)
-    stroke(thumb, "Accent", 2, 0)
+    corner(thumb, 9)
+    stroke(thumb, "Accent", 2.5, 0)
 
     local hit = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 22),
@@ -1073,7 +1073,7 @@ function Group:AddSlider(idx, opts)
     local dragging, hovering = false, false
 
     local function growThumb(on)
-        tween(thumb, { Size = on and UDim2.fromOffset(18, 18) or UDim2.fromOffset(14, 14) }, Anim.Spring)
+        tween(thumb, { Size = on and UDim2.fromOffset(22, 22) or UDim2.fromOffset(18, 18) }, Anim.Spring)
     end
 
     local function render(v, animate)
@@ -2015,13 +2015,14 @@ local function buildWaves(outer)
     -- continuous stroke instead of a chain of beads.
     local SEG = 36
     local LAYERS = {
-        { thick = 34, transp = 0.93, key = "Accent" },
-        { thick = 12, transp = 0.68, key = "Accent" },
-        { thick = 2.5,  transp = 0.18, key = "AccentGlow" },
+        { thick = 42, transp = 0.88, key = "Accent" },
+        { thick = 16, transp = 0.52, key = "Accent" },
+        { thick = 3.5,  transp = 0.08, key = "AccentGlow" },
     }
     local ribbons = {
-        { phase = 0.0, amp = 0.075, base = 0.80, lift = 0.28, speed = 0.38, start = 0.30, dim = 0.85 },
-        { phase = 2.1, amp = 0.055, base = 0.93, lift = 0.18, speed = 0.52, start = 0.42, dim = 0.45 },
+        { phase = 0.0, amp = 0.09, base = 0.76, lift = 0.32, speed = 0.42, start = 0.22, dim = 1.0 },
+        { phase = 2.1, amp = 0.07, base = 0.90, lift = 0.22, speed = 0.58, start = 0.36, dim = 0.7 },
+        { phase = 4.0, amp = 0.05, base = 0.98, lift = 0.14, speed = 0.33, start = 0.48, dim = 0.4 },
     }
 
     for _, rb in ipairs(ribbons) do
@@ -2118,7 +2119,7 @@ function Library:CreateWindow(config)
     })
     themed(outer, "BackgroundColor3", "Background")
     corner(outer, Radius.Window)
-    stroke(outer, "Border", 1.35, 0.18)
+    stroke(outer, "Accent", 1.6, 0.35)
     local outerScale = new("UIScale", { Scale = 0.92, Parent = outer })
 
     buildWaves(outer)
@@ -2128,7 +2129,7 @@ function Library:CreateWindow(config)
         Size = UDim2.new(1, -36, 0, 1),
         Position = UDim2.fromOffset(18, 0),
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.55,
+        BackgroundTransparency = 0.25,
         ZIndex = 6,
         Parent = outer,
     })
@@ -2155,7 +2156,7 @@ function Library:CreateWindow(config)
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.35,
+        BackgroundTransparency = 0.15,
         ZIndex = 3,
         Parent = sidebar,
     })
@@ -2166,7 +2167,7 @@ function Library:CreateWindow(config)
 
     -- Sliding pill behind the active tab
     local pill = new("Frame", {
-        Size = UDim2.new(1, -24, 0, 40),
+        Size = UDim2.new(1, -24, 0, 42),
         Position = UDim2.fromOffset(12, 46),
         BorderSizePixel = 0,
         ZIndex = 1,
@@ -2174,8 +2175,9 @@ function Library:CreateWindow(config)
     })
     themed(pill, "BackgroundColor3", "AccentSoft")
     corner(pill, Radius.Tab)
+    stroke(pill, "Accent", 1, 0.55)
     local pillBar = new("Frame", {
-        Size = UDim2.fromOffset(3, 18),
+        Size = UDim2.fromOffset(4, 20),
         Position = UDim2.fromOffset(0, 11),
         BorderSizePixel = 0,
         Parent = pill,
@@ -2305,7 +2307,8 @@ function Library:CreateWindow(config)
             outer.Visible = true
             outerScale.Scale = 0.94
             outer.BackgroundTransparency = 0.08
-            outer.BackgroundTransparency = 0.06
+            outerScale.Scale = 0.88
+    outer.BackgroundTransparency = 0.15
     tween(outerScale, { Scale = 1 }, Anim.Pop)
     tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
             tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
@@ -2462,16 +2465,16 @@ function Library:CreateWindow(config)
 
         local function staggerCards()
             for i, c in ipairs(tab._cards) do
-                c.scale.Scale = 0.92
-                c.card.BackgroundTransparency = 0.2
+                c.scale.Scale = 0.86
+                c.card.BackgroundTransparency = 0.35
                 TweenService:Create(
                     c.scale,
-                    TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.055),
+                    TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.07),
                     { Scale = 1 }
                 ):Play()
                 TweenService:Create(
                     c.card,
-                    TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.055),
+                    TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.07),
                     { BackgroundTransparency = 0 }
                 ):Play()
             end
@@ -2542,7 +2545,8 @@ function Library:CreateWindow(config)
         return tab
     end
 
-    outer.BackgroundTransparency = 0.06
+    outerScale.Scale = 0.88
+    outer.BackgroundTransparency = 0.15
     tween(outerScale, { Scale = 1 }, Anim.Pop)
     tween(outer, { BackgroundTransparency = 0 }, Anim.Soft)
 
