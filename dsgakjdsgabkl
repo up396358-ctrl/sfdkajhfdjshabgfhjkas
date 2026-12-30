@@ -120,6 +120,14 @@ local Library = {
     _keyList      = nil,
     _keyListRows  = {},
     _status       = nil,
+    _corners      = {},
+    _textObjects  = setmetatable({}, { __mode = "k" }),
+    _layouts      = setmetatable({}, { __mode = "k" }),
+    _panels       = setmetatable({}, { __mode = "k" }),
+    CornerScale   = 1,
+    TextScale     = 1,
+    SpacingScale  = 1,
+    PanelTransparency = 0,
 }
 
 if getgenv then
@@ -292,6 +300,9 @@ function Util.new(class, props)
     if parent then
         inst.Parent = parent
     end
+    if inst:IsA("TextObject") and inst.TextSize then
+        Library._textObjects[inst] = inst.TextSize
+    end
     return inst
 end
 local new = Util.new
@@ -353,10 +364,13 @@ end
 local themedTween = Util.themedTween
 
 function Util.corner(parent, radius)
-    return new("UICorner", {
-        CornerRadius = UDim.new(0, radius or Radius.Control),
+    local r = radius or Radius.Control
+    local c = new("UICorner", {
+        CornerRadius = UDim.new(0, r * Library.CornerScale),
         Parent = parent,
     })
+    table.insert(Library._corners, { corner = c, base = r })
+    return c
 end
 local corner = Util.corner
 
@@ -373,25 +387,39 @@ end
 local stroke = Util.stroke
 
 function Util.pad(parent, l, t, r, b)
-    return new("UIPadding", {
+    local p = new("UIPadding", {
         PaddingLeft   = UDim.new(0, l or 0),
         PaddingTop    = UDim.new(0, t or 0),
         PaddingRight  = UDim.new(0, r or 0),
         PaddingBottom = UDim.new(0, b or 0),
         Parent        = parent,
     })
+    Library._layouts[p] = {
+        type = "pad",
+        l = l or 0, t = t or 0, r = r or 0, b = b or 0,
+    }
+    return p
 end
 local pad = Util.pad
 
 function Util.vlist(parent, gap)
-    return new("UIListLayout", {
-        Padding       = UDim.new(0, gap or 8),
+    local l = new("UIListLayout", {
+        Padding       = UDim.new(0, (gap or 8) * Library.SpacingScale),
         SortOrder     = Enum.SortOrder.LayoutOrder,
         FillDirection = Enum.FillDirection.Vertical,
         Parent        = parent,
     })
+    Library._layouts[l] = { type = "list", gap = gap or 8 }
+    return l
 end
 local vlist = Util.vlist
+
+-- Registers a surface for live transparency control in Customize
+function Util.panel(obj)
+    table.insert(Library._panels, { obj = obj, base = obj.BackgroundTransparency or 0 })
+    return obj
+end
+local panel = Util.panel
 
 function Util.isPointer(input)
     return input.UserInputType == Enum.UserInputType.MouseButton1
@@ -648,10 +676,10 @@ function Icons.draw(parent, kind, size, key)
         fill(size * 0.6, 1.6, -size * 0.15, 0, 45)
         fill(size * 0.6, 1.6, size * 0.15, 0, -45)
     elseif kind == "minus" then
-        fill(size, 2, 0, 0)
+        fill(size, 2.2, 0, 0)
     elseif kind == "close" then
-        fill(size, 2, 0, 0, 45)
-        fill(size, 2, 0, 0, -45)
+        fill(size, 2.2, 0, 0, 45)
+        fill(size, 2.2, 0, 0, -45)
     elseif kind == "check" then
         fill(size * 0.42, 1.8, -size * 0.14, size * 0.1, 45)
         fill(size * 0.74, 1.8, size * 0.1, -size * 0.04, -48)
@@ -907,6 +935,7 @@ local function makeGroup(col, title, iconName, tab)
         Parent = col,
     })
     themed(card, "BackgroundColor3", "Card")
+    panel(card)
     corner(card, Radius.Card)
     local cardStroke = stroke(card, "Border", 1, 0.22)
     vlist(card, 0)
@@ -2212,6 +2241,7 @@ function Library:CreateWindow(config)
         Parent = outer,
     })
     themed(sidebar, "BackgroundColor3", "Sidebar")
+    panel(sidebar)
 
     local sideRule = new("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
@@ -2346,38 +2376,42 @@ function Library:CreateWindow(config)
 
     local function windowButton(glyph, offset, hoverKey, tip)
         local btn = new("TextButton", {
-            Size = UDim2.fromOffset(26, 26),
-            Position = UDim2.new(1, offset, 0, 15),
+            Size = UDim2.fromOffset(30, 30),
+            Position = UDim2.new(1, offset, 0, 13),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
             ZIndex = 7,
             Parent = topBar,
         })
+        corner(btn, 4)
+        stroke(btn, "Border", 1, 0.45)
         local bg = new("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
+            ZIndex = 1,
             Parent = btn,
         })
         corner(bg, 4)
         themed(bg, "BackgroundColor3", hoverKey)
-        local ic = icon(btn, glyph, glyph == "close" and 11 or 10, "TextMuted")
+        local ic = icon(btn, glyph, 12, "TextDim")
+        ic.ZIndex = 2
         attachTooltip(btn, tip)
         btn.MouseEnter:Connect(function()
             tween(bg, { BackgroundTransparency = 0.78 }, Anim.Quick)
-            retint(ic, hoverKey)
+            retint(ic, hoverKey == "Risk" and "Risk" or "Text")
         end)
         btn.MouseLeave:Connect(function()
             tween(bg, { BackgroundTransparency = 1 }, Anim.Quick)
-            retint(ic, "TextMuted")
+            retint(ic, "TextDim")
         end)
         return btn
     end
 
     local closeBtn = windowButton("close", -16, "Risk", "Unload")
-    local minBtn = windowButton("minus", -48, "AccentSoft", "Minimize")
-    local setBtn = windowButton("sliders", -80, "Accent", "Settings")
+    local minBtn = windowButton("minus", -52, "AccentSoft", "Minimize")
+    local setBtn = windowButton("sliders", -88, "Accent", "Settings")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
@@ -2397,6 +2431,20 @@ function Library:CreateWindow(config)
         Locked = false,
         Title = config.Title,
     }
+
+    window._sidebar = sidebar
+    window._main = main
+    window._outer = outer
+    window._statusDot = statusDot
+    window._keyHint = self._keyHint
+    window._navIcons = {}
+    self._winW, self._winH = width, height
+
+    window._refreshNav = function()
+        for _, t in ipairs(window.Tabs) do
+            if t._setActive then t._setActive(t == window.ActiveTab) end
+        end
+    end
 
     makeDraggable(brand, outer, function() return window.Locked end)
     makeDraggable(topBar, outer, function() return window.Locked end)
@@ -2518,6 +2566,7 @@ function Library:CreateWindow(config)
 
         local tic = icon(btn, glyph, 14, "TextMuted")
         tic.Position = isMobile and UDim2.new(0.5, -7, 0.5, -7) or UDim2.fromOffset(14, 11)
+        table.insert(window._navIcons, tic)
         local tabText = textLabel(btn, name, "TextMuted",
             UDim2.new(1, -40, 1, 0), UDim2.fromOffset(36, 0), 12, Library.FontMedium)
         tabText.Visible = not isMobile
@@ -2594,6 +2643,7 @@ function Library:CreateWindow(config)
     -- Let the caller add their tabs first, then append Settings at the bottom.
     task.defer(function()
         if not self.Unloaded and not window._settingsBuilt then
+            self:BuildCustomizeSection(window)
             self:BuildSettingsSection(window)
         end
     end)
@@ -2845,6 +2895,10 @@ function Library:_applyTheme()
             end
         end
     end
+    -- Reapply active/inactive tab states so navigation always matches the theme
+    for _, w in ipairs(self._windows) do
+        if w._refreshNav then pcall(w._refreshNav) end
+    end
 end
 
 Library.CurrentPreset = "Violet"
@@ -2891,6 +2945,82 @@ function Library:SetTheme(key, color)
         Theme[key] = color
         self:_applyTheme()
     end
+end
+
+--------------------------------------------------------------------
+-- Live UI customization (used by the Customize tab)
+--------------------------------------------------------------------
+function Library:SetCornerScale(v)
+    v = math.clamp(tonumber(v) or 1, 0.2, 2.5)
+    self.CornerScale = v
+    for _, c in ipairs(self._corners) do
+        if c.corner.Parent then
+            c.corner.CornerRadius = UDim.new(0, c.base * v)
+        end
+    end
+end
+
+function Library:SetTextScale(v)
+    v = math.clamp(tonumber(v) or 1, 0.7, 1.6)
+    self.TextScale = v
+    for obj, base in pairs(self._textObjects) do
+        if obj.Parent then obj.TextSize = math.max(6, math.floor(base * v + 0.5)) end
+    end
+end
+
+function Library:SetSpacingScale(v)
+    v = math.clamp(tonumber(v) or 1, 0.5, 2)
+    self.SpacingScale = v
+    for obj, info in pairs(self._layouts) do
+        if info.type == "pad" then
+            obj.PaddingLeft   = UDim.new(0, info.l * v)
+            obj.PaddingTop    = UDim.new(0, info.t * v)
+            obj.PaddingRight  = UDim.new(0, info.r * v)
+            obj.PaddingBottom = UDim.new(0, info.b * v)
+        elseif info.type == "list" then
+            obj.Padding = UDim.new(0, info.gap * v)
+        end
+    end
+end
+
+function Library:SetPanelTransparency(v)
+    v = math.clamp(tonumber(v) or 0, 0, 0.7)
+    self.PanelTransparency = v
+    for _, p in ipairs(self._panels) do
+        if p.obj.Parent then
+            p.obj.BackgroundTransparency = math.clamp(p.base + v * (1 - p.base), 0, 1)
+        end
+    end
+end
+
+function Library:SetWindowSize(w, h)
+    local win = self.Window
+    if not win then return end
+    w = math.clamp(math.floor(tonumber(w) or 940), 320, 1600)
+    h = math.clamp(math.floor(tonumber(h) or 620), 260, 1100)
+    self._winW, self._winH = w, h
+    local outer = win._outer
+    outer.Size = UDim2.fromOffset(w, h)
+    outer.Position = UDim2.new(0.5, -math.floor(w / 2), 0.5, -math.floor(h / 2))
+end
+
+function Library:SetSidebarWidth(sw)
+    local win = self.Window
+    if not win then return end
+    sw = math.clamp(math.floor(tonumber(sw) or 200), 120, 320)
+    win._sidebar.Size = UDim2.new(0, sw, 1, 0)
+    win._main.Size = UDim2.new(1, -sw, 1, 0)
+    win._main.Position = UDim2.fromOffset(sw, 0)
+end
+
+function Library:ResetCustomization()
+    self:SetPreset("Violet")
+    self:SetCornerScale(1)
+    self:SetTextScale(1)
+    self:SetSpacingScale(1)
+    self:SetPanelTransparency(0)
+    self:SetWindowSize(940, 620)
+    self:SetSidebarWidth(200)
 end
 
 function Library:SetWaves(enabled)
@@ -3068,6 +3198,142 @@ function Library:BuildMenuSection(tab)
     return box
 end
 
+-- Full live UI editor tab: colours, sizing, spacing, typography, presets.
+function Library:BuildCustomizeSection(target)
+    local tab
+    if target and target.AddTab then
+        for _, t in ipairs(target.Tabs) do
+            if t.Name == "Customize" then tab = t break end
+        end
+        tab = tab or target:AddTab("Customize", "bolt", "UI editor")
+    elseif target and target.AddLeftGroupbox then
+        tab = target
+    elseif self.Window then
+        tab = self:BuildCustomizeSection(self.Window)
+    end
+    if not tab or tab._customizeBuilt then return tab end
+    tab._customizeBuilt = true
+
+    local colours = tab:AddLeftGroupbox("Colours", "eye")
+    colours:AddDropdown("CustThemePreset", {
+        Text = "Theme preset",
+        Values = self:GetPresets(),
+        Default = self.CurrentPreset or "Violet",
+        Callback = function(name) self:SetPreset(name) end,
+    })
+    colours:AddColorPicker("CustBg", {
+        Text = "Background", Default = Theme.Background,
+        Callback = function(c) self:SetTheme("Background", c) end,
+    })
+    colours:AddColorPicker("CustSidebar", {
+        Text = "Sidebar", Default = Theme.Sidebar,
+        Callback = function(c) self:SetTheme("Sidebar", c) end,
+    })
+    colours:AddColorPicker("CustCard", {
+        Text = "Cards", Default = Theme.Card,
+        Callback = function(c) self:SetTheme("Card", c) end,
+    })
+    colours:AddColorPicker("CustBorder", {
+        Text = "Borders", Default = Theme.Border,
+        Callback = function(c) self:SetTheme("Border", c) end,
+    })
+    colours:AddColorPicker("CustAccent", {
+        Text = "Accent", Default = Theme.Accent,
+        Callback = function(c) self:SetAccent(c) end,
+    })
+    colours:AddColorPicker("CustText", {
+        Text = "Text", Default = Theme.Text,
+        Callback = function(c) self:SetTheme("Text", c) end,
+    })
+    colours:AddButton({
+        Text = "Reset colours",
+        Func = function()
+            self:SetPreset("Violet")
+            self:Notify("Colours reset to Violet", 2, "info")
+        end,
+    })
+
+    local layout = tab:AddLeftGroupbox("Layout & geometry", "sliders")
+    layout:AddSlider("CustWidth", {
+        Text = "Window width", Min = 560, Max = 1400, Default = self._winW or 940, Rounding = 0, Suffix = "px",
+        Callback = function(v) self:SetWindowSize(v, self._winH or 620) end,
+    })
+    layout:AddSlider("CustHeight", {
+        Text = "Window height", Min = 400, Max = 1000, Default = self._winH or 620, Rounding = 0, Suffix = "px",
+        Callback = function(v) self:SetWindowSize(self._winW or 940, v) end,
+    })
+    layout:AddSlider("CustSideW", {
+        Text = "Sidebar width", Min = 140, Max = 280, Default = 200, Rounding = 0, Suffix = "px",
+        Callback = function(v) self:SetSidebarWidth(v) end,
+    })
+    layout:AddSlider("CustRadius", {
+        Text = "Corner radius", Min = 0.3, Max = 2, Default = 1, Rounding = 2, Suffix = "x",
+        Callback = function(v) self:SetCornerScale(v) end,
+    })
+    layout:AddSlider("CustSpacing", {
+        Text = "Spacing", Min = 0.6, Max = 1.6, Default = 1, Rounding = 2, Suffix = "x",
+        Callback = function(v) self:SetSpacingScale(v) end,
+    })
+    layout:AddSlider("CustTextSize", {
+        Text = "Text size", Min = 0.8, Max = 1.3, Default = 1, Rounding = 2, Suffix = "x",
+        Callback = function(v) self:SetTextScale(v) end,
+    })
+    layout:AddSlider("CustOpacity", {
+        Text = "Panel transparency", Min = 0, Max = 0.5, Default = 0, Rounding = 2,
+        Callback = function(v) self:SetPanelTransparency(v) end,
+    })
+
+    local interface = tab:AddRightGroupbox("Interface", "sliders")
+    interface:AddToggle("CustKeyHint", {
+        Text = "Show toggle key hint", Default = true,
+        Callback = function(on)
+            if self.Window and self.Window._keyHint then
+                self.Window._keyHint.Visible = on
+            end
+        end,
+    })
+    interface:AddToggle("CustStatus", {
+        Text = "Show status dot", Default = true,
+        Callback = function(on)
+            if self.Window and self.Window._statusDot then
+                self.Window._statusDot.Visible = on
+            end
+        end,
+    })
+    interface:AddToggle("CustNavIcons", {
+        Text = "Show navigation icons", Default = true,
+        Callback = function(on)
+            if self.Window then
+                for _, ic in ipairs(self.Window._navIcons) do
+                    ic.Visible = on
+                end
+            end
+        end,
+    })
+    interface:AddButton({
+        Text = "Reset everything",
+        Risky = true,
+        Func = function()
+            self:ResetCustomization()
+            self:Notify("UI reset to defaults", 2, "success")
+        end,
+    })
+
+    local gallery = tab:AddRightGroupbox("Preset gallery", "diamond")
+    for _, name in ipairs(self:GetPresets()) do
+        gallery:AddButton({
+            Text = name,
+            Func = function()
+                self:SetPreset(name)
+                self:Notify("Applied " .. name, 2, "success")
+            end,
+        })
+    end
+    gallery:AddLabel("All changes apply live and save with configs.", { Color = "TextMuted", Wrap = true })
+
+    return tab
+end
+
 -- Creates (or reuses) a complete Settings tab with theme presets,
 -- custom accent, keybind list toggle, configs, menu controls and info.
 function Library:BuildSettingsSection(target)
@@ -3139,7 +3405,8 @@ function Library:BuildSettingsSection(target)
     })
 
     local binds = tab:AddRightGroupbox("Quick Bind", "bolt")
-    local bindBtn = binds:AddButton({
+    local bindBtn
+    bindBtn = binds:AddButton({
         Text = "Bind a key...",
         Func = function()
             if self._bindArmed then
@@ -3235,6 +3502,10 @@ end
 -- Alias for creating a standalone settings tab
 function Library:AddSettingsTab(window)
     return self:BuildSettingsSection(window or self.Window)
+end
+
+function Library:AddCustomizeTab(window)
+    return self:BuildCustomizeSection(window or self.Window)
 end
 
 --------------------------------------------------------------------
