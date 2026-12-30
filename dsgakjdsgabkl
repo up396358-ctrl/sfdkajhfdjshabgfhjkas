@@ -6,8 +6,9 @@
     v3 — layout rebuild + settings
         * Fixed left navigation sidebar with active accent bar.
         * Header bar with page title, breadcrumb, and crisp window controls.
-        * Auto-added Settings tab: 10 complete theme presets, custom
-          accent picker, keybind list toggle, config manager, toggle key.
+        * Auto-added Settings tab at the bottom of navigation: 10 complete
+          theme presets, custom accent, config manager, toggle key, and
+          Quick Bind (bind any control to any key with no setup).
         * Two-column content canvas with flat, compact group cards.
         * Sharp geometry, hairline borders, restrained graphite + violet.
         * No bounce, springs, ripples, shadows, particles or decorative
@@ -96,6 +97,10 @@ local Library = {
     Toggles       = {},
     Options       = {},
     Keybinds      = {},
+    QuickBinds    = {},
+    _bindKey      = nil,
+    _bindArmed    = false,
+    _refreshQuickBinds = nil,
     Window        = nil,
     Tabs          = {},
 
@@ -504,6 +509,23 @@ connect(UserInputService.InputEnded, function(input)
     end
 end)
 
+-- Captures the next control click while Quick Bind is armed.
+function Library:_tryCaptureControl(label, activate)
+    if not self._bindArmed or not self._bindKey then return false end
+    local key = self._bindKey
+    self._bindArmed = false
+    self._bindKey = nil
+    for i, b in ipairs(self.QuickBinds) do
+        if b.Key == key then
+            table.remove(self.QuickBinds, i)
+        end
+    end
+    table.insert(self.QuickBinds, { Key = key, Label = label, Activate = activate })
+    if self._refreshQuickBinds then self._refreshQuickBinds() end
+    self:Notify("Bound [" .. key .. "] to " .. label, 2.5, "success")
+    return true
+end
+
 connect(UserInputService.InputBegan, function(input, gp)
     if Library.Unloaded then return end
 
@@ -545,6 +567,14 @@ connect(UserInputService.InputBegan, function(input, gp)
             elseif kp.Mode == "Hold" then
                 kp:SetState(true)
             end
+        end
+    end
+
+    -- Quick binds: activate any menu control with a single key
+    for _, qb in ipairs(Library.QuickBinds) do
+        if qb.Key == key then
+            Library:_safe(qb.Activate)
+            break
         end
     end
 end)
@@ -1030,6 +1060,10 @@ function Group:AddButton(opts)
     end)
     b.MouseButton1Up:Connect(function() press(sc, false) end)
     b.MouseButton1Click:Connect(function()
+        if Library:_tryCaptureControl(tostring(b.Text), function()
+            local cb = opts.Func or opts.Callback
+            if cb then Library:_safe(cb) end
+        end) then return end
         themedTween(b, "BackgroundColor3", accentKey, Anim.Quick)
         task.delay(0.10, function()
             if b.Parent then
@@ -1099,6 +1133,9 @@ function Group:AddToggle(idx, opts)
         themedTween(label, "TextColor3", "Text", Anim.Quick)
     end)
     r.MouseButton1Click:Connect(function()
+        if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
+            obj:SetValue(not obj.Value)
+        end) then return end
         obj:SetValue(not obj.Value)
     end)
 
@@ -1126,7 +1163,8 @@ function Group:AddSlider(idx, opts)
     local r = newRow(self, 46)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -80, 0, 22))
+    local labelStr = tostring(opts.Text or tostring(idx))
+    textLabel(r, labelStr, "Text", UDim2.new(1, -80, 0, 22))
 
     local chip = new("TextLabel", {
         Size = UDim2.fromOffset(66, 22),
@@ -1219,6 +1257,10 @@ function Group:AddSlider(idx, opts)
     end)
     hit.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
+        if Library:_tryCaptureControl(labelStr, function()
+            local mid = (minV + maxV) * 0.5
+            obj:SetValue(obj.Value > mid and minV or maxV)
+        end) then return end
         dragging = true
         growThumb(true)
         setFromX(input.Position.X)
@@ -1685,6 +1727,9 @@ function Group:AddDropdown(idx, opts)
     box.MouseButton1Down:Connect(function() press(boxScale, true) end)
     box.MouseButton1Up:Connect(function() press(boxScale, false) end)
     box.MouseButton1Click:Connect(function()
+        if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
+            if isOpen then closeList() else openList() end
+        end) then return end
         if isOpen then
             closeList()
         else
@@ -1982,17 +2027,24 @@ function Group:AddColorPicker(idx, opts)
         end
     end
 
-    swatch.MouseButton1Click:Connect(function()
-        if isOpen then
-            closePop()
-            return
-        end
+    local function openPop()
         Library:_closePopup()
         local ap, as = swatch.AbsolutePosition, swatch.AbsoluteSize
         pop.Position = UDim2.fromOffset(ap.X + as.X - 180, ap.Y + as.Y + 6)
         pop.Visible = true
         isOpen = true
         Library._popup = { frame = pop, anchor = swatch, close = closePop }
+    end
+
+    swatch.MouseButton1Click:Connect(function()
+        if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
+            if isOpen then closePop() else openPop() end
+        end) then return end
+        if isOpen then
+            closePop()
+        else
+            openPop()
+        end
     end)
 
     bindDependency(r, opts)
@@ -2368,6 +2420,7 @@ function Library:CreateWindow(config)
     setBtn.MouseButton1Click:Connect(function()
         if not window:SelectTab("Settings") then
             Library:BuildSettingsSection(window)
+            window:SelectTab("Settings")
         end
     end)
 
@@ -2538,7 +2591,12 @@ function Library:CreateWindow(config)
 
     table.insert(self._windows, window)
     self.Window = window
-    Library:BuildSettingsSection(window)
+    -- Let the caller add their tabs first, then append Settings at the bottom.
+    task.defer(function()
+        if not self.Unloaded and not window._settingsBuilt then
+            self:BuildSettingsSection(window)
+        end
+    end)
     return window
 end
 
@@ -3080,6 +3138,92 @@ function Library:BuildSettingsSection(target)
         Func = function() self:Unload() end,
     })
 
+    local binds = tab:AddRightGroupbox("Quick Bind", "bolt")
+    local bindBtn = binds:AddButton({
+        Text = "Bind a key...",
+        Func = function()
+            if self._bindArmed then
+                self._bindArmed = false
+                self._bindKey = nil
+                self._listener = nil
+                bindBtn:SetText("Bind a key...")
+                return
+            end
+            bindBtn:SetText("Press any key...")
+            self._listener = function(input)
+                local name = input.KeyCode == Enum.KeyCode.Escape and nil or input.KeyCode.Name
+                if not name then
+                    self._bindArmed = false
+                    self._bindKey = nil
+                    bindBtn:SetText("Bind a key...")
+                    return
+                end
+                self._bindKey = name
+                self._bindArmed = true
+                bindBtn:SetText("Click a control (" .. name .. ")")
+                self:Notify("Now click any control in the menu to bind [" .. name .. "]", 3, "info")
+            end
+        end,
+    })
+    binds:AddLabel("Press a key, then click any control in the menu.", { Color = "TextMuted", Wrap = true })
+
+    local list = new("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = 50,
+        Parent = binds.Body,
+    })
+    vlist(list, 5)
+
+    local function refreshBinds()
+        for _, c in ipairs(list:GetChildren()) do
+            if c:IsA("Frame") then c:Destroy() end
+        end
+        for order, b in ipairs(self.QuickBinds) do
+            local row = new("Frame", {
+                BackgroundTransparency = 0.55,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 26),
+                LayoutOrder = order,
+                Parent = list,
+            })
+            themed(row, "BackgroundColor3", "CardHover")
+            corner(row, Radius.Control)
+            textLabel(row, "[" .. b.Key .. "]", "Accent",
+                UDim2.new(0, 84, 1, 0), UDim2.fromOffset(8, 0), 10, Library.FontBold)
+            local nameLbl = textLabel(row, b.Label, "Text",
+                UDim2.new(1, -118, 1, 0), UDim2.fromOffset(94, 0), 11)
+            nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+            local del = new("TextButton", {
+                Size = UDim2.fromOffset(22, 22),
+                Position = UDim2.new(1, -26, 0.5, -11),
+                BackgroundTransparency = 1,
+                Text = "",
+                AutoButtonColor = false,
+                Parent = row,
+            })
+            local dx = icon(del, "close", 8, "TextMuted")
+            del.MouseEnter:Connect(function() retint(dx, "Risk") end)
+            del.MouseLeave:Connect(function() retint(dx, "TextMuted") end)
+            del.MouseButton1Click:Connect(function()
+                for idx, qb in ipairs(self.QuickBinds) do
+                    if qb == b then
+                        table.remove(self.QuickBinds, idx)
+                        break
+                    end
+                end
+                refreshBinds()
+            end)
+        end
+        if not self._bindArmed then
+            bindBtn:SetText("Bind a key...")
+        end
+    end
+    self._refreshQuickBinds = refreshBinds
+    refreshBinds()
+
     local info = tab:AddRightGroupbox("Information", "dot")
     info:AddLabel("Hollowoodz UI  ·  v" .. tostring(self.Version), { Color = "Text" })
     info:AddLabel("Linoria-compatible API")
@@ -3158,6 +3302,10 @@ function Library:Unload()
     end
 
     table.clear(self.Keybinds)
+    table.clear(self.QuickBinds)
+    self._bindArmed = false
+    self._bindKey = nil
+    self._refreshQuickBinds = nil
     table.clear(self.Tabs)
     self._popup = nil
     self._drag = nil
