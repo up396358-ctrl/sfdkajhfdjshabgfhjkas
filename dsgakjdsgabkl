@@ -4586,20 +4586,12 @@ function Library:BuildCustomizeSection(target)
     -- the native two-column canvas, so editor cards always render.
     -- ------------------------------------------------------------
     local page = tab._page
-    if tab._leftCol then
-        tab._leftCol.Visible = true
-        tab._leftCol.Size = UDim2.new(0.5, -30, 1, -300)
-        tab._leftCol.Position = UDim2.fromOffset(24, 300)
-    end
-    if tab._rightCol then
-        tab._rightCol.Visible = true
-        tab._rightCol.Size = UDim2.new(0.5, -30, 1, -300)
-        tab._rightCol.Position = UDim2.new(0.5, 6, 0, 300)
-    end
+    if tab._leftCol then tab._leftCol.Visible = false end
+    if tab._rightCol then tab._rightCol.Visible = false end
 
     local stage = new("Frame", {
         Name = "BuilderHeader",
-        Size = UDim2.new(1, -36, 0, 286),
+        Size = UDim2.new(1, -36, 0, 288),
         Position = UDim2.fromOffset(18, 8),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -4707,7 +4699,7 @@ function Library:BuildCustomizeSection(target)
         Parent = catBar,
     })
     local catBtns = {}
-    local categoryAnchors = {}
+    local catUnderlines = {}
     for i, name in ipairs(categories) do
         local b = new("TextButton", {
             Size = UDim2.fromOffset(92, 28),
@@ -4722,7 +4714,16 @@ function Library:BuildCustomizeSection(target)
         })
         themed(b, "TextColor3", "TextDim")
         corner(b, 4)
+        local underline = new("Frame", {
+            Size = UDim2.new(1, -18, 0, 2),
+            Position = UDim2.new(0, 9, 1, -3),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Parent = b,
+        })
+        themed(underline, "BackgroundColor3", "Accent")
         catBtns[name] = b
+        catUnderlines[name] = underline
     end
 
     -- Big preview stage
@@ -4760,11 +4761,51 @@ function Library:BuildCustomizeSection(target)
 
     -- Editor cards live in the native tab columns (same proven scrolling
     -- groupboxes as every other tab), split evenly across left and right.
-    local catColumn = {
-        Shell = tab._leftCol, Edges = tab._leftCol, Chrome = tab._leftCol,
-        Colours = tab._rightCol, Styles = tab._rightCol,
-        Extras = tab._rightCol, Recipes = tab._rightCol,
-    }
+    -- Each category pill is a real tab with its own full-height canvas,
+    -- so controls never pile up or feel squished together.
+    local singleColCats = { Colours = true, Chrome = true, Recipes = true }
+    local categoryPages = {}
+
+    local function makeFullColumn(host)
+        local col = new("ScrollingFrame", {
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.new(1, -48, 1, -18),
+            Position = UDim2.fromOffset(24, 10),
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollBarThickness = 3,
+            ScrollBarImageTransparency = 0.35,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ClipsDescendants = true,
+            Parent = host,
+        })
+        themed(col, "ScrollBarImageColor3", "Accent")
+        Library._scrolls[col] = true
+        pad(col, 0, 6, 0, 22)
+        vlist(col, 12)
+        return col
+    end
+
+    for _, name in ipairs(categories) do
+        local catPage = new("Frame", {
+            Name = "Builder_" .. name,
+            Size = UDim2.new(1, 0, 1, -296),
+            Position = UDim2.fromOffset(0, 296),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Visible = false,
+            Parent = page,
+        })
+        local left, right
+        if singleColCats[name] then
+            left = makeFullColumn(catPage)
+        else
+            left = makeColumn(catPage, "Left")
+            right = makeColumn(catPage, "Right")
+        end
+        categoryPages[name] = { Page = catPage, Left = left, Right = right, Count = 0 }
+    end
 
     local function selectCategory(name)
         for n, b in pairs(catBtns) do
@@ -4772,10 +4813,10 @@ function Library:BuildCustomizeSection(target)
             themedTween(b, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
             b.BackgroundTransparency = on and 0 or 1
             themed(b, "BackgroundColor3", "AccentSoft")
+            if catUnderlines[n] then catUnderlines[n].BackgroundTransparency = on and 0 or 1 end
         end
-        local anchor = categoryAnchors[name]
-        if anchor and anchor.card and anchor.col then
-            anchor.col.CanvasPosition = Vector2.new(0, math.max(0, anchor.card.Position.Y.Offset - 8))
+        for n, p in pairs(categoryPages) do
+            p.Page.Visible = (n == name)
         end
     end
     for _, name in ipairs(categories) do
@@ -4783,12 +4824,13 @@ function Library:BuildCustomizeSection(target)
     end
 
     local function addCard(cat, title, iconName)
-        local col = catColumn[cat] or tab._leftCol
-        local g = makeGroup(col, title, iconName, tab)
-        if not categoryAnchors[cat] then
-            categoryAnchors[cat] = { card = g.Card, col = col }
+        local info = categoryPages[cat]
+        local col = info.Left
+        if info.Right then
+            col = (info.Count % 2 == 0) and info.Left or info.Right
         end
-        return g
+        info.Count = info.Count + 1
+        return makeGroup(col, title, iconName, tab)
     end
 
     applyBtn.MouseButton1Click:Connect(function()
