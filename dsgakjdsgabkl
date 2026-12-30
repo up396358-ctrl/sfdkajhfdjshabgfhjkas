@@ -18,48 +18,48 @@ local Mouse = LocalPlayer:GetMouse()
 -- Theme
 --------------------------------------------------------------------
 local Theme = {
-    -- Solid dark dashboard palette (opaque, high contrast)
-    Background    = Color3.fromRGB(15, 15, 22),
-    Sidebar       = Color3.fromRGB(18, 18, 28),
-    Main          = Color3.fromRGB(15, 15, 22),
-    Card          = Color3.fromRGB(28, 28, 40),
-    CardHover     = Color3.fromRGB(34, 34, 48),
-    CardPressed   = Color3.fromRGB(24, 24, 34),
-    Border        = Color3.fromRGB(55, 50, 85),
-    BorderHover   = Color3.fromRGB(95, 80, 160),
-    Accent        = Color3.fromRGB(148, 100, 255),
-    AccentDim     = Color3.fromRGB(100, 70, 190),
+    Background    = Color3.fromRGB(10, 10, 16),
+    Sidebar       = Color3.fromRGB(12, 12, 19),
+    Main          = Color3.fromRGB(10, 10, 16),
+    Card          = Color3.fromRGB(17, 17, 26),
+    CardHover     = Color3.fromRGB(21, 21, 32),
+    CardPressed   = Color3.fromRGB(14, 14, 22),
+    Border        = Color3.fromRGB(44, 36, 74),
+    BorderHover   = Color3.fromRGB(100, 80, 170),
+    Accent        = Color3.fromRGB(139, 92, 255),
+    AccentDim     = Color3.fromRGB(95, 62, 180),
     AccentGlow    = Color3.fromRGB(170, 130, 255),
-    AccentSoft    = Color3.fromRGB(48, 36, 88),
-    Text          = Color3.fromRGB(250, 250, 255),
-    TextDim       = Color3.fromRGB(165, 165, 190),
-    TextMuted     = Color3.fromRGB(110, 110, 135),
+    AccentSoft    = Color3.fromRGB(40, 28, 72),
+    Text          = Color3.fromRGB(245, 245, 252),
+    TextDim       = Color3.fromRGB(160, 160, 182),
+    TextMuted     = Color3.fromRGB(95, 95, 118),
     TextInverse   = Color3.fromRGB(18, 18, 26),
-    Field         = Color3.fromRGB(22, 22, 32),
-    FieldBorder   = Color3.fromRGB(60, 55, 95),
-    FieldFocus    = Color3.fromRGB(148, 100, 255),
-    ToggleOff     = Color3.fromRGB(50, 50, 68),
-    ToggleOn      = Color3.fromRGB(148, 100, 255),
+    Field         = Color3.fromRGB(18, 18, 27),
+    FieldBorder   = Color3.fromRGB(48, 42, 78),
+    FieldFocus    = Color3.fromRGB(139, 92, 255),
+    ToggleOff     = Color3.fromRGB(48, 48, 64),
+    ToggleOn      = Color3.fromRGB(139, 92, 255),
+    KnobOff       = Color3.fromRGB(150, 150, 168),
     Knob          = Color3.fromRGB(255, 255, 255),
-    SliderTrack   = Color3.fromRGB(40, 40, 58),
-    SliderFill    = Color3.fromRGB(148, 100, 255),
+    SliderTrack   = Color3.fromRGB(30, 30, 44),
+    SliderFill    = Color3.fromRGB(139, 92, 255),
     Risk          = Color3.fromRGB(255, 80, 100),
-    Success       = Color3.fromRGB(80, 210, 140),
+    Success       = Color3.fromRGB(70, 210, 120),
     Warning       = Color3.fromRGB(255, 190, 60),
     Info          = Color3.fromRGB(100, 160, 255),
     Shadow        = Color3.fromRGB(0, 0, 0),
     Overlay       = Color3.fromRGB(0, 0, 0),
-    ScrollFade    = Color3.fromRGB(15, 15, 22),
+    ScrollFade    = Color3.fromRGB(10, 10, 16),
 }
 
 local R = {
-    Window  = 20,
+    Window  = 16,
     Card    = 14,
-    Control = 10,
+    Control = 8,
     Pill    = 20,
     Small   = 8,
     Tiny    = 6,
-    Tab     = 12,
+    Tab     = 10,
     Notch   = 4,
 }
 
@@ -75,7 +75,6 @@ local Anim = {
     In      = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
     Slow    = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 }
-
 
 --------------------------------------------------------------------
 -- Library table + globals
@@ -422,16 +421,14 @@ function Library:CreateWindow(config)
     config = type(config) == "table" and config or {}
 
     local title    = tostring(config.Title or config.Name or "seraph")
-    local brand    = tostring(config.Brand or title)
-    local logoText = tostring(config.Logo or string.sub(brand, 1, 1):upper())
     local status   = tostring(config.Status or "")
     local autoShow = config.AutoShow ~= false
     local center   = config.Center ~= false
 
     local isMobile = self.IsMobile
-    local winW = config.Width or (isMobile and 360 or 780)
-    local winH = config.Height or (isMobile and 440 or 520)
-    local sideW = isMobile and 76 or 160
+    local winW = config.Width or (isMobile and 360 or 840)
+    local winH = config.Height or (isMobile and 440 or 580)
+    local sideW = isMobile and 76 or 170
 
     local dragLocked = false
 
@@ -456,7 +453,7 @@ function Library:CreateWindow(config)
         Parent = ScreenGui,
     })
     Corner(Outer, R.Window)
-    Stroke(Outer, Theme.Border, 1.25, 0.15)
+    Stroke(Outer, Theme.Accent, 1.2, 0.55)
 
     local scale = Instance.new("UIScale")
     scale.Scale = isMobile and 0.92 or 1
@@ -472,59 +469,20 @@ function Library:CreateWindow(config)
         Size = UDim2.new(0, sideW, 1, 0),
         Parent = Outer,
     })
-    -- Sidebar edge divider
     Create("Frame", {
         BackgroundColor3 = Theme.Border,
-        BackgroundTransparency = 0.3,
+        BackgroundTransparency = 0.45,
         BorderSizePixel = 0,
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
         Parent = Sidebar,
     })
 
-    local BrandRow = Create("Frame", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 64),
-        Parent = Sidebar,
-    })
-    Pad(BrandRow, 14, 16, 14, 0)
-
-    local Logo = Create("Frame", {
-        BackgroundColor3 = Theme.Accent,
-        Size = UDim2.fromOffset(30, 30),
-        Position = UDim2.fromOffset(0, 2),
-        Parent = BrandRow,
-    })
-    Corner(Logo, 10)
-    -- solid logo, no faint stroke
-    Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.fromScale(1, 1),
-        Font = Library.FontBold,
-        TextSize = 14,
-        TextColor3 = Theme.Text,
-        Text = logoText,
-        Parent = Logo,
-    })
-
-    local BrandLabel = Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -42, 0, 30),
-        Position = UDim2.fromOffset(38, 2),
-        Font = Library.FontBold,
-        TextSize = 15,
-        TextColor3 = Theme.Text,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        Text = isMobile and "" or brand,
-        Parent = BrandRow,
-    })
-
     local TabList = Create("ScrollingFrame", {
         Name = "TabList",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 1, -72),
-        Position = UDim2.fromOffset(0, 64),
+        Size = UDim2.new(1, 0, 1, -110),
+        Position = UDim2.fromOffset(0, 24),
         ScrollBarThickness = 0,
         ScrollBarImageTransparency = 1,
         CanvasSize = UDim2.new(),
@@ -532,8 +490,40 @@ function Library:CreateWindow(config)
         BorderSizePixel = 0,
         Parent = Sidebar,
     })
-    Pad(TabList, 10, 4, 10, 12)
-    List(TabList, 6)
+    Pad(TabList, 14, 4, 14, 4)
+    List(TabList, 8)
+
+    -- Status footer
+    local StatusBox = Create("Frame", {
+        BackgroundColor3 = Theme.Field,
+        Size = UDim2.new(1, -28, 0, 40),
+        Position = UDim2.new(0, 14, 1, -54),
+        BorderSizePixel = 0,
+        Parent = Sidebar,
+    })
+    Corner(StatusBox, R.Control)
+    Stroke(StatusBox, Theme.FieldBorder, 1, 0.5)
+
+    local StatusDot = Create("Frame", {
+        BackgroundColor3 = Theme.Success,
+        Size = UDim2.fromOffset(7, 7),
+        Position = UDim2.new(0, 16, 0.5, -3),
+        BorderSizePixel = 0,
+        Parent = StatusBox,
+    })
+    Corner(StatusDot, 4)
+
+    local StatusLabel = Create("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -36, 1, 0),
+        Position = UDim2.fromOffset(30, 0),
+        Font = Library.FontMedium,
+        TextSize = 12,
+        TextColor3 = Theme.TextDim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Text = status ~= "" and status or "ready",
+        Parent = StatusBox,
+    })
 
     --------------------------------------------------------------------
     -- Main panel
@@ -547,91 +537,72 @@ function Library:CreateWindow(config)
         Parent = Outer,
     })
 
-    -- Top bar
+    -- Soft purple glow in the bottom-right corner (sits behind content)
+    local Glow = Create("Frame", {
+        Name = "Glow",
+        BackgroundColor3 = Theme.Accent,
+        BackgroundTransparency = 0.55,
+        BorderSizePixel = 0,
+        Size = UDim2.fromOffset(math.floor((winW - sideW) * 0.9), math.floor(winH * 0.9)),
+        Position = UDim2.new(1, -math.floor((winW - sideW) * 0.55), 1, -math.floor(winH * 0.6)),
+        Rotation = -28,
+        ZIndex = 0,
+        Parent = Main,
+    })
+    Corner(Glow, 400)
+    local glowGrad = Instance.new("UIGradient")
+    glowGrad.Rotation = 90
+    glowGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.45, 0.85),
+        NumberSequenceKeypoint.new(1, 0.6),
+    })
+    glowGrad.Parent = Glow
+
+    -- Top bar (no title, minimize + close only)
     local TopBar = Create("Frame", {
         Name = "TopBar",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 52),
+        Size = UDim2.new(1, 0, 0, 44),
+        ZIndex = 2,
         Parent = Main,
-    })
-    Pad(TopBar, 18, 0, 14, 0)
-    Create("Frame", {
-        BackgroundColor3 = Theme.Border,
-        BackgroundTransparency = 0.35,
-        BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.new(0, 0, 1, -1),
-        Parent = TopBar,
     })
 
     local TitleLabel = Create("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(0.4, 0, 1, 0),
+        Size = UDim2.new(0.5, 0, 1, 0),
         Font = Library.FontBold,
         TextSize = 15,
         TextColor3 = Theme.Text,
         TextXAlignment = Enum.TextXAlignment.Left,
         Text = title,
-        Parent = TopBar,
-    })
-
-    -- Search
-    local SearchBox = Create("TextBox", {
-        BackgroundColor3 = Theme.Field,
-        Size = UDim2.new(0, isMobile and 100 or 170, 0, 30),
-        Position = UDim2.new(1, isMobile and -156 or -230, 0.5, -15),
-        Font = Library.Font,
-        TextSize = 12,
-        TextColor3 = Theme.Text,
-        PlaceholderText = "Search...",
-        PlaceholderColor3 = Theme.TextMuted,
-        Text = "",
-        ClearTextOnFocus = false,
-        Parent = TopBar,
-    })
-    Corner(SearchBox, 10)
-    local searchStroke = Stroke(SearchBox, Theme.FieldBorder, 1, 0.45)
-    Pad(SearchBox, 12, 0, 12, 0)
-    SearchBox.Focused:Connect(function()
-        Tween(searchStroke, { Color = Theme.Accent, Transparency = 0.25 }, 0.12)
-    end)
-    SearchBox.FocusLost:Connect(function()
-        Tween(searchStroke, { Color = Theme.FieldBorder, Transparency = 0.45 }, 0.12)
-    end)
-
-    local SettingsBtn = Create("TextButton", {
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(28, 28),
-        Position = UDim2.new(1, -68, 0.5, -14),
-        Font = Library.FontBold,
-        TextSize = 14,
-        TextColor3 = Theme.TextMuted,
-        Text = "⚙",
-        AutoButtonColor = false,
+        Visible = false,
         Parent = TopBar,
     })
 
     local MinBtn = Create("TextButton", {
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(24, 28),
-        Position = UDim2.new(1, -40, 0.5, -14),
+        Position = UDim2.new(1, -62, 0.5, -14),
         Font = Library.FontBold,
-        TextSize = 16,
-        TextColor3 = Theme.TextMuted,
+        TextSize = 18,
+        TextColor3 = Theme.Accent,
         Text = "–",
         AutoButtonColor = false,
+        ZIndex = 3,
         Parent = TopBar,
     })
 
     local CloseBtn = Create("TextButton", {
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(24, 28),
-        Position = UDim2.new(1, -18, 0.5, -14),
+        Position = UDim2.new(1, -30, 0.5, -14),
         Font = Library.FontBold,
-        TextSize = 16,
-        TextColor3 = Theme.TextMuted,
+        TextSize = 18,
+        TextColor3 = Theme.Accent,
         Text = "×",
         AutoButtonColor = false,
+        ZIndex = 3,
         Parent = TopBar,
     })
 
@@ -639,16 +610,17 @@ function Library:CreateWindow(config)
     local Content = Create("Frame", {
         Name = "Content",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 1, -52),
-        Position = UDim2.fromOffset(0, 52),
+        Size = UDim2.new(1, 0, 1, -44),
+        Position = UDim2.fromOffset(0, 44),
+        ZIndex = 1,
         Parent = Main,
     })
 
     local LeftScroll = Create("ScrollingFrame", {
         Name = "Left",
         BackgroundTransparency = 1,
-        Size = UDim2.new(0.5, -18, 1, -16),
-        Position = UDim2.fromOffset(16, 8),
+        Size = UDim2.new(0.5, -26, 1, -10),
+        Position = UDim2.fromOffset(22, 4),
         ScrollBarThickness = 0,
         ScrollBarImageTransparency = 1,
         CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -657,14 +629,14 @@ function Library:CreateWindow(config)
         ClipsDescendants = false,
         Parent = Content,
     })
-    Pad(LeftScroll, 0, 0, 4, 20)
-    List(LeftScroll, 12)
+    Pad(LeftScroll, 0, 0, 2, 18)
+    List(LeftScroll, 14)
 
     local RightScroll = Create("ScrollingFrame", {
         Name = "Right",
         BackgroundTransparency = 1,
-        Size = UDim2.new(0.5, -18, 1, -16),
-        Position = UDim2.new(0.5, 6, 0, 8),
+        Size = UDim2.new(0.5, -26, 1, -10),
+        Position = UDim2.new(0.5, 4, 0, 4),
         ScrollBarThickness = 0,
         ScrollBarImageTransparency = 1,
         CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -673,8 +645,8 @@ function Library:CreateWindow(config)
         ClipsDescendants = false,
         Parent = Content,
     })
-    Pad(RightScroll, 0, 0, 4, 20)
-    List(RightScroll, 12)
+    Pad(RightScroll, 0, 0, 2, 18)
+    List(RightScroll, 14)
 
     local Window = {
         ScreenGui = ScreenGui,
@@ -696,7 +668,7 @@ function Library:CreateWindow(config)
     Library:MakeDraggable(Outer, TopBar, function()
         return dragLocked or Window.DragLocked
     end)
-    Library:MakeDraggable(Outer, BrandRow, function()
+    Library:MakeDraggable(Outer, Sidebar, function()
         return dragLocked or Window.DragLocked
     end)
 
@@ -707,9 +679,9 @@ function Library:CreateWindow(config)
         Window:SetVisible(false)
     end)
     CloseBtn.MouseEnter:Connect(function() Tween(CloseBtn, { TextColor3 = Theme.Risk }, 0.12) end)
-    CloseBtn.MouseLeave:Connect(function() Tween(CloseBtn, { TextColor3 = Theme.TextMuted }, 0.12) end)
-    MinBtn.MouseEnter:Connect(function() Tween(MinBtn, { TextColor3 = Theme.Text }, 0.12) end)
-    MinBtn.MouseLeave:Connect(function() Tween(MinBtn, { TextColor3 = Theme.TextMuted }, 0.12) end)
+    CloseBtn.MouseLeave:Connect(function() Tween(CloseBtn, { TextColor3 = Theme.Accent }, 0.12) end)
+    MinBtn.MouseEnter:Connect(function() Tween(MinBtn, { TextColor3 = Theme.AccentGlow }, 0.12) end)
+    MinBtn.MouseLeave:Connect(function() Tween(MinBtn, { TextColor3 = Theme.Accent }, 0.12) end)
 
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(input, gp)
         if gp or Library.Unloaded then return end
@@ -770,55 +742,68 @@ function Library:CreateWindow(config)
         })
     end
 
-    SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-        local q = string.lower(SearchBox.Text)
-        if q == "" then return end
-        for _, item in ipairs(Window.SearchIndex) do
-            if string.find(item.Text, q, 1, true) then
-                if item.Tab and item.Tab._activate then
-                    item.Tab._activate()
-                end
-                break
-            end
-        end
-    end)
-
     --------------------------------------------------------------------
     -- Tabs
     --------------------------------------------------------------------
     local activeTab = nil
 
-    function Window:AddTab(name)
+    local tabIcons = {
+        Main = "◈", Combat = "◎", Player = "○", Players = "○",
+        Visuals = "◉", Settings = "⚙", Misc = "☰", Vehicle = "▣",
+        Teleports = "➤", Money = "◆", Aimbot = "◎",
+    }
+
+    function Window:AddTab(name, icon)
         name = tostring(name)
         local Tab = {
             Name = name,
             _boxes = {},
         }
 
-        local icons = {
-            Main = "◈", Combat = "◎", Player = "○", Players = "○",
-            Visuals = "◉", Settings = "⚙", Misc = "☰", Vehicle = "▣",
-            Teleports = "➤", Money = "◆", Aimbot = "◎",
-        }
-        local icon = icons[name] or "•"
+        local glyph = icon or tabIcons[name] or "•"
 
         local btn = Create("TextButton", {
+            BackgroundColor3 = Theme.AccentSoft,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 40),
+            Text = "",
+            AutoButtonColor = false,
+            Parent = TabList,
+        })
+        Corner(btn, R.Tab)
+
+        local indicator = Create("Frame", {
             BackgroundColor3 = Theme.Accent,
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 34),
+            BorderSizePixel = 0,
+            Size = UDim2.fromOffset(3, 18),
+            Position = UDim2.fromOffset(0, 11),
+            Parent = btn,
+        })
+        Corner(indicator, 2)
+
+        local iconLbl = Create("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(20, 40),
+            Position = UDim2.fromOffset(14, 0),
+            Font = Library.FontBold,
+            TextSize = 15,
+            TextColor3 = Theme.TextMuted,
+            Text = glyph,
+            Parent = btn,
+        })
+
+        local nameLbl = Create("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, -46, 1, 0),
+            Position = UDim2.fromOffset(42, 0),
             Font = Library.FontMedium,
             TextSize = 13,
             TextColor3 = Theme.TextDim,
             TextXAlignment = Enum.TextXAlignment.Left,
-            Text = "  " .. icon .. "  " .. (isMobile and "" or name),
-            AutoButtonColor = false,
-            Parent = TabList,
+            Text = name,
+            Parent = btn,
         })
-        Corner(btn, 10)
-        local btnStroke = Stroke(btn, Theme.Accent, 1, 1)
-
-        local pageLeft = {}
-        local pageRight = {}
 
         local function activate()
             activeTab = Tab
@@ -826,14 +811,16 @@ function Library:CreateWindow(config)
             for _, t in ipairs(Window.Tabs) do
                 local isActive = (t == Tab)
                 if t._btn then
-                    Tween(t._btn, {
-                        BackgroundTransparency = isActive and 0 or 1,
-                        BackgroundColor3 = Theme.Accent,
-                        TextColor3 = isActive and Theme.Text or Theme.TextDim,
-                    }, 0.14)
-                    if t._btnStroke then
-                        Tween(t._btnStroke, { Transparency = 1 }, 0.14)
-                    end
+                    Tween(t._btn, { BackgroundTransparency = isActive and 0 or 1 }, 0.14)
+                end
+                if t._indicator then
+                    Tween(t._indicator, { BackgroundTransparency = isActive and 0 or 1 }, 0.14)
+                end
+                if t._nameLbl then
+                    Tween(t._nameLbl, { TextColor3 = isActive and Theme.Text or Theme.TextDim }, 0.14)
+                end
+                if t._iconLbl then
+                    Tween(t._iconLbl, { TextColor3 = isActive and Theme.Accent or Theme.TextMuted }, 0.14)
                 end
                 for _, box in ipairs(t._boxes) do
                     if box._wrap then
@@ -845,20 +832,22 @@ function Library:CreateWindow(config)
 
         Tab._activate = activate
         Tab._btn = btn
-        Tab._btnStroke = btnStroke
+        Tab._indicator = indicator
+        Tab._iconLbl = iconLbl
+        Tab._nameLbl = nameLbl
         btn.MouseButton1Click:Connect(activate)
         btn.MouseEnter:Connect(function()
             if activeTab ~= Tab then
-                Tween(btn, { TextColor3 = Theme.Text }, 0.12)
+                Tween(nameLbl, { TextColor3 = Theme.Text }, 0.12)
             end
         end)
         btn.MouseLeave:Connect(function()
             if activeTab ~= Tab then
-                Tween(btn, { TextColor3 = Theme.TextDim }, 0.12)
+                Tween(nameLbl, { TextColor3 = Theme.TextDim }, 0.12)
             end
         end)
 
-        local function AddGroupbox(side, gbTitle)
+        local function AddGroupbox(side, gbTitle, gbIcon)
             gbTitle = tostring(gbTitle or "Section")
             local parent = (side == "Right") and RightScroll or LeftScroll
 
@@ -869,7 +858,6 @@ function Library:CreateWindow(config)
                 Visible = (activeTab == Tab),
                 Parent = parent,
             })
-            Pad(wrap, 1, 1, 1, 1)
 
             local card = Create("Frame", {
                 BackgroundColor3 = Theme.Card,
@@ -879,43 +867,76 @@ function Library:CreateWindow(config)
                 Parent = wrap,
             })
             Corner(card, R.Card)
-            local cardStroke = Stroke(card, Theme.Border, 1, 0.3)
-            Pad(card, 14, 12, 14, 14)
+            local cardStroke = Stroke(card, Theme.Border, 1, 0.35)
+            List(card, 0)
 
-            -- Accent pip + title
+            -- Header
             local header = Create("Frame", {
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 22),
+                Size = UDim2.new(1, 0, 0, 52),
+                LayoutOrder = 1,
                 Parent = card,
             })
-            local pip = Create("Frame", {
-                BackgroundColor3 = Theme.Accent,
-                Size = UDim2.fromOffset(3, 13),
-                Position = UDim2.fromOffset(0, 4),
-                BorderSizePixel = 0,
-                Parent = header,
-            })
-            Corner(pip, 2)
+            Pad(header, 20, 0, 18, 0)
+
+            local titleX = 0
+            if gbIcon then
+                Create("TextLabel", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.fromOffset(22, 52),
+                    Position = UDim2.fromOffset(0, 0),
+                    Font = Library.FontBold,
+                    TextSize = 16,
+                    TextColor3 = Theme.Accent,
+                    Text = gbIcon,
+                    Parent = header,
+                })
+                titleX = 34
+            end
+
             Create("TextLabel", {
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, -14, 1, 0),
-                Position = UDim2.fromOffset(12, 0),
-                Font = Library.FontBold,
-                TextSize = 13,
+                Size = UDim2.new(1, -(titleX + 24), 1, 0),
+                Position = UDim2.fromOffset(titleX, 0),
+                Font = Library.FontMedium,
+                TextSize = 15,
                 TextColor3 = Theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Text = gbTitle,
                 Parent = header,
             })
 
+            Create("TextLabel", {
+                BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(14, 52),
+                Position = UDim2.new(1, -14, 0, 0),
+                Font = Library.FontMedium,
+                TextSize = 12,
+                TextColor3 = Theme.TextMuted,
+                Text = "⌄",
+                Parent = header,
+            })
+
+            -- Divider under header
+            local divider = Create("Frame", {
+                BackgroundColor3 = Theme.Border,
+                BackgroundTransparency = 0.3,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 1),
+                LayoutOrder = 2,
+                Parent = card,
+            })
+
+            -- Body
             local body = Create("Frame", {
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
-                Position = UDim2.fromOffset(0, 26),
+                LayoutOrder = 3,
                 Parent = card,
             })
-            List(body, 9)
+            Pad(body, 20, 16, 20, 20)
+            List(body, 16)
 
             card.MouseEnter:Connect(function()
                 Tween(card, { BackgroundColor3 = Theme.CardHover }, 0.12)
@@ -923,12 +944,7 @@ function Library:CreateWindow(config)
             end)
             card.MouseLeave:Connect(function()
                 Tween(card, { BackgroundColor3 = Theme.Card }, 0.12)
-                Tween(cardStroke, { Color = Theme.Border, Transparency = 0.3 }, 0.12)
-            end)
-
-            -- Keep card height in sync
-            body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                -- AutomaticSize handles this; no-op kept for safety
+                Tween(cardStroke, { Color = Theme.Border, Transparency = 0.35 }, 0.12)
             end)
 
             local GB = {
@@ -964,7 +980,7 @@ function Library:CreateWindow(config)
                     Size = UDim2.new(1, 0, wrapText and 0 or 1, 0),
                     AutomaticSize = wrapText and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
                     Font = Library.Font,
-                    TextSize = 12,
+                    TextSize = 13,
                     TextColor3 = Theme.TextDim,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextWrapped = not not wrapText,
@@ -976,12 +992,11 @@ function Library:CreateWindow(config)
             end
 
             function GB:AddDivider()
-                local r = Row(10)
+                local r = Row(1)
                 Create("Frame", {
                     BackgroundColor3 = Theme.Border,
-                    BackgroundTransparency = 0.55,
+                    BackgroundTransparency = 0.5,
                     Size = UDim2.new(1, 0, 0, 1),
-                    Position = UDim2.new(0, 0, 0.5, 0),
                     BorderSizePixel = 0,
                     Parent = r,
                 })
@@ -992,26 +1007,26 @@ function Library:CreateWindow(config)
                 opts = type(opts) == "table" and opts or {}
                 local text = opts.Text or opts.Name or "Button"
                 local cb = opts.Func or opts.Callback
-                local r = Row(32)
+                local r = Row(36)
                 local b = Create("TextButton", {
                     BackgroundColor3 = Theme.Field,
                     Size = UDim2.fromScale(1, 1),
                     Font = Library.FontMedium,
-                    TextSize = 12,
+                    TextSize = 13,
                     TextColor3 = Theme.Text,
                     Text = text,
                     AutoButtonColor = false,
                     Parent = r,
                 })
                 Corner(b, R.Control)
-                local bs = Stroke(b, Theme.FieldBorder, 1, 0.25)
+                local bs = Stroke(b, Theme.FieldBorder, 1, 0.4)
                 b.MouseEnter:Connect(function()
-                    Tween(b, { BackgroundColor3 = Theme.AccentDim }, 0.12)
+                    Tween(b, { BackgroundColor3 = Theme.AccentSoft }, 0.12)
                     Tween(bs, { Color = Theme.Accent, Transparency = 0.3 }, 0.12)
                 end)
                 b.MouseLeave:Connect(function()
                     Tween(b, { BackgroundColor3 = Theme.Field }, 0.12)
-                    Tween(bs, { Color = Theme.FieldBorder, Transparency = 0.5 }, 0.12)
+                    Tween(bs, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12)
                 end)
                 b.MouseButton1Click:Connect(function()
                     Tween(b, { BackgroundColor3 = Theme.Accent }, 0.08)
@@ -1038,41 +1053,42 @@ function Library:CreateWindow(config)
                 local default = opts.Default and true or false
                 local obj = NewToggle(tostring(idx), default, opts.Callback)
 
-                local r = Row(30)
+                local r = Row(24)
                 Create("TextLabel", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, -54, 1, 0),
+                    Size = UDim2.new(1, -60, 1, 0),
                     Font = Library.FontMedium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = text,
                     Parent = r,
                 })
 
-                -- Track is the only clickable area
                 local track = Create("TextButton", {
                     BackgroundColor3 = default and Theme.ToggleOn or Theme.ToggleOff,
-                    Size = UDim2.fromOffset(40, 22),
-                    Position = UDim2.new(1, -40, 0.5, -11),
+                    Size = UDim2.fromOffset(46, 24),
+                    Position = UDim2.new(1, -46, 0.5, -12),
                     Text = "",
                     AutoButtonColor = false,
                     Parent = r,
                 })
-                Corner(track, 11)
+                Corner(track, 12)
 
                 local knob = Create("Frame", {
-                    BackgroundColor3 = Color3.new(1, 1, 1),
-                    Size = UDim2.fromOffset(16, 16),
-                    Position = default and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3),
+                    BackgroundColor3 = default and Theme.Knob or Theme.KnobOff,
+                    Size = UDim2.fromOffset(18, 18),
+                    Position = default and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
+                    BorderSizePixel = 0,
                     Parent = track,
                 })
-                Corner(knob, 8)
+                Corner(knob, 9)
 
                 local function paint(on)
                     Tween(track, { BackgroundColor3 = on and Theme.ToggleOn or Theme.ToggleOff }, 0.14)
                     Tween(knob, {
-                        Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.fromOffset(3, 3),
+                        BackgroundColor3 = on and Theme.Knob or Theme.KnobOff,
+                        Position = on and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
                     }, 0.14)
                 end
                 obj._visual = paint
@@ -1102,12 +1118,12 @@ function Library:CreateWindow(config)
 
                 local obj = NewOption(tostring(idx), default, opts.Callback, "Slider")
 
-                local r = Row(44)
+                local r = Row(50)
                 Create("TextLabel", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, -56, 0, 16),
+                    Size = UDim2.new(1, -90, 0, 20),
                     Font = Library.FontMedium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = text,
@@ -1116,41 +1132,43 @@ function Library:CreateWindow(config)
 
                 local valueChip = Create("TextLabel", {
                     BackgroundColor3 = Theme.Field,
-                    Size = UDim2.fromOffset(50, 20),
-                    Position = UDim2.new(1, -50, 0, 0),
+                    Size = UDim2.fromOffset(72, 24),
+                    Position = UDim2.new(1, -72, 0, -2),
                     Font = Library.FontMedium,
-                    TextSize = 11,
+                    TextSize = 12,
                     TextColor3 = Theme.Text,
                     Text = tostring(default) .. suffix,
                     Parent = r,
                 })
-                Corner(valueChip, 6)
-                Stroke(valueChip, Theme.FieldBorder, 1, 0.55)
+                Corner(valueChip, R.Tiny)
+                Stroke(valueChip, Theme.FieldBorder, 1, 0.5)
 
                 local track = Create("Frame", {
                     BackgroundColor3 = Theme.SliderTrack,
-                    Size = UDim2.new(1, 0, 0, 7),
-                    Position = UDim2.fromOffset(0, 28),
+                    Size = UDim2.new(1, 0, 0, 5),
+                    Position = UDim2.fromOffset(0, 36),
+                    BorderSizePixel = 0,
                     Parent = r,
                 })
-                Corner(track, 4)
+                Corner(track, 3)
 
                 local fill = Create("Frame", {
                     BackgroundColor3 = Theme.SliderFill,
                     Size = UDim2.new((default - minV) / math.max(maxV - minV, 1e-6), 0, 1, 0),
+                    BorderSizePixel = 0,
                     Parent = track,
                 })
-                Corner(fill, 4)
+                Corner(fill, 3)
 
                 local thumb = Create("Frame", {
-                    BackgroundColor3 = Color3.new(1, 1, 1),
+                    BackgroundColor3 = Theme.Accent,
                     Size = UDim2.fromOffset(16, 16),
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     Position = UDim2.new((default - minV) / math.max(maxV - minV, 1e-6), 0, 0.5, 0),
+                    BorderSizePixel = 0,
                     Parent = track,
                 })
                 Corner(thumb, 8)
-                Stroke(thumb, Theme.Accent, 1.2, 0.15)
 
                 local function format(v)
                     if rounding <= 0 then
@@ -1262,12 +1280,12 @@ function Library:CreateWindow(config)
 
                 local obj = NewOption(idx, initial, opts.Callback, "Dropdown")
 
-                local r = Row(32)
+                local r = Row(34)
                 Create("TextLabel", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(0.38, 0, 1, 0),
+                    Size = UDim2.new(0.4, 0, 1, 0),
                     Font = Library.FontMedium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = text,
@@ -1276,10 +1294,10 @@ function Library:CreateWindow(config)
 
                 local box = Create("TextButton", {
                     BackgroundColor3 = Theme.Field,
-                    Size = UDim2.new(0.6, 0, 0, 28),
-                    Position = UDim2.new(0.4, 0, 0.5, -14),
-                    Font = Library.Font,
-                    TextSize = 12,
+                    Size = UDim2.new(0.6, 0, 0, 34),
+                    Position = UDim2.new(0.4, 0, 0.5, -17),
+                    Font = Library.FontMedium,
+                    TextSize = 13,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = "  " .. tostring(multi and "Select..." or (default or "Select")),
@@ -1288,24 +1306,18 @@ function Library:CreateWindow(config)
                     Parent = r,
                 })
                 Corner(box, R.Control)
-                local boxStroke = Stroke(box, Theme.FieldBorder, 1, 0.25)
+                local boxStroke = Stroke(box, Theme.FieldBorder, 1, 0.4)
+                Pad(box, 0, 0, 30, 0)
 
-                local arrowHold = Create("Frame", {
-                    BackgroundColor3 = Theme.SliderTrack,
-                    BackgroundTransparency = 0.35,
-                    Size = UDim2.fromOffset(20, 20),
-                    Position = UDim2.new(1, -24, 0.5, -10),
-                    Parent = box,
-                })
-                Corner(arrowHold, 6)
                 local arrow = Create("TextLabel", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.fromScale(1, 1),
+                    Size = UDim2.fromOffset(20, 34),
+                    Position = UDim2.new(1, -26, 0, 0),
                     Font = Library.FontBold,
-                    TextSize = 10,
+                    TextSize = 13,
                     TextColor3 = Theme.TextDim,
-                    Text = "▾",
-                    Parent = arrowHold,
+                    Text = "⌄",
+                    Parent = box,
                 })
 
                 -- Floating list on Outer (does not expand the row)
@@ -1368,8 +1380,8 @@ function Library:CreateWindow(config)
                     if not open then return end
                     open = false
                     drop.Visible = false
-                    Tween(arrowHold, { Rotation = 0 }, 0.12)
-                    Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.5 }, 0.12)
+                    Tween(arrow, { Rotation = 0 }, 0.12)
+                    Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12)
                 end
 
                 local function openDrop()
@@ -1377,7 +1389,7 @@ function Library:CreateWindow(config)
                     open = true
                     placeDrop()
                     drop.Visible = true
-                    Tween(arrowHold, { Rotation = 180 }, 0.12)
+                    Tween(arrow, { Rotation = 180 }, 0.12)
                     Tween(boxStroke, { Color = Theme.Accent, Transparency = 0.2 }, 0.12)
                 end
 
@@ -1392,7 +1404,7 @@ function Library:CreateWindow(config)
                             BackgroundTransparency = 1,
                             Size = UDim2.new(1, 0, 0, 26),
                             Font = Library.Font,
-                            TextSize = 12,
+                            TextSize = 13,
                             TextColor3 = Theme.Text,
                             TextXAlignment = Enum.TextXAlignment.Left,
                             Text = "  " .. val,
@@ -1479,12 +1491,12 @@ function Library:CreateWindow(config)
                 local placeholder = opts.Placeholder or ""
                 local obj = NewOption(tostring(idx), default, opts.Callback, "Input")
 
-                local r = Row(50)
+                local r = Row(56)
                 Create("TextLabel", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, 0, 0, 16),
+                    Size = UDim2.new(1, 0, 0, 18),
                     Font = Library.FontMedium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = text,
@@ -1492,10 +1504,10 @@ function Library:CreateWindow(config)
                 })
                 local box = Create("TextBox", {
                     BackgroundColor3 = Theme.Field,
-                    Size = UDim2.new(1, 0, 0, 28),
-                    Position = UDim2.fromOffset(0, 20),
+                    Size = UDim2.new(1, 0, 0, 32),
+                    Position = UDim2.fromOffset(0, 24),
                     Font = Library.Font,
-                    TextSize = 12,
+                    TextSize = 13,
                     TextColor3 = Theme.Text,
                     PlaceholderText = placeholder,
                     PlaceholderColor3 = Theme.TextMuted,
@@ -1505,14 +1517,14 @@ function Library:CreateWindow(config)
                     Parent = r,
                 })
                 Corner(box, R.Control)
-                local bs = Stroke(box, Theme.FieldBorder, 1, 0.25)
+                local bs = Stroke(box, Theme.FieldBorder, 1, 0.4)
                 Pad(box, 10, 0, 10, 0)
 
                 box.Focused:Connect(function()
-                    Tween(bs, { Color = Theme.Accent, Transparency = 0.25 }, 0.12)
+                    Tween(bs, { Color = Theme.Accent, Transparency = 0.2 }, 0.12)
                 end)
                 box.FocusLost:Connect(function()
-                    Tween(bs, { Color = Theme.FieldBorder, Transparency = 0.5 }, 0.12)
+                    Tween(bs, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12)
                     local v = box.Text
                     if numeric then
                         v = tonumber(v) or obj.Value
@@ -1540,12 +1552,12 @@ function Library:CreateWindow(config)
                 end
                 local obj = NewOption(tostring(idx), default, opts.Callback, "ColorPicker")
 
-                local r = Row(28)
+                local r = Row(26)
                 Create("TextLabel", {
                     BackgroundTransparency = 1,
                     Size = UDim2.new(1, -30, 1, 0),
                     Font = Library.FontMedium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = text,
@@ -1559,8 +1571,7 @@ function Library:CreateWindow(config)
                     AutoButtonColor = false,
                     Parent = r,
                 })
-                Corner(swatch, 6)
-                Stroke(swatch, Theme.Border, 1, 0.4)
+                Corner(swatch, 11)
 
                 -- Compact HSV popup
                 local popup = Create("Frame", {
@@ -1721,7 +1732,7 @@ function Library:CreateWindow(config)
                     BackgroundTransparency = 1,
                     Size = UDim2.new(1, -72, 1, 0),
                     Font = Library.FontMedium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = text,
@@ -1729,8 +1740,8 @@ function Library:CreateWindow(config)
                 })
                 local keyBtn = Create("TextButton", {
                     BackgroundColor3 = Theme.Field,
-                    Size = UDim2.fromOffset(64, 24),
-                    Position = UDim2.new(1, -64, 0.5, -12),
+                    Size = UDim2.fromOffset(64, 26),
+                    Position = UDim2.new(1, -64, 0.5, -13),
                     Font = Library.FontMedium,
                     TextSize = 11,
                     TextColor3 = Theme.Text,
@@ -1738,8 +1749,8 @@ function Library:CreateWindow(config)
                     AutoButtonColor = false,
                     Parent = r,
                 })
-                Corner(keyBtn, 6)
-                local ks = Stroke(keyBtn, Theme.FieldBorder, 1, 0.5)
+                Corner(keyBtn, R.Control)
+                local ks = Stroke(keyBtn, Theme.FieldBorder, 1, 0.4)
 
                 local listening = false
                 keyBtn.MouseButton1Click:Connect(function()
@@ -1754,7 +1765,7 @@ function Library:CreateWindow(config)
                             obj:SetValue(name)
                             keyBtn.Text = name
                             listening = false
-                            Tween(ks, { Color = Theme.FieldBorder, Transparency = 0.5 }, 0.12)
+                            Tween(ks, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12)
                             conn:Disconnect()
                         end
                     end)
@@ -1778,20 +1789,20 @@ function Library:CreateWindow(config)
             return GB
         end
 
-        function Tab:AddLeftGroupbox(t)
-            return AddGroupbox("Left", t)
+        function Tab:AddLeftGroupbox(t, icon)
+            return AddGroupbox("Left", t, icon)
         end
-        function Tab:AddRightGroupbox(t)
-            return AddGroupbox("Right", t)
+        function Tab:AddRightGroupbox(t, icon)
+            return AddGroupbox("Right", t, icon)
         end
-        function Tab:AddGroupbox(t)
-            return AddGroupbox("Left", t)
+        function Tab:AddGroupbox(t, icon)
+            return AddGroupbox("Left", t, icon)
         end
 
         function Tab:AddLeftTabbox()
             local box = { _tabs = {} }
-            function box:AddTab(n)
-                local gb = AddGroupbox("Left", n)
+            function box:AddTab(n, icon)
+                local gb = AddGroupbox("Left", n, icon)
                 table.insert(box._tabs, gb)
                 return gb
             end
@@ -1799,8 +1810,8 @@ function Library:CreateWindow(config)
         end
         function Tab:AddRightTabbox()
             local box = { _tabs = {} }
-            function box:AddTab(n)
-                local gb = AddGroupbox("Right", n)
+            function box:AddTab(n, icon)
+                local gb = AddGroupbox("Right", n, icon)
                 table.insert(box._tabs, gb)
                 return gb
             end
@@ -1813,141 +1824,6 @@ function Library:CreateWindow(config)
         end
         return Tab
     end
-
-    --------------------------------------------------------------------
-    -- Settings panel (accent + keybind)
-    --------------------------------------------------------------------
-    local settingsOpen = false
-    local settingsPanel = Create("Frame", {
-        BackgroundColor3 = Theme.Card,
-        Size = UDim2.fromOffset(280, 200),
-        Position = UDim2.new(0.5, -140, 0.5, -100),
-        Visible = false,
-        ZIndex = 80,
-        Parent = ScreenGui,
-    })
-    Corner(settingsPanel, 14)
-    Stroke(settingsPanel, Theme.Accent, 1.2, 0.3)
-    Pad(settingsPanel, 16, 14, 16, 14)
-
-    Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -28, 0, 22),
-        Font = Library.FontBold,
-        TextSize = 14,
-        TextColor3 = Theme.Text,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        Text = "Settings",
-        ZIndex = 81,
-        Parent = settingsPanel,
-    })
-    local sClose = Create("TextButton", {
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(24, 24),
-        Position = UDim2.new(1, -24, 0, 0),
-        Font = Library.FontBold,
-        TextSize = 16,
-        TextColor3 = Theme.TextMuted,
-        Text = "×",
-        AutoButtonColor = false,
-        ZIndex = 81,
-        Parent = settingsPanel,
-    })
-    sClose.MouseButton1Click:Connect(function()
-        settingsPanel.Visible = false
-        settingsOpen = false
-    end)
-
-    Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 18),
-        Position = UDim2.fromOffset(0, 36),
-        Font = Library.FontMedium,
-        TextSize = 12,
-        TextColor3 = Theme.TextDim,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        Text = "Accent",
-        ZIndex = 81,
-        Parent = settingsPanel,
-    })
-
-    local accents = {
-        Color3.fromRGB(139, 92, 255),
-        Color3.fromRGB(80, 140, 255),
-        Color3.fromRGB(70, 200, 140),
-        Color3.fromRGB(255, 90, 110),
-        Color3.fromRGB(255, 180, 60),
-        Color3.fromRGB(220, 220, 230),
-    }
-    for i, c in ipairs(accents) do
-        local sw = Create("TextButton", {
-            BackgroundColor3 = c,
-            Size = UDim2.fromOffset(28, 28),
-            Position = UDim2.fromOffset((i - 1) * 34, 58),
-            Text = "",
-            AutoButtonColor = false,
-            ZIndex = 81,
-            Parent = settingsPanel,
-        })
-        Corner(sw, 8)
-        sw.MouseButton1Click:Connect(function()
-            Theme.Accent = c
-            Theme.ToggleOn = c
-            Theme.SliderFill = c
-            Theme.AccentDim = Color3.new(c.R * 0.55, c.G * 0.55, c.B * 0.55)
-            Library.AccentColor = c
-            Logo.BackgroundColor3 = c
-            Library:UpdateColorsUsingRegistry()
-        end)
-    end
-
-    Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 18),
-        Position = UDim2.fromOffset(0, 100),
-        Font = Library.FontMedium,
-        TextSize = 12,
-        TextColor3 = Theme.TextDim,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        Text = "Menu toggle key",
-        ZIndex = 81,
-        Parent = settingsPanel,
-    })
-    local keySet = Create("TextButton", {
-        BackgroundColor3 = Theme.Field,
-        Size = UDim2.new(1, 0, 0, 30),
-        Position = UDim2.fromOffset(0, 122),
-        Font = Library.FontMedium,
-        TextSize = 12,
-        TextColor3 = Theme.Text,
-        Text = Library.ToggleKeybind.Name,
-        AutoButtonColor = false,
-        ZIndex = 81,
-        Parent = settingsPanel,
-    })
-    Corner(keySet, 8)
-    Stroke(keySet, Theme.FieldBorder, 1, 0.5)
-    local listeningKey = false
-    keySet.MouseButton1Click:Connect(function()
-        if listeningKey then return end
-        listeningKey = true
-        keySet.Text = "Press a key..."
-        local conn
-        conn = UserInputService.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Keyboard then
-                Library.ToggleKeybind = input.KeyCode
-                keySet.Text = input.KeyCode.Name
-                listeningKey = false
-                conn:Disconnect()
-            end
-        end)
-        Library:GiveSignal(conn)
-    end)
-
-    SettingsBtn.MouseButton1Click:Connect(function()
-        settingsOpen = not settingsOpen
-        settingsPanel.Visible = settingsOpen
-    end)
 
     if not autoShow then
         Window:SetVisible(false)
@@ -2006,7 +1882,6 @@ function Library:SetTheme(key, color)
         self:UpdateColorsUsingRegistry()
     end
 end
-
 
 --------------------------------------------------------------------
 -- Animation helpers
@@ -2116,15 +1991,15 @@ end
 --------------------------------------------------------------------
 Library.ThemePresets = {
     Default = {
-        Background = Color3.fromRGB(12, 12, 18),
-        Sidebar = Color3.fromRGB(16, 16, 24),
-        Main = Color3.fromRGB(14, 14, 22),
-        Card = Color3.fromRGB(22, 22, 32),
-        Border = Color3.fromRGB(48, 42, 78),
+        Background = Color3.fromRGB(10, 10, 16),
+        Sidebar = Color3.fromRGB(12, 12, 19),
+        Main = Color3.fromRGB(10, 10, 16),
+        Card = Color3.fromRGB(17, 17, 26),
+        Border = Color3.fromRGB(44, 36, 74),
         Accent = Color3.fromRGB(139, 92, 255),
         Text = Color3.fromRGB(245, 245, 252),
-        TextDim = Color3.fromRGB(150, 150, 175),
-        Field = Color3.fromRGB(18, 18, 26),
+        TextDim = Color3.fromRGB(160, 160, 182),
+        Field = Color3.fromRGB(18, 18, 27),
         ToggleOn = Color3.fromRGB(139, 92, 255),
         SliderFill = Color3.fromRGB(139, 92, 255),
     },
@@ -2443,7 +2318,7 @@ Library.Icons = {
     Vehicle = "▣", Money = "◆", Clothing = "✦", Aimbot = "◎",
     Close = "×", Minimize = "–", Search = "⌕", Lock = "🔒",
     Unlock = "🔓", Check = "✓", Warning = "⚠", Info = "ℹ",
-    ArrowDown = "▾", ArrowUp = "▴", ArrowRight = "▸",
+    ArrowDown = "⌄", ArrowUp = "⌃", ArrowRight = "▸",
 }
 
 function Library:GetIcon(name)
@@ -2691,8 +2566,8 @@ end
 function Library:SuggestWindowSize()
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-    local w = math.clamp(math.floor(vp.X * 0.55), 520, 980)
-    local h = math.clamp(math.floor(vp.Y * 0.62), 360, 640)
+    local w = math.clamp(math.floor(vp.X * 0.6), 560, 1000)
+    local h = math.clamp(math.floor(vp.Y * 0.66), 380, 660)
     if self.IsMobile then
         w = math.clamp(math.floor(vp.X * 0.92), 320, 620)
         h = math.clamp(math.floor(vp.Y * 0.7), 300, 520)
@@ -2747,9 +2622,6 @@ function Library:BuildToggles(groupbox, list)
             Callback = spec.Callback,
         })
         out[spec.Idx or spec.Text] = obj
-        if spec.Tooltip then
-            -- tooltip bound at control level when available
-        end
     end
     return out
 end
@@ -3084,10 +2956,10 @@ end
 -- Docs
 --------------------------------------------------------------------
 Library.Docs = {
-    CreateWindow = "Library:CreateWindow({ Title, Brand, Logo, Status, Width, Height, AutoShow, Center })",
-    AddTab = "Window:AddTab(name)",
-    AddLeftGroupbox = "Tab:AddLeftGroupbox(title)",
-    AddRightGroupbox = "Tab:AddRightGroupbox(title)",
+    CreateWindow = "Library:CreateWindow({ Title, Width, Height, AutoShow, Center, Status })",
+    AddTab = "Window:AddTab(name, icon)",
+    AddLeftGroupbox = "Tab:AddLeftGroupbox(title, icon)",
+    AddRightGroupbox = "Tab:AddRightGroupbox(title, icon)",
     AddToggle = "Groupbox:AddToggle(idx, { Text, Default, Callback })",
     AddSlider = "Groupbox:AddSlider(idx, { Text, Min, Max, Default, Rounding, Suffix, Callback })",
     AddDropdown = "Groupbox:AddDropdown(idx, { Text, Values, Default, Multi, Callback })",
@@ -3142,11 +3014,9 @@ end))
 --------------------------------------------------------------------
 -- Ensure theme integrity
 --------------------------------------------------------------------
-if not Theme.Card then Theme.Card = Color3.fromRGB(22, 22, 32) end
+if not Theme.Card then Theme.Card = Color3.fromRGB(17, 17, 26) end
 if not Theme.Text then Theme.Text = Color3.fromRGB(245, 245, 252) end
 if not Theme.Accent then Theme.Accent = Color3.fromRGB(139, 92, 255) end
-
-
 
 --------------------------------------------------------------------
 -- Soft shadow factory
@@ -3297,19 +3167,9 @@ function Library:CreateSectionHeader(parent, title)
     row.BackgroundTransparency = 1
     row.Size = UDim2.new(1, 0, 0, 22)
     row.Parent = parent
-    local pip = Instance.new("Frame")
-    pip.BackgroundColor3 = Theme.Accent
-    pip.Size = UDim2.fromOffset(3, 14)
-    pip.Position = UDim2.fromOffset(0, 4)
-    pip.BorderSizePixel = 0
-    pip.Parent = row
-    local pc = Instance.new("UICorner")
-    pc.CornerRadius = UDim.new(0, 2)
-    pc.Parent = pip
     local lbl = Instance.new("TextLabel")
     lbl.BackgroundTransparency = 1
-    lbl.Size = UDim2.new(1, -12, 1, 0)
-    lbl.Position = UDim2.fromOffset(10, 0)
+    lbl.Size = UDim2.new(1, 0, 1, 0)
     lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 13
     lbl.TextColor3 = Theme.Text
@@ -3609,6 +3469,5 @@ function Library:RunInitHooks()
         pcall(fn, self)
     end
 end
-
 
 return Library
