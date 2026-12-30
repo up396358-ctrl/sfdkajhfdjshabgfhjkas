@@ -1,68 +1,3 @@
---[[
-    Hollowoodz UI Library v13 — FINAL
-    ======================================================================
-    Clean, engineered workspace UI with a Linoria-compatible API.
-
-    v13 — UI editor + auto-configs
-        * Fixed left navigation sidebar with active accent bar.
-        * Header bar with page title, breadcrumb, and crisp window controls.
-        * Customize tab: staged UI editor with a LIVE PREVIEW that repaints
-          on every change, but does not touch the real menu until
-          "USE CUSTOMIZED UI" is pressed. Edit theme colours, window size,
-          sidebar width, corner radius, borders, spacing, text size,
-          nav style, toggle shape, visibility toggles and more.
-        * Settings tab: Configs + Auto config (auto load on start, debounced
-          auto save). Applied Customize looks save with configs too.
-        * Quick Bind: press any key, click any control, no setup needed.
-        * 10 complete theme presets, accessible from Customize.
-        * Two-column content canvas with flat, compact group cards.
-        * Sharp geometry, hairline borders, restrained graphite + violet.
-        * No bounce, springs, ripples, shadows, particles or decorative
-          motion: short colour fades only.
-        * Original control implementations and public library methods retained.
-
-    Layout
-        Left sidebar with brand block, vertical navigation, and status footer.
-        Top bar with active page title and breadcrumb.
-        Two scrolling columns per tab, filled with collapsible cards.
-        Static subtle sky tint inside the window.
-
-    Controls
-        Label, Divider, Button (optionally risky), Toggle, Slider,
-        Dropdown (single or multi, searchable), Input (text or numeric),
-        ColorPicker (SV square + hue strip), KeyPicker (Toggle / Hold / Always).
-        Any control can depend on a toggle with Depends = { toggle, value }.
-
-    Extras
-        Notifications with progress bars, a keybind list panel, a watermark
-        with FPS, config save / load / delete, and theme presets.
-
-    Everything is drawn with frames, so no glyphs or asset IDs are needed.
-
-    Quick start
-        local Library = loadstring(game:HttpGet("YOUR_URL"))()
-        local Window = Library:CreateWindow({
-            Title = "Hollowoodz", Status = "ready", Width = 900, Height = 610,
-        })
-        local Rage = Window:AddTab("Rage", "crosshair", "Aim assistance")
-        local Aim  = Rage:AddLeftGroupbox("Aimbot", "crosshair")
-
-        local Enabled = Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
-        Aim:AddSlider("FOV", { Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" })
-        Aim:AddDropdown("Mode", { Text = "Mode", Values = { "Single", "Multishot" }, Default = 2 })
-        Aim:AddKeyPicker("AimKey", { Text = "Aim key", Default = "E", Mode = "Hold",
-            Callback = function(held) print("aim", held) end })
-        Aim:AddToggle("Silent", { Text = "Silent aim", Depends = { Enabled, true } })
-
-        Library:BuildConfigSection(Window:AddTab("Settings", "sliders", "Save and load"))
-        Library:ShowKeybindList(true)
-        Library:SetWatermark("Hollowoodz  |  {fps} fps")
-        Library:Notify("Loaded", 3, "success")
-]]
-
---------------------------------------------------------------------
--- 1. Services and environment
---------------------------------------------------------------------
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -4201,6 +4136,8 @@ function Library:BuildCustomizeSection(target)
     local modeBtns = {}
     local modeUnderlines = {}
     local refreshPreview
+    local previewErrored = false
+    local pagesErrored = false
     local refreshPages
     local syncControls
     local selectMode
@@ -4378,12 +4315,14 @@ function Library:BuildCustomizeSection(target)
         modeBtns[name] = b
         modeUnderlines[name] = ul
     end
+    -- Rule lives on the stage (not modeBar) so the horizontal UIListLayout
+    -- only manages the three mode pills.
     local modeRule = new("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.new(0, 0, 1, -1),
+        Position = UDim2.fromOffset(0, 93),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
-        Parent = modeBar,
+        Parent = stage,
     })
     themed(modeRule, "BackgroundColor3", "Border")
 
@@ -4496,13 +4435,15 @@ function Library:BuildCustomizeSection(target)
 
     refreshPreview = function()
         local ok, err = pcall(function()
-            for _, c in ipairs(holder:GetChildren()) do
-                if c:IsA("Frame") then c:Destroy() end
-            end
-            local d = setmetatable({}, { __index = function(_, k)
-                if project[k] ~= nil then return project[k] end
-                return Theme[k]
-            end })
+            local hw0 = holder.AbsoluteSize.X
+            if hw0 <= 0 then hw0 = 560 end
+            local buildRoot = new("Frame", {
+                Size = UDim2.fromOffset(hw0, 400),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = nil,
+            })
+            local d = project
             local hw = holder.AbsoluteSize.X
             if hw <= 0 then hw = 560 end
             local s = (hw - 12) / math.max(d.Width or 940, 400)
@@ -4520,8 +4461,9 @@ function Library:BuildCustomizeSection(target)
                 Size = UDim2.fromOffset(pw, ph),
                 BackgroundColor3 = d.Background or Theme.Background,
                 BorderSizePixel = 0,
-                Parent = holder,
+                Parent = buildRoot,
             })
+            buildRoot.Size = UDim2.fromOffset(hw, ph)
             corner(m, math.max(1, (d.WinRadius or 6) * s))
             new("UIStroke", {
                 Thickness = math.max(0.7, (d.WinEdgeThick or 1) * s),
@@ -4833,10 +4775,20 @@ function Library:BuildCustomizeSection(target)
                     stackY = stackY + cardH + 8 * s
                 end
             end
+
+            -- Swap in the finished preview only after every piece succeeded
+            for _, c in ipairs(holder:GetChildren()) do c:Destroy() end
+            buildRoot.Parent = holder
         end)
-        if not ok and not refreshPreview._errored then
-            refreshPreview._errored = true
-            self:Notify("Preview error: " .. tostring(err), 6, "error")
+        if not ok then
+            local msg = "Preview error: " .. tostring(err)
+            if statusLbl then statusLbl.Text = msg end
+            if not previewErrored then
+                previewErrored = true
+                self:Notify(msg, 8, "error")
+            end
+        else
+            previewErrored = false
         end
     end
 
@@ -5273,8 +5225,8 @@ function Library:BuildCustomizeSection(target)
                 setIfIdle(ctrlRiskyBox, cd.Risky and true or false)
             end
         end)
-        if not ok and not refreshPages._errored then
-            refreshPages._errored = true
+        if not ok and not pagesErrored then
+            pagesErrored = true
             self:Notify("Pages error: " .. tostring(err), 6, "error")
         end
     end
@@ -5468,7 +5420,7 @@ function Library:BuildCustomizeSection(target)
         actions.Size = UDim2.fromOffset(narrow and 380 or 400, 30)
         projectNameBox.Visible = W >= 680
         titleLbl.Visible = W >= 480
-        local btnW = math.clamp(math.floor((W - 48) / #modes), 90, 148)
+        local btnW = math.clamp(math.floor((W - 60) / #modes), 96, 170)
         for _, b in pairs(modeBtns) do b.Size = UDim2.fromOffset(btnW, 28) end
         refreshPreview()
     end
