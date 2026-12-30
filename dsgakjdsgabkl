@@ -2448,6 +2448,63 @@ function Library:CreateWindow(config)
         Parent = main,
     })
 
+    -- Alternate navigation shells for the UI builder (Top Bar / Dock layouts)
+    local topTabBar = new("Frame", {
+        Name = "TopTabBar",
+        Size = UDim2.new(1, -36, 0, 40),
+        Position = UDim2.fromOffset(18, 60),
+        BackgroundTransparency = 1,
+        Visible = false,
+        ZIndex = 4,
+        Parent = main,
+    })
+    local topTabList = new("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Parent = topTabBar,
+    })
+    local topTabLayout = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 6),
+        Parent = topTabList,
+    })
+    local topTabRule = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 1, -1),
+        BackgroundTransparency = 0.35,
+        BorderSizePixel = 0,
+        Parent = topTabBar,
+    })
+    themed(topTabRule, "BackgroundColor3", "Border")
+
+    local dock = new("Frame", {
+        Name = "FloatingDock",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Size = UDim2.new(0.75, 0, 0, 42),
+        Position = UDim2.new(0.5, 0, 0, 14),
+        BackgroundTransparency = 0,
+        Visible = false,
+        ZIndex = 8,
+        Parent = main,
+    })
+    themed(dock, "BackgroundColor3", "Card")
+    corner(dock, 999)
+    stroke(dock, "Accent", 1, 0.4)
+    local dockList = new("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Parent = dock,
+    })
+    local dockLayout = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 6),
+        Parent = dockList,
+    })
+
     local window = {
         ScreenGui = gui,
         Outer = outer,
@@ -2462,6 +2519,21 @@ function Library:CreateWindow(config)
     window._main = main
     window._outer = outer
     window._navLayout = self._navLayout
+    window._topBar = topBar
+    window._topRule = topRule
+    window._pageTitle = pageTitle
+    window._pageSub = pageSub
+    window._pagesHolder = pagesHolder
+    window._brand = brand
+    window._navCaption = navCaption
+    window._footRule = footRule
+    window._topTabBar = topTabBar
+    window._topTabList = topTabList
+    window._dock = dock
+    window._dockList = dockList
+    window._closeBtn = closeBtn
+    window._minBtn = minBtn
+    window._setBtn = setBtn
     window._statusDot = statusDot
     window._keyHint = self._keyHint
     window._navIcons = {}
@@ -2581,7 +2653,6 @@ function Library:CreateWindow(config)
         })
         tab._btn = btn
         local navCorner = corner(btn, Radius.Tab)
-        table.insert(self._edges.tabs, { btn = btn, corner = navCorner, bar = bar, label = tabText })
 
         local bar = new("Frame", {
             Size = UDim2.new(0, 3, 0, 20),
@@ -2599,6 +2670,38 @@ function Library:CreateWindow(config)
         local tabText = textLabel(btn, name, "TextMuted",
             UDim2.new(1, -40, 1, 0), UDim2.fromOffset(36, 0), 12, Library.FontMedium)
         tabText.Visible = not isMobile
+        table.insert(self._edges.tabs, { btn = btn, corner = navCorner, bar = bar, label = tabText })
+
+        -- Mirrored buttons for Top Bar / Floating Dock layouts
+        local alt = {}
+        for _, host in ipairs({ topTabList, dockList }) do
+            local ab = new("TextButton", {
+                Size = UDim2.fromOffset(102, 30),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Text = "",
+                AutoButtonColor = false,
+                LayoutOrder = tab._index,
+                Parent = host,
+            })
+            corner(ab, Radius.Tab)
+            local aic = icon(ab, glyph, 12, "TextMuted")
+            aic.Position = UDim2.fromOffset(12, 9)
+            local atxt = textLabel(ab, name, "TextMuted",
+                UDim2.new(1, -26, 1, 0), UDim2.fromOffset(24, 0), 11, Library.FontMedium)
+            local aul = new("Frame", {
+                Size = UDim2.new(1, -16, 0, 2),
+                Position = UDim2.new(0, 8, 1, -2),
+                AnchorPoint = Vector2.new(0, 1),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = ab,
+            })
+            themed(aul, "BackgroundColor3", "Accent")
+            ab.MouseButton1Click:Connect(function() window:SelectTab(tab) end)
+            table.insert(alt, { btn = ab, label = atxt, icon = aic, underline = aul })
+        end
+        tab._altButtons = alt
 
         local page = new("Frame", {
             Size = UDim2.fromScale(1, 1),
@@ -2627,6 +2730,13 @@ function Library:CreateWindow(config)
                 bar.Position = UDim2.fromOffset(0, 8)
             end
             page.Visible = on
+            for _, a in ipairs(tab._altButtons or {}) do
+                themedTween(a.btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
+                a.btn.BackgroundTransparency = on and 0 or 1
+                themedTween(a.label, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
+                retint(a.icon, on and "AccentGlow" or "TextMuted")
+                a.underline.BackgroundTransparency = on and 0 or 1
+            end
         end
 
         btn.MouseEnter:Connect(function()
@@ -3065,6 +3175,70 @@ function Library:ResetCustomization()
     self:SetSidebarWidth(200)
 end
 
+-- Applies whole-UI shell choices from the Customize builder
+function Library:applyBuilderOptions(d)
+    local win = self.Window
+    if not win then return end
+    local layout = d.Layout or "Sidebar"
+    local isSide  = layout == "Sidebar"
+    local isRail  = layout == "Icon Rail"
+    local isTop   = layout == "Top Bar"
+    local isDock  = layout == "Floating Dock"
+    local sw = isSide and (d.SideW or 200) or (isRail and 62 or 0)
+
+    win._sidebar.Visible = isSide or isRail
+    win._sidebar.Size = UDim2.new(0, sw, 1, 0)
+    win._main.Size = UDim2.new(1, -sw, 1, 0)
+    win._main.Position = UDim2.fromOffset(sw, 0)
+    if win._navCaption then win._navCaption.Visible = isSide and d.ShowNavCaption ~= false end
+    if win._brand then win._brand.Visible = (isSide or isRail) and d.ShowBrand ~= false end
+    if win._footRule then win._footRule.Visible = (isSide or isRail) and d.ShowStatus ~= false end
+    win._topTabBar.Visible = isTop
+    win._dock.Visible = isDock
+
+    local hh = d.HeaderStyle == "Compact" and 44 or (d.HeaderStyle == "Tall" and 70 or 56)
+    win._topBar.Size = UDim2.new(1, 0, 0, hh)
+    if win._topRule then
+        win._topRule.Visible = d.ShowHeaderRule ~= false
+        win._topRule.Position = UDim2.fromOffset(18, hh - 1)
+    end
+    win._pageTitle.Position = UDim2.fromOffset(20, hh == 44 and 6 or 10)
+    if win._pageSub then
+        win._pageSub.Visible = d.HeaderStyle ~= "Compact" and d.ShowBreadcrumb ~= false
+        win._pageSub.Position = UDim2.fromOffset(20, hh - 22)
+    end
+    local contentY = isDock and 74 or (hh + (isTop and 48 or 8))
+    win._pagesHolder.Position = UDim2.fromOffset(18, contentY)
+    win._pagesHolder.Size = UDim2.new(1, -36, 1, -(contentY + 10))
+
+    for _, b in ipairs({ win._closeBtn, win._minBtn, win._setBtn }) do
+        if b then b.Visible = d.ShowWinButtons ~= false end
+    end
+    if win._statusDot then win._statusDot.Visible = d.ShowStatus ~= false end
+    if win._keyHint then win._keyHint.Visible = d.ShowHint ~= false end
+    for _, ic in ipairs(win._navIcons) do
+        ic.Visible = d.ShowIcons ~= false
+    end
+    for _, e in ipairs(self._edges.tabs) do
+        if e.label then
+            e.label.Visible = not isRail
+        end
+    end
+
+    if isDock then
+        win._dock.Size = UDim2.new(0.82, 0, 0, d.TabHeight or 40)
+        local dc = win._dock:FindFirstChildOfClass("UICorner")
+        if dc then dc.CornerRadius = UDim.new(0, d.RoundedDock and 999 or (d.TabRadius or 6)) end
+    end
+
+    if d.Font and Enum.Font[d.Font] then
+        local f = Enum.Font[d.Font]
+        for obj in pairs(self._textObjects) do
+            if obj.Parent then pcall(function() obj.Font = f end) end
+        end
+    end
+end
+
 function Library:SetWaves(enabled)
     self.WavesEnabled = enabled and true or false
 end
@@ -3174,6 +3348,30 @@ function Library:_applyUIThemeData(t)
         if t.NavStyle then
             self.Window._navStyle = t.NavStyle
             self.Window._refreshNav()
+        end
+        self:applyBuilderOptions(t)
+        if t.WinRadius or t.CardRadius or t.TabHeight or t.ControlRadius then
+            local E = self._edges
+            if E.windowCorner and t.WinRadius then E.windowCorner.CornerRadius = UDim.new(0, t.WinRadius) end
+            if E.window then
+                if t.WinEdgeThick then E.window.Thickness = t.WinEdgeThick end
+                if t.WinEdgeTrans then E.window.Transparency = t.WinEdgeTrans end
+            end
+            for _, e in ipairs(E.cards) do
+                if e.corner and t.CardRadius then e.corner.CornerRadius = UDim.new(0, t.CardRadius) end
+                if e.stroke and t.CardEdgeThick then e.stroke.Thickness = t.CardEdgeThick end
+                if e.divider and t.CardDividers ~= nil then e.divider.Visible = t.CardDividers end
+            end
+            for _, h in ipairs(E.headers) do
+                if t.CardHeaderH then h.Size = UDim2.new(1, 0, 0, t.CardHeaderH) end
+            end
+            for _, tb in ipairs(E.tabs) do
+                if tb.btn and t.TabHeight then tb.btn.Size = UDim2.new(1, 0, 0, t.TabHeight) end
+                if tb.corner and t.TabRadius then tb.corner.CornerRadius = UDim.new(0, t.TabRadius) end
+            end
+            if self.Window._navLayout and t.TabGap then
+                self.Window._navLayout.Padding = UDim.new(0, t.TabGap)
+            end
         end
     end
 end
@@ -3328,73 +3526,57 @@ function Library:BuildMenuSection(tab)
     return box
 end
 
--- Full UI editor tab with an isolated live preview.
--- Every control edits a DRAFT and only repaints the miniature preview.
--- The real menu is untouched until "Use customized UI" is pressed.
+-- Full UI BUILDER tab with a large staged live preview.
+-- Players can assemble a completely different looking menu (shell layout,
+-- header, chrome, component styles, edges, colours, typography) from this
+-- page. Nothing touches the real menu until "USE CUSTOMIZED UI" is pressed.
 function Library:BuildCustomizeSection(target)
     local tab
     if target and target.AddTab then
         for _, t in ipairs(target.Tabs) do
             if t.Name == "Customize" then tab = t break end
         end
-        tab = tab or target:AddTab("Customize", "bolt", "UI editor")
+        tab = tab or target:AddTab("Customize", "bolt", "UI builder")
     elseif target and target.AddLeftGroupbox then
         tab = target
     elseif self.Window then
         tab = self:BuildCustomizeSection(self.Window)
     end
-    local oldSetActive = tab._setActive
-    tab._setActive = function(on, prev, instant)
-        oldSetActive(on, prev, instant)
-        if on and tab._refreshPreview then
-            task.defer(tab._refreshPreview)
-        end
-    end
+    if not tab or tab._customizeBuilt then return tab end
+    tab._customizeBuilt = true
 
     local win = self.Window
     local presets = self:GetPresets()
-    local function presetColors(name)
-        return {
-            Background = Theme.Background, Sidebar = Theme.Sidebar,
-            Card = Theme.Card, Border = Theme.Border,
-            Accent = Theme.Accent, Text = Theme.Text, Field = Theme.Field,
-        }
-    end
+    local fonts = { "BuilderSans", "Gotham", "SourceSans", "Code", "Arcade" }
+    local layouts = { "Sidebar", "Top Bar", "Floating Dock", "Icon Rail" }
+    local headers = { "Standard", "Compact", "Tall" }
+    local cardStyles = { "Flat", "Outlined", "Glass" }
+    local toggleStyles = { "Pill", "Square", "Outline" }
+    local buttonStyles = { "Flat", "Outlined", "Filled", "Ghost" }
 
     local function newDraft()
-        local d = presetColors()
-        d.Preset       = self.CurrentPreset or "Violet"
-        d.Width        = self._winW or 940
-        d.Height       = self._winH or 620
-        d.SideW        = 200
-        d.CornerScale  = self.CornerScale or 1
-        d.TextScale    = self.TextScale or 1
-        d.SpacingScale = self.SpacingScale or 1
-        d.Opacity      = self.PanelTransparency or 0
-        d.BorderThick  = 1
-        d.NavStyle     = "Accent bar"
-        d.ShowIcons    = true
-        d.ShowStatus   = true
-        d.ShowHint     = true
-        d.Uppercase    = false
-        d.CardBorders  = true
-        d.ToggleShape  = "Pill"
-        d.SliderThick  = 6
-        d.WinRadius    = 6
-        d.WinEdgeThick = 1
-        d.WinEdgeTrans = 0.08
-        d.CardRadius   = 5
-        d.CardEdgeThick = 1
-        d.CardEdgeTrans = 0.22
-        d.CardDividers = true
-        d.CardHeaderH  = 42
-        d.TabRadius    = 4
-        d.TabHeight    = 36
-        d.TabGap       = 2
-        d.ControlRadius = 4
-        d.ControlEdgeThick = 1
-        d.ControlEdgeTrans = 0.40
-        return d
+        return {
+            Preset = self.CurrentPreset or "Violet",
+            Background = Theme.Background, Sidebar = Theme.Sidebar,
+            Card = Theme.Card, Border = Theme.Border, Accent = Theme.Accent,
+            Text = Theme.Text, Field = Theme.Field,
+            Layout = "Sidebar", HeaderStyle = "Standard", Font = "BuilderSans",
+            CardStyle = "Flat", ToggleStyle = "Pill", ButtonStyle = "Flat",
+            Width = self._winW or 940, Height = self._winH or 620,
+            SideW = 200, CornerScale = self.CornerScale or 1,
+            TextScale = self.TextScale or 1, SpacingScale = self.SpacingScale or 1,
+            Opacity = self.PanelTransparency or 0,
+            WinRadius = 6, WinEdgeThick = 1, WinEdgeTrans = 0.08,
+            CardRadius = 5, CardEdgeThick = 1, CardEdgeTrans = 0.22,
+            CardDividers = true, CardHeaderH = 42,
+            TabRadius = 4, TabHeight = 36, TabGap = 2,
+            ControlRadius = 4, ControlEdgeThick = 1, ControlEdgeTrans = 0.40,
+            SliderThick = 6, NavStyle = "Accent bar",
+            ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
+            ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
+            ShowStatus = true, ShowHint = true, CardBorders = true,
+            Uppercase = false, RoundedDock = true,
+        }
     end
 
     local applied = newDraft()
@@ -3404,9 +3586,7 @@ function Library:BuildCustomizeSection(target)
     local refreshPreview
 
     local function markDirty()
-        if statusLbl then
-            statusLbl.Text = ("Unsaved changes  ·  press Use customized UI")
-        end
+        if statusLbl then statusLbl.Text = ("Unsaved build  ·  press USE CUSTOMIZED UI to apply") end
     end
 
     local function applyEdges(d)
@@ -3438,7 +3618,8 @@ function Library:BuildCustomizeSection(target)
         for _, c in ipairs(E.controls) do
             if c.corner then
                 if c.role == "Toggle" then
-                    c.corner.CornerRadius = UDim.new(0, d.ToggleShape == "Pill" and 11 or d.ControlRadius)
+                    c.corner.CornerRadius = UDim.new(0,
+                        d.ToggleStyle == "Pill" and 11 or (d.ToggleStyle == "Square" and 3 or d.ControlRadius))
                 elseif c.role == "Slider" then
                     c.corner.CornerRadius = UDim.new(0, d.SliderThick / 2)
                 else
@@ -3448,17 +3629,21 @@ function Library:BuildCustomizeSection(target)
             if c.stroke then
                 c.stroke.Thickness = d.ControlEdgeThick
                 if c.role ~= "Toggle" and c.role ~= "Slider" then
-                    c.stroke.Transparency = d.ControlEdgeTrans
+                    c.stroke.Transparency = (d.ButtonStyle == "Outlined" or d.ButtonStyle == "Ghost")
+                        and 0.1 or d.ControlEdgeTrans
                 end
             end
             if c.role == "Slider" and c.track then
                 c.track.Size = UDim2.new(1, 0, 0, d.SliderThick)
+            elseif c.role == "Button" then
+                if d.ButtonStyle == "Ghost" then c.stroke.Transparency = 0.25 end
+            elseif c.role == "Toggle" and c.track then
+                c.track.BackgroundTransparency = d.ToggleStyle == "Outline" and 0.90 or 0
             end
         end
     end
 
     local function applyDraft()
-        -- Full theme first, then individual colour overrides
         if draft.Preset ~= "Custom" and Presets[draft.Preset] then
             self:SetPreset(draft.Preset)
         end
@@ -3468,13 +3653,24 @@ function Library:BuildCustomizeSection(target)
         self:SetAccent(draft.Accent)
         self:_applyTheme()
 
+        if draft.CardStyle == "Glass" then
+            draft.Opacity = 0.22
+            self:SetPanelTransparency(0.22)
+        elseif draft.CardStyle == "Outlined" then
+            draft.CardBorders = true
+            draft.CardEdgeTrans = 0.05
+            self:SetPanelTransparency(0)
+        else
+            self:SetPanelTransparency(draft.Opacity)
+        end
+
         self:SetCornerScale(draft.CornerScale)
         self:SetTextScale(draft.TextScale)
         self:SetSpacingScale(draft.SpacingScale)
-        self:SetPanelTransparency(draft.Opacity)
         self:SetWindowSize(draft.Width, draft.Height)
         self:SetSidebarWidth(draft.SideW)
         applyEdges(draft)
+        self:applyBuilderOptions(draft)
 
         if win then
             win._navStyle = draft.NavStyle
@@ -3483,6 +3679,7 @@ function Library:BuildCustomizeSection(target)
             if win._keyHint then win._keyHint.Visible = draft.ShowHint end
             for _, ic in ipairs(win._navIcons) do ic.Visible = draft.ShowIcons end
         end
+
         applied = newDraft()
         self.Flags["__UITheme"] = {
             Preset = draft.Preset,
@@ -3491,16 +3688,28 @@ function Library:BuildCustomizeSection(target)
                 Card = draft.Card, Border = draft.Border, Accent = draft.Accent,
                 Text = draft.Text, Field = draft.Field,
             },
+            Layout = draft.Layout, HeaderStyle = draft.HeaderStyle,
+            Font = draft.Font, CardStyle = draft.CardStyle,
+            ToggleStyle = draft.ToggleStyle, ButtonStyle = draft.ButtonStyle,
             CornerScale = draft.CornerScale, TextScale = draft.TextScale,
             SpacingScale = draft.SpacingScale, Opacity = draft.Opacity,
-            Width = draft.Width, Height = draft.Height, SideW = draft.SideW,
+            WinRadius = draft.WinRadius, WinEdgeThick = draft.WinEdgeThick,
+            WinEdgeTrans = draft.WinEdgeTrans, CardRadius = draft.CardRadius,
+            CardEdgeThick = draft.CardEdgeThick, CardEdgeTrans = draft.CardEdgeTrans,
+            CardDividers = draft.CardDividers, CardHeaderH = draft.CardHeaderH,
+            TabRadius = draft.TabRadius, TabHeight = draft.TabHeight,
+            TabGap = draft.TabGap, ControlRadius = draft.ControlRadius,
+            ControlEdgeThick = draft.ControlEdgeThick,
+            ControlEdgeTrans = draft.ControlEdgeTrans, SliderThick = draft.SliderThick,
             NavStyle = draft.NavStyle, ShowIcons = draft.ShowIcons,
             ShowStatus = draft.ShowStatus, ShowHint = draft.ShowHint,
-            CardBorders = draft.CardBorders, Uppercase = draft.Uppercase,
-            ToggleShape = draft.ToggleShape, BorderThick = draft.BorderThick,
-            SliderThick = draft.SliderThick,
+            ShowBrand = draft.ShowBrand, ShowNavCaption = draft.ShowNavCaption,
+            ShowHeaderRule = draft.ShowHeaderRule, ShowBreadcrumb = draft.ShowBreadcrumb,
+            ShowWinButtons = draft.ShowWinButtons, CardBorders = draft.CardBorders,
+            Uppercase = draft.Uppercase, RoundedDock = draft.RoundedDock,
+            Width = draft.Width, Height = draft.Height, SideW = draft.SideW,
         }
-        if statusLbl then statusLbl.Text = ("Applied  ·  menu updated") end
+        if statusLbl then statusLbl.Text = ("Applied  ·  menu rebuilt") end
         self:Notify("Custom UI applied", 2, "success")
     end
 
@@ -3513,37 +3722,23 @@ function Library:BuildCustomizeSection(target)
     end
 
     local function discard()
-        draft = {
-            Background = applied.Background, Sidebar = applied.Sidebar,
-            Card = applied.Card, Border = applied.Border, Accent = applied.Accent,
-            Text = applied.Text, Field = applied.Field,
-            Preset = applied.Preset, Width = applied.Width, Height = applied.Height,
-            SideW = applied.SideW, CornerScale = applied.CornerScale,
-            TextScale = applied.TextScale, SpacingScale = applied.SpacingScale,
-            Opacity = applied.Opacity, BorderThick = applied.BorderThick,
-            NavStyle = applied.NavStyle, ShowIcons = applied.ShowIcons,
-            ShowStatus = applied.ShowStatus, ShowHint = applied.ShowHint,
-            Uppercase = applied.Uppercase, CardBorders = applied.CardBorders,
-            ToggleShape = applied.ToggleShape, SliderThick = applied.SliderThick,
-            WinRadius = applied.WinRadius, WinEdgeThick = applied.WinEdgeThick,
-            WinEdgeTrans = applied.WinEdgeTrans, CardRadius = applied.CardRadius,
-            CardEdgeThick = applied.CardEdgeThick, CardEdgeTrans = applied.CardEdgeTrans,
-            CardDividers = applied.CardDividers, CardHeaderH = applied.CardHeaderH,
-            TabRadius = applied.TabRadius, TabHeight = applied.TabHeight,
-            TabGap = applied.TabGap, ControlRadius = applied.ControlRadius,
-            ControlEdgeThick = applied.ControlEdgeThick,
-            ControlEdgeTrans = applied.ControlEdgeTrans,
-        }
+        local src = applied
+        draft = {}
+        for k, v in pairs(src) do draft[k] = v end
         syncControls()
         refreshPreview()
-        if statusLbl then statusLbl.Text = ("Changes discarded  ·  preview restored") end
+        if statusLbl then statusLbl.Text = ("Build discarded  ·  preview restored") end
     end
 
     -- ------------------------------------------------------------
-    -- Miniature preview (uses DRAFT only, never the live Theme)
+    -- Big full-width preview stage
     -- ------------------------------------------------------------
-    -- Full-width preview stage at the top of the Customize page; editor
-    -- columns sit below it so the preview is large and easy to inspect.
+    local oldSetActive = tab._setActive
+    tab._setActive = function(on, prev, instant)
+        oldSetActive(on, prev, instant)
+        if on and tab._refreshPreview then task.defer(tab._refreshPreview) end
+    end
+
     local stage = new("Frame", {
         Name = "PreviewStage",
         Size = UDim2.new(1, 0, 0, 320),
@@ -3560,10 +3755,9 @@ function Library:BuildCustomizeSection(target)
     themed(stageCard, "BackgroundColor3", "Card")
     corner(stageCard, Radius.Card)
     stroke(stageCard, "Border", 1, 0.22)
-    local stageTitle = textLabel(stageCard, "LIVE PREVIEW", "Text",
-        UDim2.new(0.6, 0, 0, 16), UDim2.fromOffset(12, 8), 10, Library.FontBold)
-    stageTitle.TextTransparency = 0.15
-    local stageHint = textLabel(stageCard, "Preview only — press USE CUSTOMIZED UI to apply",
+    textLabel(stageCard, "LIVE UI BUILDER PREVIEW", "Text",
+        UDim2.new(0.7, 0, 0, 16), UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
+    textLabel(stageCard, "Preview only — press USE CUSTOMIZED UI to build this look",
         "TextMuted", UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 286), 9, Library.FontMedium)
 
     local holder = new("Frame", {
@@ -3581,14 +3775,13 @@ function Library:BuildCustomizeSection(target)
         tab._rightCol.Position = UDim2.new(0.5, 6, 0, 332)
     end
 
-    -- Preview text helper: takes a raw Color3 (not a theme key)
     local function pvText(parent, str, color, size, pos, textSize, font)
         return new("TextLabel", {
             BackgroundTransparency = 1,
             Size = size or UDim2.new(1, 0, 1, 0),
             Position = pos or UDim2.new(),
-            Font = font or Library.FontMedium,
-            TextSize = textSize or 10,
+            Font = font or Enum.Font.BuilderSans,
+            TextSize = textSize or 9,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Center,
             TextColor3 = color or Color3.new(1, 1, 1),
@@ -3607,280 +3800,438 @@ function Library:BuildCustomizeSection(target)
         if hw <= 0 then hw = 560 end
         if hh <= 0 then hh = 270 end
         local s = math.min((hw - 12) / math.max(d.Width, 400), (hh - 8) / math.max(d.Height, 300))
-        local pw = d.Width * s
-        local ph = d.Height * s
-        local sw = d.SideW * s
-        local rad = math.max(2, d.WinRadius * s)
+        local pw, ph = d.Width * s, d.Height * s
+        local layout = d.Layout or "Sidebar"
+        local isSide = layout == "Sidebar"
+        local isRail = layout == "Icon Rail"
+        local isTop = layout == "Top Bar"
+        local isDock = layout == "Floating Dock"
+        local sw = (isSide and d.SideW or (isRail and 62 or 0)) * s
+        local rad = math.max(1, d.WinRadius * s)
         local crad = math.max(1, d.CardRadius * s)
+        local font = Enum.Font[d.Font] or Enum.Font.BuilderSans
+        local hhPx = (d.HeaderStyle == "Compact" and 44 or (d.HeaderStyle == "Tall" and 70 or 56)) * s
 
         local m = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, 2),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
             Size = UDim2.fromOffset(pw, ph),
             BackgroundColor3 = d.Background,
             BorderSizePixel = 0,
             Parent = holder,
         })
         corner(m, rad)
-        local ms = new("UIStroke", {
-            Thickness = math.max(0.8, d.WinEdgeThick * s),
+        new("UIStroke", {
+            Thickness = math.max(0.7, d.WinEdgeThick * s),
             Transparency = d.WinEdgeTrans,
             Color = d.Border,
             Parent = m,
         })
 
-        -- sidebar
-        local sb = new("Frame", {
-            Size = UDim2.new(0, sw, 1, 0),
-            BackgroundColor3 = d.Sidebar,
-            BackgroundTransparency = d.Opacity,
-            BorderSizePixel = 0,
-            Parent = m,
-        })
-        new("Frame", {
-            Size = UDim2.new(0, 1, 1, 0),
-            Position = UDim2.new(1, -1, 0, 0),
-            BackgroundColor3 = d.Border,
-            BackgroundTransparency = 0.25,
-            BorderSizePixel = 0,
-            Parent = sb,
-        })
-        local badge = new("Frame", {
-            Size = UDim2.fromOffset(math.max(10, 22 * s), math.max(10, 22 * s)),
-            Position = UDim2.fromOffset(8 * s, 9 * s),
-            BackgroundColor3 = Util.lerpColor(d.Background, d.Accent, 0.22),
-            BorderSizePixel = 0,
-            Parent = sb,
-        })
-        corner(badge, math.max(2, 4 * d.CornerScale * s))
-        local bt = pvText(badge, "H", d.Accent, UDim2.fromScale(1, 1), UDim2.new(),
-            math.max(7, math.floor(11 * d.TextScale * s + 0.5)), Library.FontBold)
-        bt.TextXAlignment = Enum.TextXAlignment.Center
+        local contentTop = hhPx
+        local mainX = sw
 
-        for i = 1, 4 do
-            local ny = 36 * s + (i - 1) * (24 * s * d.SpacingScale)
-            local active = (i == 2)
-            local item = new("Frame", {
-                Size = UDim2.new(1, -10 * s, 0, 20 * s),
-                Position = UDim2.fromOffset(5 * s, ny),
-                BackgroundColor3 = active and Util.lerpColor(d.Background, d.Accent, 0.20) or d.Sidebar,
-                BackgroundTransparency = active and 0 or 1,
-                BorderSizePixel = 0,
-                Parent = sb,
-            })
-            corner(item, crad)
-            if d.NavStyle == "Accent bar" and active then
-                local bar = new("Frame", {
-                    Size = UDim2.new(0, math.max(1.5, 3 * s), 0, 12 * s),
-                    Position = UDim2.fromOffset(0, 4 * s),
-                    BackgroundColor3 = d.Accent,
-                    BorderSizePixel = 0,
-                    Parent = item,
-                })
-                corner(bar, 1)
-            elseif d.NavStyle == "Underline" and active then
-                local bar = new("Frame", {
-                    Size = UDim2.new(1, -8 * s, 0, math.max(1, 2 * s)),
-                    Position = UDim2.new(0, 4 * s, 1, -2 * s),
-                    BackgroundColor3 = d.Accent,
-                    BorderSizePixel = 0,
-                    Parent = item,
-                })
-            end
-            if d.ShowIcons then
-                local dot = new("Frame", {
-                    Size = UDim2.fromOffset(5 * s, 5 * s),
-                    Position = UDim2.fromOffset(8 * s, 7.5 * s),
-                    BackgroundColor3 = active and d.Accent or d.Text,
-                    BackgroundTransparency = active and 0 or 0.55,
-                    BorderSizePixel = 0,
-                    Parent = item,
-                })
-                corner(dot, 999)
-            end
-            if sw > 56 then
-                local l = pvText(item, active and "Active" or "Tab " .. i, d.Text,
-                    UDim2.new(1, -26 * s, 1, 0), UDim2.fromOffset(18 * s, 0),
-                    math.max(6, math.floor(9 * d.TextScale * s + 0.5)), Library.FontMedium)
-                l.TextTransparency = active and 0 or 0.45
-            end
-        end
-        if d.ShowStatus then
-            local dot = new("Frame", {
-                Size = UDim2.fromOffset(4 * s, 4 * s),
-                Position = UDim2.fromOffset(10 * s, ph - 12 * s),
-                BackgroundColor3 = Color3.fromRGB(94, 182, 136),
-                BorderSizePixel = 0,
-                Parent = sb,
-            })
-            corner(dot, 999)
-        end
-
-        -- main header
-        local header = new("Frame", {
-            Size = UDim2.new(1, -sw, 0, 38 * s),
-            Position = UDim2.fromOffset(sw, 0),
-            BackgroundTransparency = 1,
-            Parent = m,
-        })
-        pvText(header, "Hollowoodz v2", d.Text,
-            UDim2.new(1, -40 * s, 0, 14 * s), UDim2.fromOffset(12 * s, 7 * s),
-            math.max(7, math.floor(12 * d.TextScale * s + 0.5)), Library.FontBold)
-        pvText(header, d.Uppercase and "PREVIEW / SETTINGS" or "Preview / Settings", d.Text,
-            UDim2.new(1, -40 * s, 0, 9 * s), UDim2.fromOffset(12 * s, 23 * s),
-            math.max(5, math.floor(7 * d.TextScale * s + 0.5)), Library.FontMedium)
-        for j = 0, 2 do
-            local b = new("Frame", {
-                Size = UDim2.fromOffset(12 * s, 12 * s),
-                Position = UDim2.new(1, -(10 + j * 16) * s, 0, 12 * s),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Parent = header,
-            })
-            corner(b, 2)
-            new("UIStroke", { Thickness = 0.8, Transparency = 0.5, Color = d.Border, Parent = b })
-            if j == 0 then
-                local x1 = new("Frame", { Size = UDim2.fromOffset(6 * s, 1.5), Position = UDim2.fromScale(0.5, 0.5),
-                    AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, BackgroundColor3 = d.Text,
-                    BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = b })
-                local x2 = new("Frame", { Size = UDim2.fromOffset(6 * s, 1.5), Position = UDim2.fromScale(0.5, 0.5),
-                    AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -45, BackgroundColor3 = d.Text,
-                    BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = b })
-            elseif j == 1 then
-                new("Frame", { Size = UDim2.fromOffset(6 * s, 1.5), Position = UDim2.fromScale(0.5, 0.5),
-                    AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = d.Text,
-                    BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = b })
-            else
-                new("Frame", { Size = UDim2.fromOffset(5 * s, 1.2), Position = UDim2.new(0.2, 0, 0.35, 0),
-                    BackgroundColor3 = d.Text, BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = b })
-                new("Frame", { Size = UDim2.fromOffset(5 * s, 1.2), Position = UDim2.new(0.2, 0, 0.65, 0),
-                    BackgroundColor3 = d.Text, BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = b })
-            end
-        end
-        new("Frame", {
-            Size = UDim2.new(1, -16 * s, 0, 1),
-            Position = UDim2.fromOffset(sw + 8 * s, 38 * s),
-            BackgroundColor3 = d.Border, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = m,
-        })
-
-        -- two miniature cards
-        local gap = 8 * s
-        local avail = pw - sw - 24 * s
-        local cw = (avail - gap) / 2
-        for ci = 1, 2 do
-            local card = new("Frame", {
-                Size = UDim2.fromOffset(cw, ph - 50 * s),
-                Position = UDim2.fromOffset(sw + 12 * s + (ci - 1) * (cw + gap), 46 * s),
-                BackgroundColor3 = d.Card,
+        if isSide or isRail then
+            local sb = new("Frame", {
+                Size = UDim2.new(0, sw, 1, 0),
+                BackgroundColor3 = d.Sidebar,
                 BackgroundTransparency = d.Opacity,
                 BorderSizePixel = 0,
                 Parent = m,
+            })
+            new("Frame", {
+                Size = UDim2.new(0, 1, 1, 0),
+                Position = UDim2.new(1, -1, 0, 0),
+                BackgroundColor3 = d.Border,
+                BackgroundTransparency = 0.25,
+                BorderSizePixel = 0,
+                Parent = sb,
+            })
+            if d.ShowBrand then
+                local badge = new("Frame", {
+                    Size = UDim2.fromOffset(math.max(10, 24 * s), math.max(10, 24 * s)),
+                    Position = UDim2.fromOffset(8 * s, 9 * s),
+                    BackgroundColor3 = Util.lerpColor(d.Background, d.Accent, 0.22),
+                    BorderSizePixel = 0,
+                    Parent = sb,
+                })
+                corner(badge, math.max(2, 4 * d.CornerScale * s))
+                local bt = pvText(badge, "H", d.Accent, UDim2.fromScale(1, 1), UDim2.new(),
+                    math.max(6, math.floor(11 * d.TextScale * s + 0.5)), Library.FontBold)
+                bt.TextXAlignment = Enum.TextXAlignment.Center
+            end
+            if d.ShowNavCaption and not isRail then
+                pvText(sb, "NAVIGATION", d.Text, UDim2.new(1, -12 * s, 0, 10 * s),
+                    UDim2.fromOffset(10 * s, 38 * s), math.max(4, math.floor(6 * d.TextScale * s + 0.5)), font).TextTransparency = 0.6
+            end
+            for i = 1, 4 do
+                local ny = 52 * s + (i - 1) * (d.TabHeight + d.TabGap) * s
+                local active = (i == 2)
+                local item = new("Frame", {
+                    Size = UDim2.new(1, -10 * s, 0, d.TabHeight * s),
+                    Position = UDim2.fromOffset(5 * s, ny),
+                    BackgroundColor3 = active and Util.lerpColor(d.Background, d.Accent, 0.20) or d.Sidebar,
+                    BackgroundTransparency = active and 0 or 1,
+                    BorderSizePixel = 0,
+                    Parent = sb,
+                })
+                corner(item, d.TabRadius * s)
+                if d.NavStyle == "Accent bar" and active then
+                    local bar = new("Frame", {
+                        Size = UDim2.new(0, math.max(1, 3 * s), 0, 14 * s),
+                        Position = UDim2.fromOffset(0, (d.TabHeight * s - 14 * s) / 2),
+                        BackgroundColor3 = d.Accent, BorderSizePixel = 0, Parent = item,
+                    })
+                    corner(bar, 1)
+                elseif d.NavStyle == "Underline" and active then
+                    new("Frame", {
+                        Size = UDim2.new(1, -8 * s, 0, math.max(1, 2 * s)),
+                        Position = UDim2.new(0, 4 * s, 1, -2 * s),
+                        BackgroundColor3 = d.Accent, BorderSizePixel = 0, Parent = item,
+                    })
+                end
+                if d.ShowIcons then
+                    local dot = new("Frame", {
+                        Size = UDim2.fromOffset(5 * s, 5 * s),
+                        Position = UDim2.fromOffset(8 * s, (d.TabHeight * s - 5 * s) / 2),
+                        BackgroundColor3 = active and d.Accent or d.Text,
+                        BackgroundTransparency = active and 0 or 0.5,
+                        BorderSizePixel = 0, Parent = item,
+                    })
+                    corner(dot, 999)
+                end
+                if not isRail then
+                    pvText(item, active and "Active" or "Tab " .. i, d.Text,
+                        UDim2.new(1, -24 * s, 1, 0), UDim2.fromOffset(18 * s, 0),
+                        math.max(5, math.floor(9 * d.TextScale * s + 0.5)), font).TextTransparency = active and 0 or 0.4
+                end
+            end
+            if d.ShowStatus then
+                local dot = new("Frame", {
+                    Size = UDim2.fromOffset(4 * s, 4 * s),
+                    Position = UDim2.fromOffset(10 * s, ph - 12 * s),
+                    BackgroundColor3 = Color3.fromRGB(94, 182, 136), BorderSizePixel = 0, Parent = sb,
+                })
+                corner(dot, 999)
+            end
+        end
+
+        -- header
+        local header = new("Frame", {
+            Size = UDim2.new(1, -sw, 0, hhPx),
+            Position = UDim2.fromOffset(sw, 0),
+            BackgroundTransparency = 1, Parent = m,
+        })
+        pvText(header, "Hollowoodz v2", d.Text,
+            UDim2.new(1, -42 * s, 0, 14 * s), UDim2.fromOffset(12 * s, 6 * s),
+            math.max(6, math.floor(12 * d.TextScale * s + 0.5)), Library.FontBold)
+        if d.ShowBreadcrumb and d.HeaderStyle ~= "Compact" then
+            pvText(header, d.Uppercase and "PREVIEW / BUILDER" or "Preview / Builder", d.Text,
+                UDim2.new(1, -42 * s, 0, 9 * s), UDim2.fromOffset(12 * s, hhPx - 13 * s),
+                math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font).TextTransparency = 0.5
+        end
+        if d.ShowWinButtons then
+            for j = 0, 2 do
+                local b = new("Frame", {
+                    Size = UDim2.fromOffset(12 * s, 12 * s),
+                    Position = UDim2.new(1, -(10 + j * 16) * s, 0, (hhPx - 12 * s) / 2),
+                    BackgroundTransparency = 1, BorderSizePixel = 0, Parent = header,
+                })
+                corner(b, math.max(1, 3 * d.CornerScale * s))
+                new("UIStroke", { Thickness = 0.7, Transparency = 0.45, Color = d.Border, Parent = b })
+                if j == 0 then
+                    for _, rot in ipairs({ 45, -45 }) do
+                        new("Frame", { Size = UDim2.fromOffset(6 * s, 1.4),
+                            Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
+                            Rotation = rot, BackgroundColor3 = d.Text, BackgroundTransparency = 0.2,
+                            BorderSizePixel = 0, Parent = b })
+                    end
+                elseif j == 1 then
+                    new("Frame", { Size = UDim2.fromOffset(6 * s, 1.4), Position = UDim2.fromScale(0.5, 0.5),
+                        AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = d.Text,
+                        BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = b })
+                else
+                    for k = 0, 1 do
+                        new("Frame", { Size = UDim2.fromOffset(5 * s, 1.2),
+                            Position = UDim2.new(0.2, 0, 0.32 + k * 0.3, 0),
+                            BackgroundColor3 = d.Text, BackgroundTransparency = 0.2,
+                            BorderSizePixel = 0, Parent = b })
+                    end
+                end
+            end
+        end
+        if d.ShowHeaderRule then
+            new("Frame", {
+                Size = UDim2.new(1, -16 * s, 0, 1),
+                Position = UDim2.fromOffset(sw + 8 * s, hhPx),
+                BackgroundColor3 = d.Border, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = m,
+            })
+        end
+
+        -- Top Bar / Floating Dock nav shells
+        if isTop or isDock then
+            local navHost
+            if isTop then
+                navHost = new("Frame", {
+                    Size = UDim2.new(1, -24 * s, 0, 32 * s),
+                    Position = UDim2.fromOffset(sw + 12 * s, hhPx + 6 * s),
+                    BackgroundTransparency = 1, Parent = m,
+                })
+            else
+                navHost = new("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0),
+                    Size = UDim2.new(0.8, 0, 0, (d.RoundedDock and 34 or d.TabHeight) * s),
+                    Position = UDim2.new(0.5, 0, 0, hhPx + 4 * s),
+                    BackgroundColor3 = d.Card, BackgroundTransparency = d.Opacity,
+                    BorderSizePixel = 0, Parent = m,
+                })
+                corner(navHost, d.RoundedDock and 999 or d.TabRadius * s)
+                new("UIStroke", { Thickness = 0.8, Transparency = 0.35, Color = d.Border, Parent = navHost })
+            end
+            contentTop = hhPx + 44 * s
+            local count = 4
+            local cellW = (navHost.AbsoluteSize.X > 0 and navHost.AbsoluteSize.X or (pw - sw - 30 * s)) / count
+            for i = 1, count do
+                local active = (i == 2)
+                local item = new("Frame", {
+                    Size = UDim2.new(0, cellW - 4 * s, 0, 24 * s),
+                    Position = UDim2.fromOffset((i - 1) * cellW + 2 * s, 3 * s),
+                    BackgroundColor3 = active and Util.lerpColor(d.Background, d.Accent, 0.20) or d.Card,
+                    BackgroundTransparency = active and 0 or 1,
+                    BorderSizePixel = 0, Parent = navHost,
+                })
+                corner(item, d.TabRadius * s)
+                if active and d.NavStyle == "Underline" then
+                    new("Frame", { Size = UDim2.new(1, -8 * s, 0, 1.5),
+                        Position = UDim2.new(0, 4 * s, 1, -1.5), BackgroundColor3 = d.Accent,
+                        BorderSizePixel = 0, Parent = item })
+                end
+                pvText(item, active and "Active" or ("Tab " .. i), d.Text,
+                    UDim2.new(1, -8 * s, 1, 0), UDim2.fromOffset(6 * s, 0),
+                    math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font).TextTransparency = active and 0 or 0.45
+            end
+        end
+
+        -- two miniature groupbox cards
+        local gap = 8 * s
+        local avail = pw - sw - 24 * s
+        local cw = (avail - gap) / 2
+        local ch = math.max(60 * s, ph - contentTop - 10 * s)
+        local cardTrans = d.CardStyle == "Glass" and math.max(d.Opacity, 0.22) or d.Opacity
+        for ci = 1, 2 do
+            local card = new("Frame", {
+                Size = UDim2.fromOffset(cw, ch),
+                Position = UDim2.fromOffset(sw + 12 * s + (ci - 1) * (cw + gap), contentTop + 6 * s),
+                BackgroundColor3 = d.Card, BackgroundTransparency = cardTrans,
+                BorderSizePixel = 0, Parent = m,
             })
             corner(card, crad)
             if d.CardBorders then
                 new("UIStroke", {
                     Thickness = math.max(0.7, d.CardEdgeThick * s),
-                    Transparency = d.CardEdgeTrans,
-                    Color = d.Border,
-                    Parent = card,
+                    Transparency = d.CardStyle == "Outlined" and 0.06 or d.CardEdgeTrans,
+                    Color = d.Border, Parent = card,
                 })
             end
+            local hdrH = d.CardHeaderH * s
             pvText(card, d.Uppercase and (ci == 1 and "AIMBOT" or "MISC") or (ci == 1 and "Aimbot" or "Misc"),
-                d.Text, UDim2.new(1, -14 * s, 0, 14 * s), UDim2.fromOffset(8 * s, 4 * s),
-                math.max(6, math.floor(9 * d.TextScale * s + 0.5)), Library.FontBold)
-            new("Frame", {
-                Size = UDim2.new(1, -12 * s, 0, 1),
-                Position = UDim2.fromOffset(6 * s, 20 * s),
-                BackgroundColor3 = d.Border, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = card,
-            })
-            -- toggle row
-            local ty = 26 * s
+                d.Text, UDim2.new(1, -14 * s, 0, hdrH - 4 * s), UDim2.fromOffset(8 * s, 2 * s),
+                math.max(5, math.floor(9 * d.TextScale * s + 0.5)), Library.FontBold)
+            if d.CardDividers then
+                new("Frame", {
+                    Size = UDim2.new(1, -12 * s, 0, 1),
+                    Position = UDim2.fromOffset(6 * s, hdrH),
+                    BackgroundColor3 = d.Border, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = card,
+                })
+            end
+            local baseY = hdrH + 8 * s
+            local rowGap = 20 * s * d.SpacingScale
             pvText(card, "Enabled", d.Text, UDim2.new(0.55, 0, 0, 12 * s),
-                UDim2.fromOffset(8 * s, ty), math.max(5, math.floor(8 * d.TextScale * s + 0.5)))
-            local tw = math.max(14, 26 * s)
-            local th = d.ToggleShape == "Pill" and math.max(8, 14 * s) or math.max(8, 13 * s)
+                UDim2.fromOffset(8 * s, baseY), math.max(5, math.floor(8 * d.TextScale * s + 0.5)), font)
+            local tw = math.max(12, 26 * s)
+            local th = d.ToggleStyle == "Pill" and math.max(8, 14 * s) or math.max(8, 13 * s)
             local track = new("Frame", {
                 Size = UDim2.fromOffset(tw, th),
-                Position = UDim2.new(1, -(tw + 8 * s), 0, ty + (12 * s - th) / 2),
-                BackgroundColor3 = d.Accent,
-                BorderSizePixel = 0,
-                Parent = card,
+                Position = UDim2.new(1, -(tw + 8 * s), 0, baseY + (12 * s - th) / 2),
+                BackgroundColor3 = d.ToggleStyle == "Outline" and d.Card or d.Accent,
+                BackgroundTransparency = d.ToggleStyle == "Outline" and 0.9 or 0,
+                BorderSizePixel = 0, Parent = card,
             })
-            corner(track, d.ToggleShape == "Pill" and th / 2 or math.max(2, 3 * d.CornerScale * s))
+            corner(track, d.ToggleStyle == "Pill" and th / 2 or math.max(1, 3 * d.CornerScale * s))
+            new("UIStroke", { Thickness = 0.8, Transparency = d.ToggleStyle == "Outline" and 0.1 or 0.5,
+                Color = d.Accent, Parent = track })
             local knob = new("Frame", {
                 Size = UDim2.fromOffset(th - 4 * s, th - 4 * s),
                 Position = UDim2.new(1, -(th - 2 * s), 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5),
-                BackgroundColor3 = d.Knob or Color3.new(1, 1, 1),
-                BorderSizePixel = 0,
-                Parent = track,
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.new(1, 1, 1),
+                BorderSizePixel = 0, Parent = track,
             })
             corner(knob, 999)
 
-            -- slider row
-            local sy = ty + 22 * s * d.SpacingScale
+            local sy = baseY + rowGap
             local st = math.max(2, d.SliderThick * s)
             local strack = new("Frame", {
                 Size = UDim2.new(1, -16 * s, 0, st),
                 Position = UDim2.fromOffset(8 * s, sy + 10 * s),
-                BackgroundColor3 = d.Border,
-                BorderSizePixel = 0,
-                Parent = card,
+                BackgroundColor3 = d.Border, BorderSizePixel = 0, Parent = card,
             })
             corner(strack, st / 2)
             local fill = new("Frame", {
-                Size = UDim2.new(0.55, 0, 1, 0),
-                BackgroundColor3 = d.Accent,
-                BorderSizePixel = 0,
-                Parent = strack,
+                Size = UDim2.new(0.55, 0, 1, 0), BackgroundColor3 = d.Accent, BorderSizePixel = 0, Parent = strack,
             })
             corner(fill, st / 2)
             local thumb = new("Frame", {
-                Size = UDim2.fromOffset(st + 6 * s, st + 6 * s),
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0.55, 0, 0.5, 0),
-                BackgroundColor3 = Color3.new(1, 1, 1),
-                BorderSizePixel = 0,
-                Parent = strack,
+                Size = UDim2.fromOffset(st + 5 * s, st + 5 * s), AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(0.55, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1),
+                BorderSizePixel = 0, Parent = strack,
             })
             corner(thumb, 999)
 
-            -- field / dropdown row
-            local fy = sy + 22 * s * d.SpacingScale
+            local fy = sy + rowGap
             local field = new("Frame", {
-                Size = UDim2.new(1, -16 * s, 0, 16 * s),
+                Size = UDim2.new(1, -16 * s, 0, 15 * s),
                 Position = UDim2.fromOffset(8 * s, fy),
                 BackgroundColor3 = d.Field or d.Background,
-                BorderSizePixel = 0,
-                Parent = card,
+                BackgroundTransparency = d.ButtonStyle == "Ghost" and 0.9 or 0,
+                BorderSizePixel = 0, Parent = card,
             })
-            corner(field, math.max(2, 4 * d.CornerScale * s))
-            new("UIStroke", { Thickness = 0.7, Transparency = 0.4, Color = d.Border, Parent = field })
-            pvText(field, "Option", d.Text, UDim2.new(1, -12 * s, 1, 0),
-                UDim2.fromOffset(6 * s, 0), math.max(5, math.floor(7 * d.TextScale * s + 0.5)))
+            corner(field, math.max(1, d.ControlRadius * s))
+            new("UIStroke", { Thickness = math.max(0.6, d.ControlEdgeThick * s),
+                Transparency = d.ButtonStyle == "Outlined" and 0.08 or d.ControlEdgeTrans,
+                Color = d.Border, Parent = field })
+            pvText(field, "Option", d.Text, UDim2.new(1, -10 * s, 1, 0),
+                UDim2.fromOffset(6 * s, 0), math.max(4, math.floor(7 * d.TextScale * s + 0.5)), font)
         end
     end
 
     -- ------------------------------------------------------------
-    -- Editor controls (left column)
+    -- Editor controls
     -- ------------------------------------------------------------
-    local editor = tab:AddLeftGroupbox("Customize editor", "bolt")
+    local recipes = {
+        {
+            Name = "Hollowoodz Classic", Layout = "Sidebar", HeaderStyle = "Standard",
+            Preset = "Violet", CardStyle = "Flat", ToggleStyle = "Pill",
+            ButtonStyle = "Flat", Font = "BuilderSans", WinRadius = 6,
+            CardRadius = 5, NavStyle = "Accent bar", Uppercase = false,
+        },
+        {
+            Name = "Linear Minimal", Layout = "Sidebar", HeaderStyle = "Compact",
+            Preset = "Monochrome", CardStyle = "Outlined", ToggleStyle = "Square",
+            ButtonStyle = "Ghost", Font = "Gotham", WinRadius = 2,
+            CardRadius = 2, NavStyle = "Underline", Uppercase = true,
+        },
+        {
+            Name = "Top Bar Pro", Layout = "Top Bar", HeaderStyle = "Standard",
+            Preset = "Blue", CardStyle = "Flat", ToggleStyle = "Pill",
+            ButtonStyle = "Outlined", Font = "Gotham", WinRadius = 8,
+            CardRadius = 6, NavStyle = "Underline", Uppercase = false,
+        },
+        {
+            Name = "Floating Dock", Layout = "Floating Dock", HeaderStyle = "Compact",
+            Preset = "Cyan", CardStyle = "Glass", ToggleStyle = "Pill",
+            ButtonStyle = "Ghost", Font = "BuilderSans", WinRadius = 14,
+            CardRadius = 10, NavStyle = "None", RoundedDock = true, Uppercase = false,
+        },
+        {
+            Name = "Icon Rail", Layout = "Icon Rail", HeaderStyle = "Standard",
+            Preset = "Tokyo Night", CardStyle = "Flat", ToggleStyle = "Outline",
+            ButtonStyle = "Outlined", Font = "Code", WinRadius = 4,
+            CardRadius = 4, NavStyle = "Accent bar", Uppercase = true,
+        },
+        {
+            Name = "Cyber Neon", Layout = "Top Bar", HeaderStyle = "Tall",
+            Preset = "Rose", CardStyle = "Outlined", ToggleStyle = "Pill",
+            ButtonStyle = "Filled", Font = "Code", WinRadius = 10,
+            CardRadius = 8, NavStyle = "Accent bar", Uppercase = true,
+        },
+        {
+            Name = "Nordic Clean", Layout = "Sidebar", HeaderStyle = "Standard",
+            Preset = "Nord", CardStyle = "Outlined", ToggleStyle = "Square",
+            ButtonStyle = "Flat", Font = "SourceSans", WinRadius = 6,
+            CardRadius = 4, NavStyle = "Underline", Uppercase = false,
+        },
+        {
+            Name = "Stealth Black", Layout = "Icon Rail", HeaderStyle = "Compact",
+            Preset = "Monochrome", CardStyle = "Flat", ToggleStyle = "Outline",
+            ButtonStyle = "Ghost", Font = "Gotham", WinRadius = 0,
+            CardRadius = 0, NavStyle = "None", ShowHeaderRule = false,
+            ShowBreadcrumb = false, Uppercase = true,
+        },
+    }
+
+    local editor = tab:AddLeftGroupbox("Build controls", "bolt")
     statusLbl = editor:AddLabel("Editing a preview  ·  real menu unchanged",
         { Color = "TextMuted", Wrap = true })
     editor:AddButton({
         Text = "USE CUSTOMIZED UI",
-        Func = function()
-            applyDraft()
-            markDirty()
-            statusLbl.Text = ("Applied  ·  menu updated")
-        end,
+        Func = function() applyDraft() statusLbl.Text = ("Applied  ·  menu rebuilt") end,
     })
     editor:AddButton({
         Text = "Discard changes",
         Func = function() discard() end,
     })
 
-    local themeBox = tab:AddLeftGroupbox("Theme", "eye")
+    local buildBox = tab:AddLeftGroupbox("Shell & layout", "sliders")
+    controls.Layout = buildBox:AddDropdown("EditLayout", {
+        Text = "Layout", Values = layouts, Default = draft.Layout,
+        Callback = function(v) draft.Layout = v refreshPreview() markDirty() end,
+    })
+    controls.HeaderStyle = buildBox:AddDropdown("EditHeaderStyle", {
+        Text = "Header style", Values = headers, Default = draft.HeaderStyle,
+        Callback = function(v) draft.HeaderStyle = v refreshPreview() markDirty() end,
+    })
+    controls.Font = buildBox:AddDropdown("EditFont", {
+        Text = "Font", Values = fonts, Default = draft.Font,
+        Callback = function(v) draft.Font = v refreshPreview() markDirty() end,
+    })
+    controls.CardStyle = buildBox:AddDropdown("EditCardStyle", {
+        Text = "Card style", Values = cardStyles, Default = draft.CardStyle,
+        Callback = function(v) draft.CardStyle = v refreshPreview() markDirty() end,
+    })
+    controls.ToggleStyle = buildBox:AddDropdown("EditToggleStyle", {
+        Text = "Toggle style", Values = toggleStyles, Default = draft.ToggleStyle,
+        Callback = function(v) draft.ToggleStyle = v refreshPreview() markDirty() end,
+    })
+    controls.ButtonStyle = buildBox:AddDropdown("EditButtonStyle", {
+        Text = "Button style", Values = buttonStyles, Default = draft.ButtonStyle,
+        Callback = function(v) draft.ButtonStyle = v refreshPreview() markDirty() end,
+    })
+    controls.NavStyle = buildBox:AddDropdown("EditNavStyle", {
+        Text = "Tab indicator", Values = { "Accent bar", "Underline", "None" },
+        Default = draft.NavStyle,
+        Callback = function(v) draft.NavStyle = v refreshPreview() markDirty() end,
+    })
+
+    local vpLim = viewport()
+    local maxW = math.max(560, math.floor(vpLim.X - 24))
+    local maxH = math.max(400, math.floor(vpLim.Y - 24))
+    local winBox = tab:AddLeftGroupbox("Size & space", "sliders")
+    controls.Width = winBox:AddSlider("EditWidth", {
+        Text = "Width", Min = 560, Max = maxW, Default = math.min(draft.Width, maxW), Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.Width = v refreshPreview() markDirty() end,
+    })
+    controls.Height = winBox:AddSlider("EditHeight", {
+        Text = "Height", Min = 400, Max = maxH, Default = math.min(draft.Height, maxH), Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.Height = v refreshPreview() markDirty() end,
+    })
+    controls.SideW = winBox:AddSlider("EditSideW", {
+        Text = "Sidebar width", Min = 140, Max = 280, Default = draft.SideW, Rounding = 0, Suffix = "px",
+        Callback = function(v) draft.SideW = v refreshPreview() markDirty() end,
+    })
+    controls.SpacingScale = winBox:AddSlider("EditSpacing", {
+        Text = "Spacing", Min = 0.6, Max = 1.6, Default = draft.SpacingScale, Rounding = 2, Suffix = "x",
+        Callback = function(v) draft.SpacingScale = v refreshPreview() markDirty() end,
+    })
+    controls.TextScale = winBox:AddSlider("EditTextSize", {
+        Text = "Text size", Min = 0.8, Max = 1.3, Default = draft.TextScale, Rounding = 2, Suffix = "x",
+        Callback = function(v) draft.TextScale = v refreshPreview() markDirty() end,
+    })
+    controls.Opacity = winBox:AddSlider("EditOpacity", {
+        Text = "Panel transparency", Min = 0, Max = 0.5, Default = draft.Opacity, Rounding = 2,
+        Callback = function(v) draft.Opacity = v refreshPreview() markDirty() end,
+    })
+
+    local themeBox = tab:AddLeftGroupbox("Colours", "eye")
     controls.Preset = themeBox:AddDropdown("EditPreset", {
         Text = "Preset", Values = presets, Default = draft.Preset,
         Callback = function(name)
@@ -3913,82 +4264,31 @@ function Library:BuildCustomizeSection(target)
         })
     end
 
-    local vpLim = viewport()
-    local maxW = math.max(560, math.floor(vpLim.X - 24))
-    local maxH = math.max(400, math.floor(vpLim.Y - 24))
-    local winBox = tab:AddLeftGroupbox("Window", "sliders")
-    controls.Width = winBox:AddSlider("EditWidth", {
-        Text = "Width", Min = 560, Max = maxW, Default = math.min(draft.Width, maxW), Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.Width = v refreshPreview() markDirty() end,
-    })
-    controls.Height = winBox:AddSlider("EditHeight", {
-        Text = "Height", Min = 400, Max = maxH, Default = math.min(draft.Height, maxH), Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.Height = v refreshPreview() markDirty() end,
-    })
-    controls.SideW = winBox:AddSlider("EditSideW", {
-        Text = "Sidebar width", Min = 140, Max = 280, Default = draft.SideW, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.SideW = v refreshPreview() markDirty() end,
-    })
-    controls.CornerScale = winBox:AddSlider("EditRadius", {
-        Text = "Corner radius", Min = 0.3, Max = 2, Default = draft.CornerScale, Rounding = 2, Suffix = "x",
-        Callback = function(v) draft.CornerScale = v refreshPreview() markDirty() end,
-    })
-    controls.BorderThick = winBox:AddSlider("EditBorderThick", {
-        Text = "Border thickness", Min = 1, Max = 3, Default = draft.BorderThick, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.BorderThick = v refreshPreview() markDirty() end,
-    })
-    controls.Opacity = winBox:AddSlider("EditOpacity", {
-        Text = "Panel transparency", Min = 0, Max = 0.5, Default = draft.Opacity, Rounding = 2,
-        Callback = function(v) draft.Opacity = v refreshPreview() markDirty() end,
-    })
+    -- Right column
+    local chrome = tab:AddRightGroupbox("Chrome & visibility", "dot")
+    local chromeToggles = {
+        { "ShowBrand", "EditBrand", "Brand block" },
+        { "ShowNavCaption", "EditNavCaption", "Navigation caption" },
+        { "ShowHeaderRule", "EditHeaderRule", "Header divider" },
+        { "ShowBreadcrumb", "EditBreadcrumb", "Breadcrumb" },
+        { "ShowWinButtons", "EditWinButtons", "Window buttons" },
+        { "ShowIcons", "EditNavIcons", "Navigation icons" },
+        { "ShowStatus", "EditStatusDot", "Status dot" },
+        { "ShowHint", "EditKeyHint", "Toggle key hint" },
+        { "CardBorders", "EditCardBorders", "Card borders" },
+        { "CardDividers", "EditCardDividers", "Card dividers" },
+        { "Uppercase", "EditUppercase", "Uppercase headers" },
+        { "RoundedDock", "EditRoundedDock", "Pill dock" },
+    }
+    for _, t in ipairs(chromeToggles) do
+        local key, flag, label = t[1], t[2], t[3]
+        controls[key] = chrome:AddToggle(flag, {
+            Text = label, Default = draft[key],
+            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+        })
+    end
 
-    local styleBox = tab:AddRightGroupbox("Style & typography", "diamond")
-    controls.SpacingScale = styleBox:AddSlider("EditSpacing", {
-        Text = "Spacing", Min = 0.6, Max = 1.6, Default = draft.SpacingScale, Rounding = 2, Suffix = "x",
-        Callback = function(v) draft.SpacingScale = v refreshPreview() markDirty() end,
-    })
-    controls.TextScale = styleBox:AddSlider("EditTextSize", {
-        Text = "Text size", Min = 0.8, Max = 1.3, Default = draft.TextScale, Rounding = 2, Suffix = "x",
-        Callback = function(v) draft.TextScale = v refreshPreview() markDirty() end,
-    })
-    controls.SliderThick = styleBox:AddSlider("EditSliderThick", {
-        Text = "Slider thickness", Min = 4, Max = 10, Default = draft.SliderThick, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.SliderThick = v refreshPreview() markDirty() end,
-    })
-    controls.NavStyle = styleBox:AddDropdown("EditNavStyle", {
-        Text = "Active tab style",
-        Values = { "Accent bar", "Underline", "None" },
-        Default = draft.NavStyle,
-        Callback = function(v) draft.NavStyle = v refreshPreview() markDirty() end,
-    })
-    controls.ToggleShape = styleBox:AddDropdown("EditToggleShape", {
-        Text = "Toggle shape",
-        Values = { "Pill", "Rounded" },
-        Default = draft.ToggleShape,
-        Callback = function(v) draft.ToggleShape = v refreshPreview() markDirty() end,
-    })
-    controls.CardBorders = styleBox:AddToggle("EditCardBorders", {
-        Text = "Card borders", Default = draft.CardBorders,
-        Callback = function(v) draft.CardBorders = v refreshPreview() markDirty() end,
-    })
-    controls.Uppercase = styleBox:AddToggle("EditUppercase", {
-        Text = "Uppercase labels", Default = draft.Uppercase,
-        Callback = function(v) draft.Uppercase = v refreshPreview() markDirty() end,
-    })
-    controls.ShowIcons = styleBox:AddToggle("EditNavIcons", {
-        Text = "Navigation icons", Default = draft.ShowIcons,
-        Callback = function(v) draft.ShowIcons = v refreshPreview() markDirty() end,
-    })
-    controls.ShowStatus = styleBox:AddToggle("EditStatusDot", {
-        Text = "Status dot", Default = draft.ShowStatus,
-        Callback = function(v) draft.ShowStatus = v refreshPreview() markDirty() end,
-    })
-    controls.ShowHint = styleBox:AddToggle("EditKeyHint", {
-        Text = "Toggle key hint", Default = draft.ShowHint,
-        Callback = function(v) draft.ShowHint = v refreshPreview() markDirty() end,
-    })
-
-    local winEdges = tab:AddLeftGroupbox("Window edges", "sliders")
+    local winEdges = tab:AddRightGroupbox("Window edges", "sliders")
     controls.WinRadius = winEdges:AddSlider("EditWinRadius", {
         Text = "Window corner", Min = 0, Max = 16, Default = draft.WinRadius, Rounding = 0, Suffix = "px",
         Callback = function(v) draft.WinRadius = v refreshPreview() markDirty() end,
@@ -4002,51 +4302,50 @@ function Library:BuildCustomizeSection(target)
         Callback = function(v) draft.WinEdgeTrans = v refreshPreview() markDirty() end,
     })
 
-    local edgeBox = tab:AddRightGroupbox("Groupbox & tab edges", "sliders")
-    controls.CardRadius = edgeBox:AddSlider("EditCardRadius", {
-        Text = "Groupbox corner", Min = 0, Max = 14, Default = draft.CardRadius, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.CardRadius = v refreshPreview() markDirty() end,
-    })
-    controls.CardEdgeThick = edgeBox:AddSlider("EditCardThick", {
-        Text = "Groupbox border", Min = 1, Max = 3, Default = draft.CardEdgeThick, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.CardEdgeThick = v refreshPreview() markDirty() end,
-    })
-    controls.CardEdgeTrans = edgeBox:AddSlider("EditCardTrans", {
-        Text = "Groupbox border fade", Min = 0, Max = 0.9, Default = draft.CardEdgeTrans, Rounding = 2,
-        Callback = function(v) draft.CardEdgeTrans = v refreshPreview() markDirty() end,
-    })
-    controls.CardDividers = edgeBox:AddToggle("EditCardDividers", {
-        Text = "Groupbox dividers", Default = draft.CardDividers,
-        Callback = function(v) draft.CardDividers = v refreshPreview() markDirty() end,
-    })
-    controls.CardHeaderH = edgeBox:AddSlider("EditCardHeader", {
-        Text = "Groupbox header", Min = 34, Max = 56, Default = draft.CardHeaderH, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.CardHeaderH = v refreshPreview() markDirty() end,
-    })
-    controls.TabRadius = edgeBox:AddSlider("EditTabRadius", {
-        Text = "Tab corner", Min = 0, Max = 12, Default = draft.TabRadius, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.TabRadius = v refreshPreview() markDirty() end,
-    })
-    controls.TabHeight = edgeBox:AddSlider("EditTabHeight", {
-        Text = "Tab height", Min = 28, Max = 48, Default = draft.TabHeight, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.TabHeight = v refreshPreview() markDirty() end,
-    })
-    controls.TabGap = edgeBox:AddSlider("EditTabGap", {
-        Text = "Tab spacing", Min = 0, Max = 10, Default = draft.TabGap, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.TabGap = v refreshPreview() markDirty() end,
-    })
-    controls.ControlRadius = edgeBox:AddSlider("EditCtrlRadius", {
-        Text = "Control corner", Min = 0, Max = 12, Default = draft.ControlRadius, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.ControlRadius = v refreshPreview() markDirty() end,
-    })
-    controls.ControlEdgeThick = edgeBox:AddSlider("EditCtrlThick", {
-        Text = "Control border", Min = 1, Max = 3, Default = draft.ControlEdgeThick, Rounding = 0, Suffix = "px",
-        Callback = function(v) draft.ControlEdgeThick = v refreshPreview() markDirty() end,
-    })
-    controls.ControlEdgeTrans = edgeBox:AddSlider("EditCtrlTrans", {
-        Text = "Control border fade", Min = 0, Max = 1, Default = draft.ControlEdgeTrans, Rounding = 2,
-        Callback = function(v) draft.ControlEdgeTrans = v refreshPreview() markDirty() end,
-    })
+    local edgeBox = tab:AddRightGroupbox("Groupbox, tab & control edges", "sliders")
+    local edgeSliders = {
+        { "CardRadius", "EditCardRadius", "Groupbox corner", 0, 14, "px" },
+        { "CardEdgeThick", "EditCardThick", "Groupbox border", 1, 3, "px" },
+        { "CardEdgeTrans", "EditCardTrans", "Groupbox border fade", 0, 0.9, "" },
+        { "CardHeaderH", "EditCardHeader", "Groupbox header", 34, 56, "px" },
+        { "TabRadius", "EditTabRadius", "Tab corner", 0, 12, "px" },
+        { "TabHeight", "EditTabHeight", "Tab height", 28, 48, "px" },
+        { "TabGap", "EditTabGap", "Tab spacing", 0, 10, "px" },
+        { "ControlRadius", "EditCtrlRadius", "Control corner", 0, 12, "px" },
+        { "ControlEdgeThick", "EditCtrlThick", "Control border", 1, 3, "px" },
+        { "ControlEdgeTrans", "EditCtrlTrans", "Control border fade", 0, 1, "" },
+        { "SliderThick", "EditSliderThick", "Slider thickness", 4, 10, "px" },
+    }
+    for _, sp in ipairs(edgeSliders) do
+        local key, flag, label, mn, mx, suf = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
+        controls[key] = edgeBox:AddSlider(flag, {
+            Text = label, Min = mn, Max = mx, Default = draft[key], Rounding = mx > 20 and 0 or 2, Suffix = suf,
+            Callback = function(v) draft[key] = v refreshPreview() markDirty() end,
+        })
+    end
+
+    local recipeBox = tab:AddRightGroupbox("Build recipes", "diamond")
+    for _, r in ipairs(recipes) do
+        recipeBox:AddButton({
+            Text = r.Name,
+            Func = function()
+                for k, v in pairs(r) do
+                    if k ~= "Name" and draft[k] ~= nil then draft[k] = v end
+                end
+                local p = Presets[r.Preset]
+                if p then
+                    for k, v in pairs(p) do
+                        if draft[k] ~= nil then draft[k] = v end
+                    end
+                end
+                syncControls()
+                refreshPreview()
+                markDirty()
+                self:Notify("Recipe loaded: " .. r.Name .. " (preview only)", 2, "info")
+            end,
+        })
+    end
+    recipeBox:AddLabel("Pick a recipe, then tweak anything above.", { Color = "TextMuted", Wrap = true })
 
     tab._refreshPreview = refreshPreview
     refreshPreview()
