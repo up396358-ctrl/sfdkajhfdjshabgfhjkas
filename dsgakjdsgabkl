@@ -327,7 +327,7 @@ function Library:Notify(text, duration, kind)
         ClipsDescendants = true,
         Parent = holder,
     })
-    Corner(card, 14)
+    Corner(card, RADIUS.Card - 2)
     local cardStroke = Stroke(card, accent, 1.2, 0.32)
     Padding(card, 14, 12, 14, 12)
 
@@ -442,6 +442,103 @@ local function NewOption(idx, default, callback, typ)
     return obj
 end
 
+
+--------------------------------------------------------------------
+-- PREMIUM SHAPE HELPERS (no sharp corners, stroke-safe padding)
+--------------------------------------------------------------------
+local RADIUS = {
+    Window   = 22,
+    Card     = 18,
+    Control  = 14,
+    Pill     = 999, -- full pill via height/2 pattern
+    Tab      = 14,
+    Small    = 10,
+    Tiny     = 8,
+}
+
+local function FullRound(parent)
+    -- Fully circular / pill: radius large enough for height
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(1, 0)
+    c.Parent = parent
+    return c
+end
+
+local function SoftShadow(parent, opts)
+    opts = opts or {}
+    local sh = Create("ImageLabel", {
+        Name = "SoftShadow",
+        BackgroundTransparency = 1,
+        Image = "rbxassetid://6014261993",
+        ImageColor3 = opts.Color or Color3.new(0, 0, 0),
+        ImageTransparency = opts.Transparency or 0.55,
+        ScaleType = Enum.ScaleType.Slice,
+        SliceCenter = Rect.new(49, 49, 450, 450),
+        Size = UDim2.new(1, opts.Spread or 36, 1, opts.Spread or 36),
+        Position = UDim2.fromOffset(-(opts.Spread or 36) / 2, -(opts.Spread or 36) / 2 + (opts.Y or 6)),
+        ZIndex = (opts.ZIndex or 0),
+        Parent = parent,
+    })
+    return sh
+end
+
+local function RoundedContainer(props)
+    -- Standard rounded frame with optional stroke; never leaves square corners
+    local f = Create("Frame", {
+        Name = props.Name or "Round",
+        BackgroundColor3 = props.Color or Theme.Card,
+        BackgroundTransparency = props.Transparency or 0,
+        BorderSizePixel = 0,
+        Size = props.Size or UDim2.fromScale(1, 1),
+        Position = props.Position or UDim2.new(),
+        AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
+        ZIndex = props.ZIndex or 1,
+        ClipsDescendants = props.Clip == true,
+        Parent = props.Parent,
+    })
+    Corner(f, props.Radius or RADIUS.Card)
+    if props.Stroke ~= false then
+        Stroke(f, props.StrokeColor or Theme.CardBorder, props.StrokeThickness or 1, props.StrokeTransparency or 0.35)
+    end
+    return f
+end
+
+local function InsetPadding(parent, amount)
+    -- Keeps strokes / shadows from being clipped by parent scroll/clip frames
+    amount = amount or 2
+    return Padding(parent, amount, amount, amount, amount)
+end
+
+local function ScrollColumn(parent, props)
+    props = props or {}
+    local scroll = Create("ScrollingFrame", {
+        Name = props.Name or "Column",
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = props.Size or UDim2.fromScale(1, 1),
+        Position = props.Position or UDim2.new(),
+        -- Invisible scrollbar — scroll still works with wheel / touch drag
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ElasticBehavior = Enum.ElasticBehavior.Never,
+        ZIndex = props.ZIndex or 4,
+        -- Do NOT clip aggressively; card strokes live inside padded area
+        ClipsDescendants = true,
+        Parent = parent,
+    })
+    local layout = ListLayout(scroll, props.Gap or 12)
+    -- Extra inset so card borders never kiss the clip edge / look cut off
+    local padL = props.PadL or 4
+    local padR = props.PadR or 6
+    local padT = props.PadT or 4
+    local padB = props.PadB or 20
+    Padding(scroll, padL, padT, padR, padB)
+    return scroll, layout
+end
+
 --------------------------------------------------------------------
 -- TOOLTIP
 --------------------------------------------------------------------
@@ -535,7 +632,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 121,
         Parent = panel,
     })
-    Corner(sv, 8)
+    Corner(sv, RADIUS.Control)
     -- white to transparent gradient overlay approximation using frames
     local whiteGrad = Create("Frame", {
         BackgroundColor3 = Color3.new(1, 1, 1),
@@ -544,7 +641,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 122,
         Parent = sv,
     })
-    Corner(whiteGrad, 8)
+    Corner(whiteGrad, RADIUS.Control)
     local wg = Instance.new("UIGradient")
     wg.Transparency = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 0),
@@ -559,7 +656,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 123,
         Parent = sv,
     })
-    Corner(blackGrad, 8)
+    Corner(blackGrad, RADIUS.Control)
     local bg = Instance.new("UIGradient")
     bg.Rotation = 90
     bg.Transparency = NumberSequence.new({
@@ -576,7 +673,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 124,
         Parent = sv,
     })
-    Corner(svKnob, 6)
+    FullRound(svKnob)
     Stroke(svKnob, Color3.new(0, 0, 0), 1, 0.2)
 
     -- Hue bar
@@ -588,7 +685,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 121,
         Parent = panel,
     })
-    Corner(hueBar, 4)
+    FullRound(hueBar)
     local hueGrad = Instance.new("UIGradient")
     hueGrad.Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
@@ -609,7 +706,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 122,
         Parent = hueBar,
     })
-    Corner(hueKnob, 3)
+    FullRound(hueKnob)
     Stroke(hueKnob, Color3.new(0, 0, 0), 1, 0.25)
 
     local preview = Create("Frame", {
@@ -619,7 +716,7 @@ local function BuildHSVPicker(parent, startColor, onChange, onClose)
         ZIndex = 121,
         Parent = panel,
     })
-    Corner(preview, 6)
+    Corner(preview, RADIUS.Control - 2)
 
     local function emit()
         local col = Color3.fromHSV(h, s, v)
@@ -713,36 +810,77 @@ function Library:CreateWindow(config)
     ----------------------------------------------------------------
     -- Outer window
     ----------------------------------------------------------------
+    -- Shadow sits UNDER the window (sibling, not child) so outer can clip cleanly
+    local ShadowHost = Create("Frame", {
+        Name = "ShadowHost",
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(winW + 48, winH + 48),
+        Position = center
+            and UDim2.new(0.5, -math.floor((winW + 48) / 2), 0.5, -math.floor((winH + 48) / 2) + 8)
+            or UDim2.fromOffset(56, 64),
+        ZIndex = 1,
+        Parent = ScreenGui,
+    })
+    local windowShadow = Create("ImageLabel", {
+        Name = "WindowShadow",
+        BackgroundTransparency = 1,
+        Image = "rbxassetid://6014261993",
+        ImageColor3 = Color3.new(0, 0, 0),
+        ImageTransparency = 0.42,
+        ScaleType = Enum.ScaleType.Slice,
+        SliceCenter = Rect.new(49, 49, 450, 450),
+        Size = UDim2.fromScale(1, 1),
+        ZIndex = 1,
+        Parent = ShadowHost,
+    })
+
     local Outer = Create("Frame", {
         Name = "Outer",
         BackgroundColor3 = Theme.Background,
         BorderSizePixel = 0,
-        ClipsDescendants = false,
+        -- CRITICAL: clip children so sidebar/main never produce square corners
+        ClipsDescendants = true,
         Size = UDim2.fromOffset(winW, winH),
         Position = center
             and UDim2.new(0.5, -math.floor(winW / 2), 0.5, -math.floor(winH / 2))
             or UDim2.fromOffset(80, 80),
+        ZIndex = 2,
         Parent = ScreenGui,
     })
-    Corner(Outer, 20)
-    local outerStroke = Stroke(Outer, Theme.CardBorder, 1.2, 0.18)
+    Corner(Outer, RADIUS.Window)
+    local outerStroke = Stroke(Outer, Theme.CardBorder, 1.25, 0.15)
     Library:AddToRegistry(Outer, { BackgroundColor3 = "Background" })
     Library:AddToRegistry(outerStroke, { Color = "CardBorder" })
 
-    -- Soft ambient glow behind window
+    -- Keep shadow glued to the window while dragging
+    local function syncShadow()
+        local p = Outer.AbsolutePosition
+        local s = Outer.AbsoluteSize
+        -- AbsolutePosition is screen-space; convert roughly via offset parent
+        ShadowHost.Position = UDim2.fromOffset(
+            Outer.Position.X.Offset - 24,
+            Outer.Position.Y.Offset - 16
+        )
+        ShadowHost.Size = UDim2.fromOffset(s.X + 48, s.Y + 48)
+    end
+    Outer:GetPropertyChangedSignal("Position"):Connect(syncShadow)
+    Outer:GetPropertyChangedSignal("Size"):Connect(syncShadow)
+    task.defer(syncShadow)
+
+    -- Soft accent glow (clipped by outer)
     local glow = Create("ImageLabel", {
         Name = "Glow",
         BackgroundTransparency = 1,
         Image = "rbxassetid://5028857084",
         ImageColor3 = Theme.Accent,
-        ImageTransparency = 0.86,
-        Size = UDim2.new(1, 100, 1, 100),
-        Position = UDim2.fromOffset(-50, -50),
+        ImageTransparency = 0.9,
+        Size = UDim2.new(1, 60, 1, 60),
+        Position = UDim2.fromOffset(-30, -30),
         ZIndex = 0,
         Parent = Outer,
     })
 
-    -- Inner highlight rim (premium edge)
+    -- Inner highlight rim (follows rounded shape)
     local rim = Create("Frame", {
         Name = "Rim",
         BackgroundTransparency = 1,
@@ -751,8 +889,8 @@ function Library:CreateWindow(config)
         ZIndex = 2,
         Parent = Outer,
     })
-    Corner(rim, 19)
-    Stroke(rim, Color3.fromRGB(255, 255, 255), 1, 0.94)
+    Corner(rim, RADIUS.Window - 1)
+    Stroke(rim, Color3.fromRGB(255, 255, 255), 1, 0.93)
 
     ----------------------------------------------------------------
     -- Background texture layer (optional)
@@ -767,7 +905,7 @@ function Library:CreateWindow(config)
         ImageTransparency = 1,
         Parent = Outer,
     })
-    Corner(BgImage, 20)
+    Corner(BgImage, RADIUS.Window)
 
     ----------------------------------------------------------------
     -- SIDEBAR
@@ -821,7 +959,7 @@ function Library:CreateWindow(config)
             ZIndex = 5,
             Parent = LogoRow,
         })
-        Corner(LogoBadge, 10)
+        Corner(LogoBadge, 11)
         Library:AddToRegistry(LogoBadge, { BackgroundColor3 = "Accent" })
         Create("TextLabel", {
             BackgroundTransparency = 1,
@@ -857,10 +995,12 @@ function Library:CreateWindow(config)
         Size = UDim2.new(1, -12, 1, -110),
         Position = UDim2.fromOffset(6, 68),
         ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         BorderSizePixel = 0,
         ZIndex = 4,
+        ClipsDescendants = true,
         Parent = Sidebar,
     })
     ListLayout(TabList, 6, nil, Enum.HorizontalAlignment.Center)
@@ -882,7 +1022,7 @@ function Library:CreateWindow(config)
         ZIndex = 5,
         Parent = StatusRow,
     })
-    Corner(StatusDot, 5)
+    FullRound(StatusDot)
     -- pulse
     task.spawn(function()
         while StatusDot.Parent and not Library.Unloaded do
@@ -960,7 +1100,7 @@ function Library:CreateWindow(config)
         ZIndex = 6,
         Parent = TopBar,
     })
-    Corner(SearchBox, 14)
+    FullRound(SearchBox)
     Stroke(SearchBox, Theme.FieldBorder, 1, 0.5)
     Padding(SearchBox, 12, 0, 12, 0)
 
@@ -1085,7 +1225,7 @@ function Library:CreateWindow(config)
             ZIndex = 50,
             Parent = ScreenGui,
         })
-        Corner(Float, 18)
+        FullRound(Float)
         Stroke(Float, Theme.Accent, 1.2, 0.35)
         local toggleTxt = Create("TextButton", {
             BackgroundTransparency = 1,
@@ -1170,7 +1310,7 @@ function Library:CreateWindow(config)
             ZIndex = 5,
             Parent = TabList,
         })
-        Corner(btn, 12)
+        Corner(btn, RADIUS.Tab)
 
         local iconLbl = Create("TextLabel", {
             BackgroundTransparency = 1,
@@ -1206,22 +1346,22 @@ function Library:CreateWindow(config)
         })
 
         local function makeColumn(side)
-            local scroll = Create("ScrollingFrame", {
+            -- Invisible scrollbar, extra inset so card borders never look cut off
+            local scroll, layout = ScrollColumn(page, {
                 Name = side,
-                BackgroundTransparency = 1,
-                Size = UDim2.new(0.5, -7, 1, 0),
-                Position = side == "Right" and UDim2.new(0.5, 7, 0, 0) or UDim2.fromOffset(0, 0),
-                ScrollBarThickness = isMobile and 0 or 3,
-                ScrollBarImageColor3 = Theme.Accent,
-                ScrollBarImageTransparency = 0.45,
-                CanvasSize = UDim2.new(),
-                AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                BorderSizePixel = 0,
+                Size = UDim2.new(0.5, -8, 1, 0),
+                Position = side == "Right" and UDim2.new(0.5, 8, 0, 0) or UDim2.fromOffset(0, 0),
+                Gap = 12,
+                PadL = 5,
+                PadR = 7,
+                PadT = 4,
+                PadB = 24,
                 ZIndex = 4,
-                Parent = page,
             })
-            ListLayout(scroll, 12)
-            Padding(scroll, 0, 2, 4, 14)
+            -- Keep canvas bottom padding even when content is short
+            layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+                -- AutomaticCanvasSize handles height; padding already adds bottom inset
+            end)
             return scroll
         end
 
@@ -1276,38 +1416,60 @@ function Library:CreateWindow(config)
         local function AddGroupbox(side, gbTitle)
             local parent = (side == "Right") and rightScroll or leftScroll
 
+            -- Wrapper absorbs stroke width so the parent ScrollingFrame never clips the border
+            local wrap = Create("Frame", {
+                Name = "GBWrap_" .. tostring(gbTitle),
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 52),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                ZIndex = 5,
+                Parent = parent,
+            })
+            -- 2px inset so UIStroke is fully visible inside scroll clip
+            Padding(wrap, 2, 2, 2, 2)
+
             local card = Create("Frame", {
                 Name = "GB_" .. tostring(gbTitle),
                 BackgroundColor3 = Theme.Card,
                 BorderSizePixel = 0,
                 Size = UDim2.new(1, 0, 0, 48),
                 AutomaticSize = Enum.AutomaticSize.Y,
-                ZIndex = 5,
-                Parent = parent,
+                ZIndex = 6,
+                ClipsDescendants = true, -- sheen / inner content follow card radius
+                Parent = wrap,
             })
-            Corner(card, 16)
-            local cardStroke = Stroke(card, Theme.CardBorder, 1, 0.38)
+            Corner(card, RADIUS.Card)
+            local cardStroke = Stroke(card, Theme.CardBorder, 1.15, 0.34)
             Padding(card, 16, 14, 16, 14)
             Library:AddToRegistry(card, { BackgroundColor3 = "Card" })
             Library:AddToRegistry(cardStroke, { Color = "CardBorder" })
 
-            -- soft top sheen
+            -- soft top sheen (clipped to card radius)
             local sheen = Create("Frame", {
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                BackgroundTransparency = 0.97,
+                BackgroundTransparency = 0.965,
                 BorderSizePixel = 0,
-                Size = UDim2.new(1, 0, 0, 28),
-                ZIndex = 5,
+                Size = UDim2.new(1, 0, 0, 32),
+                ZIndex = 6,
                 Parent = card,
             })
-            Corner(sheen, 16)
+            Corner(sheen, RADIUS.Card)
+
+            -- bottom fade line for separation without hard edges
+            local bottomFade = Create("Frame", {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -24, 0, 1),
+                Position = UDim2.new(0, 12, 1, -1),
+                ZIndex = 7,
+                Parent = card,
+            })
 
             card.MouseEnter:Connect(function()
-                Tween(cardStroke, { Transparency = 0.18, Color = Theme.Accent }, 0.16)
+                Tween(cardStroke, { Transparency = 0.16, Color = Theme.Accent }, 0.16)
                 Tween(card, { BackgroundColor3 = Theme.CardHover }, 0.16)
             end)
             card.MouseLeave:Connect(function()
-                Tween(cardStroke, { Transparency = 0.38, Color = Theme.CardBorder }, 0.16)
+                Tween(cardStroke, { Transparency = 0.34, Color = Theme.CardBorder }, 0.16)
                 Tween(card, { BackgroundColor3 = Theme.Card }, 0.16)
             end)
 
@@ -1475,7 +1637,7 @@ function Library:CreateWindow(config)
                     ZIndex = 8,
                     Parent = r,
                 })
-                Corner(b, 12)
+                Corner(b, RADIUS.Control)
                 local bs = Stroke(b, Theme.FieldBorder, 1, 0.45)
                 b.MouseEnter:Connect(function()
                     Tween(b, { BackgroundColor3 = Theme.AccentDim }, 0.12)
@@ -1521,7 +1683,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(track, 12)
+                FullRound(track)
                 Library:AddToRegistry(track, {}) -- updated via visual
 
                 local knob = Create("Frame", {
@@ -1602,7 +1764,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(chip, 11)
+                FullRound(chip)
                 Stroke(chip, Theme.Accent, 1, 0.72)
 
                 local track = Create("Frame", {
@@ -1612,7 +1774,7 @@ function Library:CreateWindow(config)
                     ZIndex = 8,
                     Parent = r,
                 })
-                Corner(track, 4)
+                FullRound(track)
 
                 local fill = Create("Frame", {
                     BackgroundColor3 = Theme.SliderFill,
@@ -1621,7 +1783,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = track,
                 })
-                Corner(fill, 4)
+                FullRound(fill)
                 Library:AddToRegistry(fill, { BackgroundColor3 = "SliderFill" })
 
                 local knob = Create("Frame", {
@@ -1631,7 +1793,7 @@ function Library:CreateWindow(config)
                     ZIndex = 10,
                     Parent = track,
                 })
-                Corner(knob, 8)
+                FullRound(knob)
                 Stroke(knob, Theme.Accent, 1.5, 0.25)
 
                 local function roundVal(v)
@@ -1730,7 +1892,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(box, 12)
+                Corner(box, RADIUS.Control)
                 local boxStroke = Stroke(box, Theme.FieldBorder, 1, 0.45)
 
                 local arrowHold = Create("Frame", {
@@ -1741,7 +1903,7 @@ function Library:CreateWindow(config)
                     ZIndex = 10,
                     Parent = box,
                 })
-                Corner(arrowHold, 7)
+                FullRound(arrowHold)
                 local arrow = Create("TextLabel", {
                     BackgroundTransparency = 1,
                     Size = UDim2.fromScale(1, 1),
@@ -1762,14 +1924,14 @@ function Library:CreateWindow(config)
                     ClipsDescendants = true,
                     Parent = r,
                 })
-                Corner(drop, 14)
+                Corner(drop, RADIUS.Card - 2)
                 Stroke(drop, Theme.Accent, 1, 0.28)
 
                 local dropScroll = Create("ScrollingFrame", {
                     BackgroundTransparency = 1,
                     Size = UDim2.fromScale(1, 1),
-                    ScrollBarThickness = 3,
-                    ScrollBarImageColor3 = Theme.Accent,
+                    ScrollBarThickness = 0,
+                    ScrollBarImageTransparency = 1,
                     CanvasSize = UDim2.new(),
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
                     BorderSizePixel = 0,
@@ -1810,7 +1972,7 @@ function Library:CreateWindow(config)
                             ZIndex = 82,
                             Parent = dropScroll,
                         })
-                        Corner(item, 6)
+                        Corner(item, RADIUS.Tiny)
                         item.MouseEnter:Connect(function()
                             Tween(item, { BackgroundTransparency = 0.82, BackgroundColor3 = Theme.Accent }, 0.1)
                         end)
@@ -1912,7 +2074,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(box, 12)
+                Corner(box, RADIUS.Control)
                 local bs = Stroke(box, Theme.FieldBorder, 1, 0.45)
                 Padding(box, 12, 0, 12, 0)
 
@@ -1965,7 +2127,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(swatch, 12)
+                FullRound(swatch)
                 Stroke(swatch, Color3.fromRGB(255, 255, 255), 1, 0.85)
 
                 local pickerOpen = false
@@ -2034,7 +2196,7 @@ function Library:CreateWindow(config)
                     ZIndex = 9,
                     Parent = r,
                 })
-                Corner(keyBtn, 10)
+                Corner(keyBtn, RADIUS.Control - 2)
                 local ks = Stroke(keyBtn, Theme.FieldBorder, 1, 0.45)
 
                 local listening = false
@@ -2066,7 +2228,7 @@ function Library:CreateWindow(config)
 
             function GB:AddDependency() return GB end
             function GB:SetVisible(v)
-                card.Visible = v and true or false
+                wrap.Visible = v and true or false
             end
 
             return GB
@@ -2133,7 +2295,7 @@ function Library:BuildSettingsPanel(window)
         ZIndex = 100,
         Parent = parent,
     })
-    Corner(panel, 18)
+    Corner(panel, RADIUS.Window - 2)
     Stroke(panel, Theme.Accent, 1.2, 0.28)
     Library:MakeDraggable(panel, panel)
 
@@ -2173,8 +2335,8 @@ function Library:BuildSettingsPanel(window)
         BackgroundTransparency = 1,
         Size = UDim2.new(1, -20, 1, -50),
         Position = UDim2.fromOffset(10, 42),
-        ScrollBarThickness = 3,
-        ScrollBarImageColor3 = Theme.Accent,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         BorderSizePixel = 0,
