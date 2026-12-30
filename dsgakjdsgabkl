@@ -2484,6 +2484,14 @@ function Library:CreateWindow(config)
         ZIndex = 2,
         Parent = sidebar,
     })
+    -- Full-height accent spine and hairline divider
+    local brandSpine = new("Frame", {
+        Size = UDim2.fromOffset(2, 60),
+        BackgroundTransparency = 0.18,
+        BorderSizePixel = 0,
+        Parent = brand,
+    })
+    themed(brandSpine, "BackgroundColor3", "Accent")
     local brandRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
         Position = UDim2.fromOffset(12, 59),
@@ -2493,7 +2501,7 @@ function Library:CreateWindow(config)
     })
     themed(brandRule, "BackgroundColor3", "Border")
     local brandRuleAccent = new("Frame", {
-        Size = UDim2.fromOffset(38, 1),
+        Size = UDim2.fromOffset(44, 1),
         Position = UDim2.fromOffset(12, 59),
         BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
@@ -2501,38 +2509,32 @@ function Library:CreateWindow(config)
     })
     themed(brandRuleAccent, "BackgroundColor3", "Accent")
 
-    -- Sharp geometric monogram tile + stacked wordmark / build tag
-    local mark = new("Frame", {
-        Size = UDim2.fromOffset(22, 22),
-        Position = UDim2.fromOffset(14, 18),
-        BorderSizePixel = 0,
+    -- Script wordmark as the centrepiece, with a short rule and build tag
+    local brandScript = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = isMobile and UDim2.new(1, -4, 0, 22) or UDim2.new(1, -28, 0, 26),
+        Position = isMobile and UDim2.fromOffset(2, 16) or UDim2.fromOffset(16, 11),
+        Font = Library.FontBold,
+        TextSize = isMobile and 11 or 17,
+        TextXAlignment = isMobile and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        Text = "𝓗𝓸𝓵𝓵𝓸𝔀𝓸𝓸𝓭𝔃",
         Parent = brand,
     })
-    themed(mark, "BackgroundColor3", "AccentSoft")
-    corner(mark, 3)
-    stroke(mark, "Accent", 1, 0.28)
-    for _, x in ipairs({ 6, 14 }) do
-        local stem = new("Frame", {
-            Size = UDim2.fromOffset(2, 11),
-            Position = UDim2.fromOffset(x, 5.5),
-            BorderSizePixel = 0,
-            Parent = mark,
-        })
-        themed(stem, "BackgroundColor3", "AccentGlow")
-    end
-    local cross = new("Frame", {
-        Size = UDim2.fromOffset(8, 2),
-        Position = UDim2.fromOffset(7, 10),
-        BorderSizePixel = 0,
-        Parent = mark,
-    })
-    themed(cross, "BackgroundColor3", "AccentGlow")
+    themed(brandScript, "TextColor3", "Text")
 
     if not isMobile then
-        local brandName = textLabel(brand, "HOLLOWOODZ", "Text",
-            UDim2.new(1, -48, 0, 15), UDim2.fromOffset(44, 14), 12, Library.FontBold)
-        local brandSub = textLabel(brand, "UI STUDIO  ·  " .. tostring(self.Version), "TextMuted",
-            UDim2.new(1, -48, 0, 10), UDim2.fromOffset(44, 32), 8, Library.FontMedium)
+        local brandUnderline = new("Frame", {
+            Size = UDim2.fromOffset(44, 2),
+            Position = UDim2.fromOffset(16, 40),
+            BackgroundTransparency = 0.05,
+            BorderSizePixel = 0,
+            Parent = brand,
+        })
+        themed(brandUnderline, "BackgroundColor3", "Accent")
+        local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
+            UDim2.fromOffset(42, 10), UDim2.new(1, -52, 0, 36), 8, Library.FontMedium)
+        brandVer.TextXAlignment = Enum.TextXAlignment.Right
     end
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
