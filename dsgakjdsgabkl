@@ -1998,10 +1998,12 @@ end
 
 --------------------------------------------------------------------
 --------------------------------------------------------------------
--- 15. Ribbon waves (smooth continuous bands — matches reference art)
 --------------------------------------------------------------------
--- Segment chains always read as beads. These are large soft gradient
--- shapes that drift and breathe, so the ribbons look continuous.
+--------------------------------------------------------------------
+-- 15. Ribbon waves — full-panel continuous flow
+--------------------------------------------------------------------
+-- Capsule path + perpendicular soft gradient on every segment so seams
+-- disappear. Covers the whole panel, stays readable, animates smoothly.
 local function buildWaves(outer)
     local layer = new("Frame", {
         Name = "Waves",
@@ -2013,124 +2015,109 @@ local function buildWaves(outer)
         Parent = outer,
     })
 
-    -- Each band is a wide soft ellipse-like frame with a purple gradient.
-    -- Stacked + rotated, they form the flowing reference motif.
-    local bands = {
+    local SEG = 110
+    -- Each ribbon: path params + stacked stroke widths (halo / body / core)
+    local ribbons = {
         {
-            size = UDim2.fromScale(1.35, 0.55),
-            pos  = UDim2.new(0.15, 0, 0.55, 0),
-            rot  = -18,
-            color = "Accent",
-            transp = 0.82,
-            speed = 0.12,
-            amp = 10,
-            phase = 0.0,
+            phase = 0.0, speed = 0.38,
+            amp = 0.10, base = 0.42, lift = 0.08, start = -0.02,
+            dim = 1.00,
+            layers = {
+                { thick = 38, t = 0.93, key = "Accent" },
+                { thick = 16, t = 0.86, key = "Accent" },
+                { thick = 5,  t = 0.72, key = "AccentGlow" },
+            },
         },
         {
-            size = UDim2.fromScale(1.20, 0.42),
-            pos  = UDim2.new(0.25, 0, 0.62, 0),
-            rot  = -12,
-            color = "AccentGlow",
-            transp = 0.70,
-            speed = 0.18,
-            amp = 14,
-            phase = 1.4,
+            phase = 2.15, speed = 0.48,
+            amp = 0.09, base = 0.58, lift = 0.12, start = 0.00,
+            dim = 0.85,
+            layers = {
+                { thick = 32, t = 0.94, key = "Accent" },
+                { thick = 14, t = 0.88, key = "Accent" },
+                { thick = 4,  t = 0.74, key = "AccentGlow" },
+            },
         },
         {
-            size = UDim2.fromScale(1.10, 0.34),
-            pos  = UDim2.new(0.35, 0, 0.70, 0),
-            rot  = -8,
-            color = "Accent",
-            transp = 0.78,
-            speed = 0.15,
-            amp = 8,
-            phase = 2.6,
+            phase = 4.1, speed = 0.30,
+            amp = 0.07, base = 0.72, lift = 0.16, start = 0.05,
+            dim = 0.70,
+            layers = {
+                { thick = 28, t = 0.95, key = "Accent" },
+                { thick = 11, t = 0.89, key = "AccentGlow" },
+                { thick = 3,  t = 0.78, key = "AccentGlow" },
+            },
         },
         {
-            size = UDim2.fromScale(0.95, 0.28),
-            pos  = UDim2.new(0.45, 0, 0.78, 0),
-            rot  = -22,
-            color = "AccentGlow",
-            transp = 0.62,
-            speed = 0.22,
-            amp = 12,
-            phase = 0.8,
-        },
-        {
-            -- bright core sweep (right side glow in reference)
-            size = UDim2.fromScale(0.70, 0.22),
-            pos  = UDim2.new(0.55, 0, 0.72, 0),
-            rot  = -15,
-            color = "AccentGlow",
-            transp = 0.45,
-            speed = 0.20,
-            amp = 16,
-            phase = 3.2,
+            phase = 1.1, speed = 0.55,
+            amp = 0.08, base = 0.30, lift = -0.04, start = -0.05,
+            dim = 0.55,
+            layers = {
+                { thick = 24, t = 0.95, key = "Accent" },
+                { thick = 8,  t = 0.90, key = "AccentGlow" },
+            },
         },
     }
 
-    local items = {}
-    for _, spec in ipairs(bands) do
-        local f = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = spec.size,
-            Position = spec.pos,
-            Rotation = spec.rot,
-            BorderSizePixel = 0,
-            BackgroundTransparency = spec.transp,
-            Parent = layer,
-        })
-        themed(f, "BackgroundColor3", spec.color)
-        -- Fully round so the band reads as a soft ribbon, not a box
-        corner(f, 999)
+    -- Soft falloff across the stroke width (kills the bead look)
+    local softEdge = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.22, 0.25),
+        NumberSequenceKeypoint.new(0.50, 0),
+        NumberSequenceKeypoint.new(0.78, 0.25),
+        NumberSequenceKeypoint.new(1, 1),
+    })
 
-        -- Soft falloff on both ends + across the band
-        new("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.18, 0.35),
-                NumberSequenceKeypoint.new(0.50, 0.05),
-                NumberSequenceKeypoint.new(0.82, 0.35),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-            Rotation = 0,
-            Parent = f,
-        })
+    for _, rb in ipairs(ribbons) do
+        rb.frames = {}
+        for li, L in ipairs(rb.layers) do
+            rb.frames[li] = {}
+            for i = 1, SEG do
+                local f = new("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    BorderSizePixel = 0,
+                    Parent = layer,
+                })
+                themed(f, "BackgroundColor3", L.key)
+                corner(f, math.floor(L.thick / 2 + 0.5))
 
-        table.insert(items, { frame = f, spec = spec, basePos = spec.pos, baseRot = spec.rot })
+                -- Perpendicular soft edge
+                new("UIGradient", {
+                    Transparency = softEdge,
+                    Rotation = 90,
+                    Parent = f,
+                })
+
+                -- Fade along the ribbon (left quieter, right stronger)
+                local tt = (i - 1) / (SEG - 1)
+                local along = 0.15 + 0.85 * tt
+                local baseT = 1 - (1 - L.t) * rb.dim * along
+                f.BackgroundTransparency = math.clamp(baseT, 0.55, 0.97)
+
+                rb.frames[li][i] = f
+            end
+        end
     end
 
-    -- Secondary softer underlay for depth (darker, slower)
-    for i = 1, 2 do
-        local f = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromScale(1.4 - i * 0.1, 0.5 - i * 0.08),
-            Position = UDim2.new(0.2 + i * 0.1, 0, 0.60 + i * 0.08, 0),
-            Rotation = -20 + i * 6,
-            BorderSizePixel = 0,
-            BackgroundTransparency = 0.90,
-            Parent = layer,
-        })
-        themed(f, "BackgroundColor3", "Accent")
-        corner(f, 999)
-        new("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.3, 0.4),
-                NumberSequenceKeypoint.new(0.7, 0.4),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-            Parent = f,
-        })
-        table.insert(items, {
-            frame = f,
-            spec = { speed = 0.08 + i * 0.03, amp = 6 + i * 2, phase = i * 2.0, rot = -20 + i * 6 },
-            basePos = f.Position,
-            baseRot = f.Rotation,
-        })
+    local function point(rb, t, W, H, time)
+        -- Full-panel path: x spans width, y sweeps mid-panel with smooth sine
+        local x = W * (rb.start + (1.08 - rb.start) * t)
+        local w1 = math.sin(t * math.pi * 1.6 + rb.phase + time * rb.speed)
+        local w2 = 0.35 * math.sin(t * math.pi * 0.7 - time * rb.speed * 0.65 + rb.phase * 0.5)
+        local y = H * (rb.base + rb.lift * t + rb.amp * (w1 + w2))
+        return Vector2.new(x, y)
     end
 
-    local startTime = os.clock()
+    local function place(frame, a, b, thickness)
+        local dx, dy = b.X - a.X, b.Y - a.Y
+        local len = math.sqrt(dx * dx + dy * dy)
+        -- Overlap so capsules merge into one continuous ribbon
+        frame.Size = UDim2.fromOffset(math.max(len + thickness * 1.05, thickness + 2), thickness)
+        frame.Position = UDim2.fromOffset((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5)
+        frame.Rotation = math.deg(math.atan2(dy, dx))
+    end
+
+    local t0 = os.clock()
     local conn
     conn = RunService.RenderStepped:Connect(function()
         if Library.Unloaded or not layer.Parent then
@@ -2139,26 +2126,23 @@ local function buildWaves(outer)
         end
         if not outer.Visible or not Library.WavesEnabled then return end
 
-        local time = os.clock() - startTime
-        for _, item in ipairs(items) do
-            local sp = item.spec
-            local speed = sp.speed or 0.15
-            local amp = sp.amp or 10
-            local phase = sp.phase or 0
-            local base = item.basePos
-            local wobbleY = math.sin(time * speed * math.pi * 2 + phase) * amp
-            local wobbleX = math.cos(time * speed * 0.7 * math.pi * 2 + phase * 0.6) * (amp * 0.35)
-            local rotSwing = math.sin(time * speed * 0.5 * math.pi * 2 + phase) * 3
+        local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
+        if W <= 0 or H <= 0 then return end
+        local time = os.clock() - t0
 
-            item.frame.Position = UDim2.new(
-                base.X.Scale, base.X.Offset + wobbleX,
-                base.Y.Scale, base.Y.Offset + wobbleY
-            )
-            item.frame.Rotation = (item.baseRot or 0) + rotSwing
+        for _, rb in ipairs(ribbons) do
+            local pts = table.create(SEG + 1)
+            for i = 0, SEG do
+                pts[i] = point(rb, i / SEG, W, H, time)
+            end
+            for li, L in ipairs(rb.layers) do
+                for i = 1, SEG do
+                    place(rb.frames[li][i], pts[i - 1], pts[i], L.thick)
+                end
+            end
         end
     end)
     table.insert(Library._connections, conn)
-
     return layer
 end
 
