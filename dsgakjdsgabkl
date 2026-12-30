@@ -2484,14 +2484,7 @@ function Library:CreateWindow(config)
         ZIndex = 2,
         Parent = sidebar,
     })
-    -- Full-height accent spine and hairline divider
-    local brandSpine = new("Frame", {
-        Size = UDim2.fromOffset(2, 60),
-        BackgroundTransparency = 0.18,
-        BorderSizePixel = 0,
-        Parent = brand,
-    })
-    themed(brandSpine, "BackgroundColor3", "Accent")
+    -- Plain neutral divider (no decorative accent lines)
     local brandRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
         Position = UDim2.fromOffset(12, 59),
@@ -2500,40 +2493,24 @@ function Library:CreateWindow(config)
         Parent = brand,
     })
     themed(brandRule, "BackgroundColor3", "Border")
-    local brandRuleAccent = new("Frame", {
-        Size = UDim2.fromOffset(44, 1),
-        Position = UDim2.fromOffset(12, 59),
-        BackgroundTransparency = 0.12,
-        BorderSizePixel = 0,
-        Parent = brand,
-    })
-    themed(brandRuleAccent, "BackgroundColor3", "Accent")
 
-    -- Script wordmark as the centrepiece, with a short rule and build tag
-    local brandScript = new("TextLabel", {
+    -- Serif wordmark (rendered glyphs, no script Unicode fallback boxes)
+    local brandName = new("TextLabel", {
         BackgroundTransparency = 1,
-        Size = isMobile and UDim2.new(1, -4, 0, 22) or UDim2.new(1, -28, 0, 26),
-        Position = isMobile and UDim2.fromOffset(2, 16) or UDim2.fromOffset(16, 11),
-        Font = Library.FontBold,
+        Size = isMobile and UDim2.new(1, -4, 0, 24) or UDim2.new(1, -56, 0, 28),
+        Position = isMobile and UDim2.fromOffset(2, 16) or UDim2.fromOffset(14, 15),
+        Font = Enum.Font.Antique or Library.FontBold,
         TextSize = isMobile and 11 or 17,
         TextXAlignment = isMobile and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Center,
-        Text = "𝓗𝓸𝓵𝓵𝓸𝔀𝓸𝓸𝓭𝔃",
+        Text = "Hollowoodz",
         Parent = brand,
     })
-    themed(brandScript, "TextColor3", "Text")
+    themed(brandName, "TextColor3", "Text")
 
     if not isMobile then
-        local brandUnderline = new("Frame", {
-            Size = UDim2.fromOffset(44, 2),
-            Position = UDim2.fromOffset(16, 40),
-            BackgroundTransparency = 0.05,
-            BorderSizePixel = 0,
-            Parent = brand,
-        })
-        themed(brandUnderline, "BackgroundColor3", "Accent")
         local brandVer = textLabel(brand, "v" .. tostring(self.Version), "TextMuted",
-            UDim2.fromOffset(42, 10), UDim2.new(1, -52, 0, 36), 8, Library.FontMedium)
+            UDim2.fromOffset(34, 10), UDim2.new(1, -44, 0, 24), 8, Library.FontMedium)
         brandVer.TextXAlignment = Enum.TextXAlignment.Right
     end
 
