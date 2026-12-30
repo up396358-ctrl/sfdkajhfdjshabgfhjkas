@@ -1,31 +1,49 @@
 --[[
-    Seraph UI Library v8
-    Linoria-compatible API. Dashboard layout: sidebar with a sliding tab pill,
-    a titled top bar, two-column cards with collapsible headers, and flowing
-    accent ribbons in the background (the reference design's wave motif).
+    Seraph UI Library v9
+    ======================================================================
+    A dashboard-style UI library with a Linoria-compatible API.
 
-    v8 changes
-      - Background: the circular glow is gone. Flowing ribbon waves are drawn
-        from segments and animated every frame.
-      - Top bar shows the active tab name and a subtitle, with a fade on change.
-      - "MENU" section label in the sidebar, tighter spacing, clearer hierarchy.
-      - Toggles stretch as the knob moves. Buttons flash a shimmer on click.
-      - Notifications show a progress bar for their remaining time.
-      - Dropdowns, sliders, keybinds, and color pickers from v7 are kept.
+    Layout
+        Sidebar with a sliding tab pill, a MENU label and a status footer.
+        Top bar with the active tab's title and subtitle.
+        Two scrolling columns per tab, filled with collapsible cards.
+        Flowing ribbon waves in the background (the reference motif).
 
-    Icons are drawn from frames, so no glyphs or asset IDs are needed.
+    Controls
+        Label, Divider, Button (optionally risky), Toggle, Slider,
+        Dropdown (single or multi, searchable), Input (text or numeric),
+        ColorPicker (SV square + hue strip), KeyPicker (Toggle / Hold / Always).
+        Any control can depend on a toggle with Depends = { toggle, value }.
 
-    Usage:
+    Extras
+        Notifications with progress bars, a keybind list panel, a watermark
+        with FPS, config save / load / delete, and theme presets.
+
+    Everything is drawn with frames, so no glyphs or asset IDs are needed.
+
+    Quick start
         local Library = loadstring(game:HttpGet("YOUR_URL"))()
-        local Window = Library:CreateWindow({ Status = "ready" })
+        local Window = Library:CreateWindow({
+            Title = "Seraph", Status = "ready", Width = 860, Height = 580,
+        })
         local Rage = Window:AddTab("Rage", "crosshair", "Aim assistance")
-        local Aim = Rage:AddLeftGroupbox("Aimbot", "crosshair")
-        Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
+        local Aim  = Rage:AddLeftGroupbox("Aimbot", "crosshair")
+
+        local Enabled = Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
+        Aim:AddSlider("FOV", { Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" })
+        Aim:AddDropdown("Mode", { Text = "Mode", Values = { "Single", "Multishot" }, Default = 2 })
+        Aim:AddKeyPicker("AimKey", { Text = "Aim key", Default = "E", Mode = "Hold",
+            Callback = function(held) print("aim", held) end })
+        Aim:AddToggle("Silent", { Text = "Silent aim", Depends = { Enabled, true } })
+
         Library:BuildConfigSection(Window:AddTab("Settings", "sliders", "Save and load"))
+        Library:ShowKeybindList(true)
+        Library:SetWatermark("Seraph  |  {fps} fps")
+        Library:Notify("Loaded", 3, "success")
 ]]
 
 --------------------------------------------------------------------
--- Services
+-- 1. Services and environment
 --------------------------------------------------------------------
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
@@ -36,16 +54,29 @@ local HttpService      = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 
+-- Executor capabilities, checked once so every feature degrades cleanly
+local Env = {
+    CanWriteFiles = type(writefile) == "function",
+    CanReadFiles  = type(readfile) == "function" and type(isfile) == "function",
+    CanMakeFolder = type(makefolder) == "function",
+    CanListFiles  = type(listfiles) == "function",
+    CanDeleteFile = type(delfile) == "function",
+    HasGetHui     = type(gethui) == "function",
+    HasProtect    = type(syn) == "table" and type(syn.protect_gui) == "function",
+}
+
 --------------------------------------------------------------------
--- Library state
+-- 2. Library state
 --------------------------------------------------------------------
 local Library = {
-    Version       = "8.0.0",
+    Version       = "9.0.0",
     Unloaded      = false,
     Open          = true,
+    Env           = Env,
     IsMobile      = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled,
     ToggleKeybind = Enum.KeyCode.RightShift,
     ConfigFolder  = "SeraphConfigs",
+    WavesEnabled  = true,
     Font          = Enum.Font.BuilderSans,
     FontMedium    = Enum.Font.BuilderSansMedium,
     FontBold      = Enum.Font.BuilderSansBold,
@@ -54,18 +85,24 @@ local Library = {
     Options       = {},
     Keybinds      = {},
     Window        = nil,
+    Tabs          = {},
+
     _connections  = {},
     _windows      = {},
     _unloadHooks  = {},
     _registry     = setmetatable({}, { __mode = "k" }), -- [instance] = { [prop] = themeKey }
-    _popup        = nil,  -- { frame, anchor, close } for the one open popup
-    _drag         = nil,  -- function(input) while a drag is active
-    _dragEnd      = nil,  -- function() called when the pointer is released
-    _listener     = nil,  -- function(input) waiting for a keybind press
+    _popup        = nil,   -- { frame, anchor, close } for the one open popup
+    _drag         = nil,   -- function(input) while a drag is active
+    _dragEnd      = nil,   -- function() called when the pointer is released
+    _listener     = nil,   -- function(input) waiting for a keybind press
     _overlay      = nil,
     _notifyGui    = nil,
+    _notifyHolder = nil,
     _tip          = nil,
     _watermark    = nil,
+    _keyList      = nil,
+    _keyListRows  = {},
+    _status       = nil,
 }
 
 if getgenv then
@@ -74,7 +111,7 @@ if getgenv then
 end
 
 --------------------------------------------------------------------
--- Theme and tokens
+-- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
     Background  = Color3.fromRGB(10, 10, 15),
@@ -101,9 +138,19 @@ local Theme = {
 }
 Library.Theme = Theme
 
+-- Named accent presets for Library:SetPreset()
+local Presets = {
+    Violet = Color3.fromRGB(139, 92, 255),
+    Blue   = Color3.fromRGB(80, 140, 255),
+    Cyan   = Color3.fromRGB(60, 200, 220),
+    Green  = Color3.fromRGB(70, 210, 120),
+    Amber  = Color3.fromRGB(255, 176, 64),
+    Rose   = Color3.fromRGB(255, 96, 146),
+}
+
 local Radius = { Window = 16, Card = 14, Control = 8, Tab = 10, Tiny = 6, Popup = 10 }
 
--- Space between a card and the scrollbar, so the bar gets its own lane
+-- Space between a card and the column scrollbar
 local GUTTER = 14
 
 local Anim = {
@@ -111,19 +158,22 @@ local Anim = {
     Smooth = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     Slow   = TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     Spring = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    Pop    = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    Pop    = TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    Linear = TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
 }
 
-local defaultTabIcons = {
+local DefaultTabIcons = {
     Main = "diamond", Rage = "crosshair", Aimbot = "crosshair", Combat = "crosshair",
     Visuals = "eye", Players = "people", Player = "people",
     Misc = "sliders", Settings = "sliders", Teleports = "chevron", Vehicle = "dot",
 }
 
 --------------------------------------------------------------------
--- Core helpers
+-- 4. Utilities
 --------------------------------------------------------------------
-local function new(class, props)
+local Util = {}
+
+function Util.new(class, props)
     local inst = Instance.new(class)
     local parent
     for k, v in pairs(props or {}) do
@@ -138,8 +188,9 @@ local function new(class, props)
     end
     return inst
 end
+local new = Util.new
 
-local function lerpColor(a, b, t)
+function Util.lerpColor(a, b, t)
     return Color3.new(
         a.R + (b.R - a.R) * t,
         a.G + (b.G - a.G) * t,
@@ -147,8 +198,21 @@ local function lerpColor(a, b, t)
     )
 end
 
+function Util.round(n, places)
+    local m = 10 ^ (places or 0)
+    return math.floor(n * m + 0.5) / m
+end
+
+function Util.format(v, rounding, suffix)
+    suffix = suffix or ""
+    if rounding and rounding > 0 then
+        return string.format("%." .. rounding .. "f", v) .. suffix
+    end
+    return tostring(math.floor(v + 0.5)) .. suffix
+end
+
 -- info: TweenInfo, a duration in seconds, or nil (Smooth)
-local function tween(obj, props, info)
+function Util.tween(obj, props, info)
     if typeof(info) == "number" then
         info = TweenInfo.new(info, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
     end
@@ -156,9 +220,10 @@ local function tween(obj, props, info)
     t:Play()
     return t
 end
+local tween = Util.tween
 
--- Sets a property to a theme color and remembers the key for live recoloring.
-local function themed(obj, prop, key)
+-- Sets a property to a theme color and remembers the key for live recoloring
+function Util.themed(obj, prop, key)
     local entry = Library._registry[obj]
     if not entry then
         entry = {}
@@ -168,8 +233,9 @@ local function themed(obj, prop, key)
     obj[prop] = Theme[key]
     return obj
 end
+local themed = Util.themed
 
-local function themedTween(obj, prop, key, info)
+function Util.themedTween(obj, prop, key, info)
     local entry = Library._registry[obj]
     if not entry then
         entry = {}
@@ -178,15 +244,17 @@ local function themedTween(obj, prop, key, info)
     entry[prop] = key
     return tween(obj, { [prop] = Theme[key] }, info)
 end
+local themedTween = Util.themedTween
 
-local function corner(parent, radius)
+function Util.corner(parent, radius)
     return new("UICorner", {
         CornerRadius = UDim.new(0, radius or Radius.Control),
         Parent = parent,
     })
 end
+local corner = Util.corner
 
-local function stroke(parent, key, thickness, transparency)
+function Util.stroke(parent, key, thickness, transparency)
     local s = new("UIStroke", {
         Thickness = thickness or 1,
         Transparency = transparency or 0.4,
@@ -196,8 +264,9 @@ local function stroke(parent, key, thickness, transparency)
     themed(s, "Color", key or "Border")
     return s
 end
+local stroke = Util.stroke
 
-local function pad(parent, l, t, r, b)
+function Util.pad(parent, l, t, r, b)
     return new("UIPadding", {
         PaddingLeft   = UDim.new(0, l or 0),
         PaddingTop    = UDim.new(0, t or 0),
@@ -206,8 +275,9 @@ local function pad(parent, l, t, r, b)
         Parent        = parent,
     })
 end
+local pad = Util.pad
 
-local function vlist(parent, gap)
+function Util.vlist(parent, gap)
     return new("UIListLayout", {
         Padding       = UDim.new(0, gap or 8),
         SortOrder     = Enum.SortOrder.LayoutOrder,
@@ -215,33 +285,39 @@ local function vlist(parent, gap)
         Parent        = parent,
     })
 end
+local vlist = Util.vlist
 
-local function isPointer(input)
+function Util.isPointer(input)
     return input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch
 end
+local isPointer = Util.isPointer
 
-local function isMove(input)
+function Util.isMove(input)
     return input.UserInputType == Enum.UserInputType.MouseMovement
         or input.UserInputType == Enum.UserInputType.Touch
 end
+local isMove = Util.isMove
 
-local function pointIn(obj, p)
+function Util.pointIn(obj, p)
     local ap, as = obj.AbsolutePosition, obj.AbsoluteSize
     return p.X >= ap.X and p.X <= ap.X + as.X and p.Y >= ap.Y and p.Y <= ap.Y + as.Y
 end
+local pointIn = Util.pointIn
 
-local function viewport()
+function Util.viewport()
     local cam = workspace.CurrentCamera
     return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
+local viewport = Util.viewport
 
-local function protect(gui)
-    if syn and syn.protect_gui then
+-- Puts a ScreenGui in the safest location the executor offers
+function Util.protect(gui)
+    if Env.HasProtect then
         pcall(syn.protect_gui, gui)
     end
     local placed = false
-    if gethui then
+    if Env.HasGetHui then
         placed = pcall(function() gui.Parent = gethui() end)
     end
     if not placed or gui.Parent == nil then
@@ -251,20 +327,26 @@ local function protect(gui)
     end
     return gui
 end
+local protect = Util.protect
 
+function Util.screenGui(name, order)
+    return protect(new("ScreenGui", {
+        Name = name,
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        DisplayOrder = order or 200,
+    }))
+end
+local screenGui = Util.screenGui
+
+-- Shared overlay for popups and tooltips so windows never clip them
 local function overlay()
     if Library._overlay and Library._overlay.Parent then
         return Library._overlay
     end
-    local g = protect(new("ScreenGui", {
-        Name = "SeraphOverlay",
-        ResetOnSpawn = false,
-        IgnoreGuiInset = true,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        DisplayOrder = 500,
-    }))
-    Library._overlay = g
-    return g
+    Library._overlay = screenGui("SeraphOverlay", 500)
+    return Library._overlay
 end
 
 local function connect(signal, fn)
@@ -273,7 +355,8 @@ local function connect(signal, fn)
     return c
 end
 
-local function drag(handle, target, lockedFn)
+-- Makes `target` draggable by `handle`
+local function makeDraggable(handle, target, lockedFn)
     handle.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
         if lockedFn and lockedFn() then return end
@@ -290,15 +373,15 @@ local function drag(handle, target, lockedFn)
     end)
 end
 
+-- Squashes a UIScale when pressed, springs it back when released
 local function press(scaleObj, down)
     tween(scaleObj, { Scale = down and 0.96 or 1 }, down and Anim.Quick or Anim.Spring)
 end
 
--- Sweeps a soft white highlight across a button once
+-- A soft white highlight sweeps across a button once
 local function shimmer(button)
     local band = new("Frame", {
         Name = "Shimmer",
-        AnchorPoint = Vector2.new(0, 0),
         Position = UDim2.new(-0.6, 0, 0, 0),
         Size = UDim2.new(0.6, 0, 1, 0),
         BackgroundColor3 = Color3.new(1, 1, 1),
@@ -315,14 +398,15 @@ local function shimmer(button)
         }),
         Parent = band,
     })
-    local t = tween(band, { Position = UDim2.new(1.1, 0, 0, 0) }, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+    local t = tween(band, { Position = UDim2.new(1.1, 0, 0, 0) },
+        TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
     t.Completed:Connect(function()
-        band:Destroy()
+        if band.Parent then band:Destroy() end
     end)
 end
 
 --------------------------------------------------------------------
--- Global input dispatch
+-- 5. Global input dispatch
 --------------------------------------------------------------------
 connect(UserInputService.InputChanged, function(input)
     local fn = Library._drag
@@ -349,6 +433,7 @@ end)
 connect(UserInputService.InputBegan, function(input, gp)
     if Library.Unloaded then return end
 
+    -- Clicking outside the open popup closes it
     if isPointer(input) and Library._popup then
         local popup = Library._popup
         if not pointIn(popup.frame, input.Position) and not pointIn(popup.anchor, input.Position) then
@@ -358,6 +443,7 @@ connect(UserInputService.InputBegan, function(input, gp)
 
     if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 
+    -- A keybind picker is waiting for a key
     if Library._listener then
         local fn = Library._listener
         Library._listener = nil
@@ -390,9 +476,12 @@ connect(UserInputService.InputBegan, function(input, gp)
 end)
 
 --------------------------------------------------------------------
--- Icons (drawn from frames)
+-- 6. Icons (drawn from frames)
 --------------------------------------------------------------------
-local function icon(parent, kind, size, key)
+local Icons = {}
+
+-- Builds an icon inside `parent`. `key` is a theme key for its color.
+function Icons.draw(parent, kind, size, key)
     key = key or "TextDim"
     size = size or 16
 
@@ -462,6 +551,12 @@ local function icon(parent, kind, size, key)
     elseif kind == "check" then
         fill(size * 0.42, 1.8, -size * 0.14, size * 0.1, 45)
         fill(size * 0.74, 1.8, size * 0.1, -size * 0.04, -48)
+    elseif kind == "bolt" then
+        fill(size * 0.3, size * 0.9, -size * 0.08, 0, 20)
+        fill(size * 0.3, size * 0.9, size * 0.08, 0, 20)
+    elseif kind == "bell" then
+        outline(size * 0.6, size * 0.6, 0, -size * 0.05, size, 1.5)
+        fill(size * 0.6, 1.5, 0, size * 0.22)
     else
         fill(size * 0.5, size * 0.5, 0, 0, 0, size)
     end
@@ -469,7 +564,8 @@ local function icon(parent, kind, size, key)
     return holder
 end
 
-local function retint(holder, key)
+-- Recolors an icon built by Icons.draw
+function Icons.retint(holder, key)
     for _, d in ipairs(holder:GetDescendants()) do
         if d:IsA("UIStroke") then
             themed(d, "Color", key)
@@ -479,8 +575,11 @@ local function retint(holder, key)
     end
 end
 
+local icon = Icons.draw
+local retint = Icons.retint
+
 --------------------------------------------------------------------
--- Tooltips
+-- 7. Tooltips
 --------------------------------------------------------------------
 local function getTip()
     local t = Library._tip
@@ -505,7 +604,7 @@ local function getTip()
     return t
 end
 
-local function tip(obj, text)
+local function attachTooltip(obj, text)
     if not text or text == "" then return end
     obj.MouseEnter:Connect(function()
         local t = getTip()
@@ -524,17 +623,24 @@ local function tip(obj, text)
 end
 
 --------------------------------------------------------------------
--- Value objects (Toggles / Options)
+-- 8. Value objects (Toggles / Options)
 --------------------------------------------------------------------
 local ValueMT = {}
 ValueMT.__index = ValueMT
 
+-- Adds a listener that runs whenever the value changes
 function ValueMT:OnChanged(fn)
     if type(fn) == "function" then
         table.insert(self._listeners, fn)
     end
+    return self
 end
 
+function ValueMT:Get()
+    return self.Value
+end
+
+-- Sets the value. silent = true skips listeners and callbacks.
 function ValueMT:SetValue(v, silent)
     self.Value = v
     Library.Flags[self.Idx] = v
@@ -544,8 +650,10 @@ function ValueMT:SetValue(v, silent)
             Library:_safe(fn, v)
         end
     end
+    return self
 end
 
+-- Creates a value object and registers it under its idx
 local function newValue(kind, idx, default, callback)
     local obj = setmetatable({
         Type       = kind,
@@ -566,7 +674,7 @@ local function newValue(kind, idx, default, callback)
 end
 
 --------------------------------------------------------------------
--- Layout building blocks
+-- 9. Layout building blocks
 --------------------------------------------------------------------
 local function textLabel(parent, text, key, size, pos, textSize, font)
     local l = new("TextLabel", {
@@ -584,7 +692,8 @@ local function textLabel(parent, text, key, size, pos, textSize, font)
     return l
 end
 
-local function column(page, side)
+-- One scrolling column. The scrollbar lives in the right gutter.
+local function makeColumn(page, side)
     local sc = new("ScrollingFrame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -607,6 +716,7 @@ end
 local Group = {}
 Group.__index = Group
 
+-- Adds a row to a groupbox body and returns it
 local function newRow(group, height, clickable)
     group._n = group._n + 1
     local props = {
@@ -623,6 +733,25 @@ local function newRow(group, height, clickable)
     return new("Frame", props)
 end
 
+-- Hides `row` unless the depended-on toggle matches Depends[2]
+local function bindDependency(row, opts)
+    local dep = opts and opts.Depends
+    if not dep then return end
+    local source, want = dep[1], dep[2]
+    local function update(v)
+        local show
+        if want == nil then
+            show = v and true or false
+        else
+            show = v == want
+        end
+        row.Visible = show
+    end
+    update(source.Value)
+    source:OnChanged(update)
+end
+
+-- Creates a card with a header, divider and body
 local function makeGroup(col, title, iconName, tab)
     local card = new("Frame", {
         BorderSizePixel = 0,
@@ -697,31 +826,34 @@ local function makeGroup(col, title, iconName, tab)
         themedTween(cardStroke, "Color", "Border", Anim.Quick)
     end)
 
-    return setmetatable({ Card = card, Body = body, _n = 0 }, Group)
+    return setmetatable({ Card = card, Body = body, _n = 0, Title = title }, Group)
 end
 
 --------------------------------------------------------------------
--- Groupbox controls
+-- 10. Groupbox controls
 --------------------------------------------------------------------
 function Group:SetVisible(v)
     self.Card.Visible = v and true or false
 end
 
-function Group:AddLabel(text, wrap)
+function Group:AddLabel(text, opts)
+    opts = opts or {}
+    local wrap = opts.Wrap == true
     local r = newRow(self, wrap and 0 or 18)
     if wrap then
         r.AutomaticSize = Enum.AutomaticSize.Y
     end
-    local l = textLabel(r, text, "TextDim", wrap and UDim2.new(1, 0, 0, 0) or UDim2.new(1, 0, 1, 0), nil, 13)
-    l.TextWrapped = wrap == true
+    local l = textLabel(r, text, opts.Color or "TextDim", wrap and UDim2.new(1, 0, 0, 0) or UDim2.new(1, 0, 1, 0), nil, 13)
+    l.TextWrapped = wrap
     if wrap then
         l.AutomaticSize = Enum.AutomaticSize.Y
         l.TextYAlignment = Enum.TextYAlignment.Top
     end
-    return self
+    bindDependency(r, opts)
+    return l
 end
 
-function Group:AddDivider()
+function Group:AddDivider(opts)
     local r = newRow(self, 1)
     local line = new("Frame", {
         BackgroundTransparency = 0.5,
@@ -730,15 +862,19 @@ function Group:AddDivider()
         Parent = r,
     })
     themed(line, "BackgroundColor3", "Border")
+    bindDependency(r, opts)
     return self
 end
 
+-- opts: Text, Func, Tooltip, Risky (red styling), Depends
 function Group:AddButton(opts)
     if type(opts) == "string" then opts = { Text = opts } end
     opts = opts or {}
 
     local r = newRow(self, 38)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
+
+    local accentKey = opts.Risky and "Risk" or "Accent"
 
     local b = new("TextButton", {
         Size = UDim2.fromScale(1, 1),
@@ -751,14 +887,14 @@ function Group:AddButton(opts)
         Parent = r,
     })
     themed(b, "BackgroundColor3", "Field")
-    themed(b, "TextColor3", "Text")
+    themed(b, "TextColor3", opts.Risky and "Risk" or "Text")
     corner(b, Radius.Control)
     local s = stroke(b, "FieldBorder", 1, 0.3)
     local sc = new("UIScale", { Parent = b })
 
     b.MouseEnter:Connect(function()
         themedTween(b, "BackgroundColor3", "AccentSoft", Anim.Quick)
-        themedTween(s, "Color", "Accent", Anim.Quick)
+        themedTween(s, "Color", accentKey, Anim.Quick)
         tween(s, { Transparency = 0.2 }, Anim.Quick)
     end)
     b.MouseLeave:Connect(function()
@@ -771,7 +907,7 @@ function Group:AddButton(opts)
     b.MouseButton1Up:Connect(function() press(sc, false) end)
     b.MouseButton1Click:Connect(function()
         shimmer(b)
-        themedTween(b, "BackgroundColor3", "Accent", Anim.Quick)
+        themedTween(b, "BackgroundColor3", accentKey, Anim.Quick)
         task.delay(0.14, function()
             if b.Parent then
                 themedTween(b, "BackgroundColor3", "AccentSoft", Anim.Slow)
@@ -781,12 +917,14 @@ function Group:AddButton(opts)
         if cb then Library:_safe(cb) end
     end)
 
+    bindDependency(r, opts)
     return {
         Button = b,
         SetText = function(_, t) b.Text = tostring(t) end,
     }
 end
 
+-- opts: Text, Default, Callback, Tooltip, Depends
 function Group:AddToggle(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -795,10 +933,9 @@ function Group:AddToggle(idx, opts)
     idx = idx or opts.Text or ("Toggle_" .. tostring(math.random(1000000)))
 
     local obj = newValue("Toggle", idx, opts.Default and true or false, opts.Callback)
-    obj.Type = "Toggle"
 
     local r = newRow(self, 26, true)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
     local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -60, 1, 0))
 
     local track = new("Frame", {
@@ -821,7 +958,6 @@ function Group:AddToggle(idx, opts)
         if animate then
             themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Smooth)
             themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Smooth)
-            -- Knob stretches toward its destination, then settles back
             tween(knob, { Position = pos, Size = UDim2.fromOffset(24, 18) }, Anim.Quick)
             task.delay(0.1, function()
                 if knob.Parent then
@@ -848,9 +984,11 @@ function Group:AddToggle(idx, opts)
         obj:SetValue(not obj.Value)
     end)
 
+    bindDependency(r, opts)
     return obj
 end
 
+-- opts: Text, Min, Max, Default, Rounding, Suffix, Callback, Tooltip, Depends
 function Group:AddSlider(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -866,10 +1004,9 @@ function Group:AddSlider(idx, opts)
     local span = math.max(maxV - minV, 1e-6)
 
     local obj = newValue("Option", idx, default, opts.Callback)
-    obj.Type = "Slider"
 
     local r = newRow(self, 46)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
     textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -80, 0, 22))
 
     local chip = new("TextLabel", {
@@ -894,10 +1031,7 @@ function Group:AddSlider(idx, opts)
     themed(track, "BackgroundColor3", "SliderTrack")
     corner(track, 3)
 
-    local fill = new("Frame", {
-        BorderSizePixel = 0,
-        Parent = track,
-    })
+    local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
     themed(fill, "BackgroundColor3", "Accent")
     corner(fill, 3)
     new("UIGradient", {
@@ -939,13 +1073,6 @@ function Group:AddSlider(idx, opts)
         tween(thumb, { Size = on and UDim2.fromOffset(18, 18) or UDim2.fromOffset(14, 14) }, Anim.Spring)
     end
 
-    local function fmt(v)
-        if rounding <= 0 then
-            return tostring(math.floor(v + 0.5)) .. suffix
-        end
-        return string.format("%." .. rounding .. "f", v) .. suffix
-    end
-
     local function render(v, animate)
         local a = (v - minV) / span
         if animate then
@@ -955,7 +1082,7 @@ function Group:AddSlider(idx, opts)
             fill.Size = UDim2.new(a, 0, 1, 0)
             thumb.Position = UDim2.new(a, 0, 0.5, 0)
         end
-        chip.Text = fmt(v)
+        chip.Text = Util.format(v, rounding, suffix)
     end
 
     obj._visual = function(v) render(v, true) end
@@ -963,9 +1090,7 @@ function Group:AddSlider(idx, opts)
 
     local function setFromX(x)
         local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
-        local raw = minV + span * a
-        local m = 10 ^ rounding
-        obj:SetValue(math.floor(raw * m + 0.5) / m)
+        obj:SetValue(Util.round(minV + span * a, rounding))
     end
 
     hit.MouseEnter:Connect(function()
@@ -990,11 +1115,12 @@ function Group:AddSlider(idx, opts)
         end
     end)
 
+    bindDependency(r, opts)
     return obj
 end
 
 --------------------------------------------------------------------
--- Dropdown
+-- 11. Dropdown (single or multi, searchable)
 --------------------------------------------------------------------
 local DROP_ROW_H = 30
 local DROP_ROW_GAP = 2
@@ -1002,6 +1128,7 @@ local DROP_MAX_ROWS = 7
 local DROP_SEARCH_AT = 6
 local DROP_MIN_WIDTH = 150
 
+-- opts: Text, Values, Default, Multi, Callback, Tooltip, Depends
 function Group:AddDropdown(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1032,11 +1159,10 @@ function Group:AddDropdown(idx, opts)
     end
 
     local obj = newValue("Option", idx, resolveDefault(opts.Default), opts.Callback)
-    obj.Type = "Dropdown"
     obj.Multi = multi
 
     local r = newRow(self, 36)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
     textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(0.4, 0, 1, 0))
 
     local box = new("TextButton", {
@@ -1093,6 +1219,7 @@ function Group:AddDropdown(idx, opts)
         end
     end
 
+    -- Popup parts live on the overlay
     local popupShadow = new("Frame", {
         BackgroundColor3 = Theme.Shadow,
         BackgroundTransparency = 0.6,
@@ -1197,7 +1324,10 @@ function Group:AddDropdown(idx, opts)
         tween(rw.frame, { BackgroundTransparency = base }, Anim.Quick)
     end
 
-    local function makeRow(v, order)
+    local makeRow -- forward declaration; defined below
+    local closeList
+
+    makeRow = function(v, order)
         local row = new("TextButton", {
             Size = UDim2.new(1, -12, 0, DROP_ROW_H),
             BackgroundTransparency = 1,
@@ -1284,7 +1414,7 @@ function Group:AddDropdown(idx, opts)
                 obj:SetValue(m)
             else
                 obj:SetValue(v)
-                obj._close()
+                closeList()
             end
         end)
 
@@ -1315,7 +1445,7 @@ function Group:AddDropdown(idx, opts)
         end
     end
 
-    -- Sizes the popup contents and returns width, total height
+    -- Sizes the popup contents, returns width and total height
     local function measure()
         local hasSearch = #values > DROP_SEARCH_AT
         search.Visible = hasSearch
@@ -1336,6 +1466,7 @@ function Group:AddDropdown(idx, opts)
         return width, total
     end
 
+    -- Places the popup under the box, or above it when there is no room
     local function placePopup(width, total)
         local ap, as = box.AbsolutePosition, box.AbsoluteSize
         local vp = viewport()
@@ -1351,7 +1482,6 @@ function Group:AddDropdown(idx, opts)
     local isOpen = false
     local sizeTween = nil
     local followConn = nil
-    local closeList
 
     local function applySize(width, total, animated)
         if sizeTween then
@@ -1376,6 +1506,7 @@ function Group:AddDropdown(idx, opts)
         end
     end
 
+    -- Keeps the popup attached to the box while the window moves or scrolls
     local function startFollow()
         stopFollow()
         followConn = RunService.RenderStepped:Connect(function()
@@ -1422,7 +1553,6 @@ function Group:AddDropdown(idx, opts)
             end
         end)
     end
-    obj._close = closeList
 
     local function openList()
         if isOpen then return end
@@ -1473,6 +1603,7 @@ function Group:AddDropdown(idx, opts)
     end
     display()
 
+    -- Replaces the option list at runtime
     function obj:SetValues(newList)
         values = {}
         for _, v in ipairs(newList or {}) do
@@ -1490,16 +1621,19 @@ function Group:AddDropdown(idx, opts)
         end
     end
 
+    -- Returns the selected values as an array
     function obj:GetSelected()
         return selectedList()
     end
 
+    bindDependency(r, opts)
     return obj
 end
 
 --------------------------------------------------------------------
--- Text input
+-- 12. Text input (text or numeric with clamps)
 --------------------------------------------------------------------
+-- opts: Text, Default, Placeholder, Numeric, Min, Max, Callback, Tooltip, Depends
 function Group:AddInput(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1510,10 +1644,9 @@ function Group:AddInput(idx, opts)
     local default = opts.Default
     if default == nil then default = "" end
     local obj = newValue("Option", idx, default, opts.Callback)
-    obj.Type = "Input"
 
     local r = newRow(self, 58)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
     textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, 0, 0, 18))
 
     local box = new("TextBox", {
@@ -1544,19 +1677,28 @@ function Group:AddInput(idx, opts)
         tween(s, { Transparency = 0.4 }, Anim.Quick)
         local v = box.Text
         if opts.Numeric then
-            v = tonumber(v) or obj.Value
+            local n = tonumber(v)
+            if n == nil then
+                n = obj.Value
+            else
+                if opts.Min then n = math.max(n, opts.Min) end
+                if opts.Max then n = math.min(n, opts.Max) end
+            end
+            v = n
         end
         box.Text = tostring(v)
         obj:SetValue(v)
     end)
 
     obj._visual = function(v) box.Text = tostring(v) end
+    bindDependency(r, opts)
     return obj
 end
 
 --------------------------------------------------------------------
--- Color picker
+-- 13. Color picker (SV square + hue strip)
 --------------------------------------------------------------------
+-- opts: Text, Default, Callback, Tooltip, Depends
 function Group:AddColorPicker(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1566,10 +1708,9 @@ function Group:AddColorPicker(idx, opts)
 
     local default = typeof(opts.Default) == "Color3" and opts.Default or Theme.Accent
     local obj = newValue("Option", idx, default, opts.Callback)
-    obj.Type = "ColorPicker"
 
     local r = newRow(self, 28)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
     textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -40, 1, 0))
 
     local swatch = new("TextButton", {
@@ -1763,12 +1904,17 @@ function Group:AddColorPicker(idx, opts)
         Library._popup = { frame = pop, anchor = swatch, close = closePop }
     end)
 
+    bindDependency(r, opts)
     return obj
 end
 
 --------------------------------------------------------------------
--- Keybind
+-- 14. Keybinds, plus the keybind list panel
 --------------------------------------------------------------------
+-- Refreshes the keybind list panel (defined in section 18)
+local refreshKeyList
+
+-- opts: Text, Default, Mode ("Toggle" | "Hold" | "Always"), Callback, ChangedCallback, Tooltip, Depends
 function Group:AddKeyPicker(idx, opts)
     if type(idx) == "table" then
         opts, idx = idx, idx.Idx or idx.Text
@@ -1782,11 +1928,11 @@ function Group:AddKeyPicker(idx, opts)
     end
 
     local obj = newValue("Option", idx, tostring(default), nil)
-    obj.Type = "KeyPicker"
     obj.Mode = opts.Mode or "Toggle"
     obj.State = false
     obj.Callback = opts.Callback
     obj.ChangedCallback = opts.ChangedCallback
+    obj.Label = opts.Text or tostring(idx)
 
     function obj:SetState(s)
         s = s and true or false
@@ -1795,10 +1941,11 @@ function Group:AddKeyPicker(idx, opts)
         if self.Callback then
             Library:_safe(self.Callback, s)
         end
+        if refreshKeyList then refreshKeyList() end
     end
 
     local r = newRow(self, 28)
-    tip(r, opts.Tooltip)
+    attachTooltip(r, opts.Tooltip)
     textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -80, 1, 0))
 
     local btn = new("TextButton", {
@@ -1817,7 +1964,10 @@ function Group:AddKeyPicker(idx, opts)
     local s = stroke(btn, "FieldBorder", 1, 0.4)
     local sc = new("UIScale", { Parent = btn })
 
-    obj._visual = function(v) btn.Text = tostring(v) end
+    obj._visual = function(v)
+        btn.Text = tostring(v)
+        if refreshKeyList then refreshKeyList() end
+    end
 
     btn.MouseButton1Down:Connect(function() press(sc, true) end)
     btn.MouseButton1Up:Connect(function() press(sc, false) end)
@@ -1839,14 +1989,15 @@ function Group:AddKeyPicker(idx, opts)
         obj:SetState(true)
     end
 
+    bindDependency(r, opts)
     return obj
 end
 
 --------------------------------------------------------------------
--- Ribbon waves (replaces the circular glow)
+-- 15. Ribbon waves (background motif)
 --------------------------------------------------------------------
--- Each ribbon is a row of short rotated segments whose path follows a
--- moving sine curve. A soft outer band and a bright core give it depth.
+-- Ribbons are rows of short rotated segments. The path follows a moving sine
+-- curve. A wide soft band and a bright core give the flowing light look.
 local function buildWaves(outer)
     local layer = new("Frame", {
         Name = "Waves",
@@ -1863,10 +2014,8 @@ local function buildWaves(outer)
         { phase = 3.3, amp = 0.11, base = 0.66, lift = 0.40, speed = 0.40, start = 0.50, thick = 6,  alpha = 0.55 },
     }
 
-    -- Build segment frames once. Each ribbon has an outer band and a core.
     for _, rb in ipairs(ribbons) do
-        rb.bands = {}
-        rb.cores = {}
+        rb.bands, rb.cores = {}, {}
         for i = 1, SEGMENTS do
             local t = (i - 1) / SEGMENTS
             local fade = 0.92 - 0.82 * t
@@ -1913,10 +2062,10 @@ local function buildWaves(outer)
     local conn
     conn = RunService.RenderStepped:Connect(function()
         if Library.Unloaded or not layer.Parent then
-            conn:Disconnect()
+            if conn then conn:Disconnect() end
             return
         end
-        if not outer.Visible then return end
+        if not outer.Visible or not Library.WavesEnabled then return end
         local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
         if W <= 0 or H <= 0 then return end
         local time = os.clock() - startTime
@@ -1924,8 +2073,7 @@ local function buildWaves(outer)
         for _, rb in ipairs(ribbons) do
             local prev = point(rb, 0, W, H, time)
             for i = 1, SEGMENTS do
-                local t = i / SEGMENTS
-                local nextP = point(rb, t, W, H, time)
+                local nextP = point(rb, i / SEGMENTS, W, H, time)
                 placeSegment(rb.bands[i], prev, nextP, rb.thick)
                 placeSegment(rb.cores[i], prev, nextP, math.max(rb.thick * 0.2, 1))
                 prev = nextP
@@ -1938,7 +2086,7 @@ local function buildWaves(outer)
 end
 
 --------------------------------------------------------------------
--- Window
+-- 16. Window
 --------------------------------------------------------------------
 function Library:CreateWindow(config)
     config = config or {}
@@ -1949,13 +2097,11 @@ function Library:CreateWindow(config)
     local height = math.min(config.Height or (isMobile and 440 or 580), vp.Y - 24)
     local sideW = config.SidebarWidth or (isMobile and 76 or 184)
 
-    local gui = protect(new("ScreenGui", {
-        Name = "SeraphUI",
-        ResetOnSpawn = false,
-        IgnoreGuiInset = true,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        DisplayOrder = 200,
-    }))
+    if config.ToggleKey then
+        self.ToggleKeybind = config.ToggleKey
+    end
+
+    local gui = screenGui("SeraphUI", 200)
 
     local outer = new("Frame", {
         Name = "Outer",
@@ -1972,7 +2118,7 @@ function Library:CreateWindow(config)
 
     buildWaves(outer)
 
-    -- Top accent highlight that fades toward the sides
+    -- Top highlight line that fades toward the sides
     local topLine = new("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
         BorderSizePixel = 0,
@@ -2008,10 +2154,8 @@ function Library:CreateWindow(config)
     })
     themed(sideLine, "BackgroundColor3", "Border")
 
-    -- Brand-free header: a "MENU" label above the tabs
     local menuLabel = textLabel(sidebar, "MENU", "TextMuted", UDim2.new(1, -28, 0, 14), UDim2.fromOffset(20, 22), 10, Library.FontBold)
     menuLabel.ZIndex = 2
-    menuLabel.TextTransparency = 0.1
 
     -- Sliding pill behind the active tab
     local pill = new("Frame", {
@@ -2042,7 +2186,7 @@ function Library:CreateWindow(config)
     pad(tabList, 12, 0, 12, 0)
     vlist(tabList, 4)
 
-    -- Status footer
+    -- Status footer with a pulsing dot
     local footer = new("Frame", {
         Size = UDim2.new(1, -24, 0, 40),
         Position = UDim2.new(0, 12, 1, -52),
@@ -2060,8 +2204,12 @@ function Library:CreateWindow(config)
         BorderSizePixel = 0,
         Parent = footer,
     })
-    themed(dot, "BackgroundColor3", "Success")
     corner(dot, 4)
+    themed(dot, "BackgroundColor3", "Success")
+
+    local statusLbl = textLabel(footer, config.Status or "ready", "TextDim", UDim2.new(1, -36, 1, 0), UDim2.fromOffset(28, 0), 12)
+    statusLbl.Visible = not isMobile
+
     task.spawn(function()
         while not Library.Unloaded and dot.Parent do
             tween(dot, { BackgroundTransparency = 0.6 }, 0.9)
@@ -2071,8 +2219,7 @@ function Library:CreateWindow(config)
         end
     end)
 
-    local statusLbl = textLabel(footer, config.Status or "ready", "TextDim", UDim2.new(1, -36, 1, 0), UDim2.fromOffset(28, 0), 12)
-    statusLbl.Visible = not isMobile
+    Library._status = { dot = dot, label = statusLbl }
 
     -- Main panel
     local main = new("Frame", {
@@ -2090,7 +2237,7 @@ function Library:CreateWindow(config)
         Parent = main,
     })
 
-    local titleLbl = textLabel(topBar, "", "Text", UDim2.new(1, -120, 0, 24), UDim2.fromOffset(24, 12), 18, Library.FontBold)
+    local titleLbl = textLabel(topBar, config.Title and "" or "", "Text", UDim2.new(1, -120, 0, 24), UDim2.fromOffset(24, 12), 18, Library.FontBold)
     titleLbl.ZIndex = 6
     local subLbl = textLabel(topBar, "", "TextMuted", UDim2.new(1, -120, 0, 16), UDim2.fromOffset(24, 34), 12, Library.FontMedium)
     subLbl.ZIndex = 6
@@ -2137,10 +2284,11 @@ function Library:CreateWindow(config)
         ActiveTab = nil,
         Visible = true,
         Locked = false,
+        Title = config.Title,
     }
 
-    drag(sidebar, outer, function() return window.Locked end)
-    drag(topBar, outer, function() return window.Locked end)
+    makeDraggable(sidebar, outer, function() return window.Locked end)
+    makeDraggable(topBar, outer, function() return window.Locked end)
 
     function window:SetVisible(v)
         self.Visible = v and true or false
@@ -2218,17 +2366,18 @@ function Library:CreateWindow(config)
         end
     end
 
-    -- Top bar title fades out, swaps text, then fades back in
+    -- Title fades out, swaps text, then fades back in
     local function setTitle(tab, instant)
+        local titleText = window.Title or tab.Name
         if instant then
-            titleLbl.Text = tab.Name
+            titleLbl.Text = titleText
             subLbl.Text = tab.Subtitle or ""
             return
         end
         tween(titleLbl, { TextTransparency = 1 }, Anim.Quick)
         tween(subLbl, { TextTransparency = 1 }, Anim.Quick)
         task.delay(0.12, function()
-            titleLbl.Text = tab.Name
+            titleLbl.Text = titleText
             subLbl.Text = tab.Subtitle or ""
             tween(titleLbl, { TextTransparency = 0 }, Anim.Smooth)
             tween(subLbl, { TextTransparency = 0 }, Anim.Smooth)
@@ -2278,7 +2427,7 @@ function Library:CreateWindow(config)
         })
         tab._btn = btn
 
-        local ic = icon(btn, iconName or defaultTabIcons[name] or "dot", 15, "TextMuted")
+        local ic = icon(btn, iconName or DefaultTabIcons[name] or "dot", 15, "TextMuted")
         ic.Position = UDim2.fromOffset(16, 12)
 
         local nameLbl = textLabel(btn, name, "TextDim", UDim2.new(1, -50, 1, 0), UDim2.fromOffset(42, 0), 13)
@@ -2291,8 +2440,8 @@ function Library:CreateWindow(config)
             Parent = pagesHolder,
         })
 
-        local leftCol = column(page, "Left")
-        local rightCol = column(page, "Right")
+        local leftCol = makeColumn(page, "Left")
+        local rightCol = makeColumn(page, "Right")
 
         local function staggerCards()
             for i, c in ipairs(tab._cards) do
@@ -2361,6 +2510,7 @@ function Library:CreateWindow(config)
         end
 
         table.insert(self.Tabs, tab)
+        table.insert(Library.Tabs, tab)
         if not self.ActiveTab then
             self:SelectTab(tab)
         end
@@ -2374,41 +2524,51 @@ function Library:CreateWindow(config)
     return window
 end
 
---------------------------------------------------------------------
--- Notifications
---------------------------------------------------------------------
-local notifyHolder
-local notifyCount = 0
-
-local function getNotifyHolder()
-    if notifyHolder and notifyHolder.Parent then
-        return notifyHolder
+function Library:SetTitle(text)
+    if self.Window then
+        self.Window.Title = text
     end
-    local g = protect(new("ScreenGui", {
-        Name = "SeraphNotify",
-        ResetOnSpawn = false,
-        IgnoreGuiInset = true,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        DisplayOrder = 800,
-    }))
-    Library._notifyGui = g
-    notifyHolder = new("Frame", {
+end
+
+--------------------------------------------------------------------
+-- 17. Notifications
+--------------------------------------------------------------------
+local notifyCount = 0
+local NOTIFY_MAX = 5
+
+local function notifyHolderFrame()
+    if Library._notifyHolder and Library._notifyHolder.Parent then
+        return Library._notifyHolder
+    end
+    Library._notifyGui = screenGui("SeraphNotify", 800)
+    Library._notifyHolder = new("Frame", {
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
         Size = UDim2.new(0, 300, 1, -24),
         Position = UDim2.new(1, -16, 0, 16),
-        Parent = g,
+        Parent = Library._notifyGui,
     })
-    local layout = vlist(notifyHolder, 8)
+    local layout = vlist(Library._notifyHolder, 8)
     layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-    return notifyHolder
+    return Library._notifyHolder
 end
 
+-- kind: "info" | "success" | "warning" | "error"
 function Library:Notify(text, duration, kind)
     if self.Unloaded then return end
-    local holder = getNotifyHolder()
+    local holder = notifyHolderFrame()
     notifyCount = notifyCount + 1
     duration = duration or 3
+
+    -- Cap the stack: drop the oldest card when there are too many
+    local live = {}
+    for _, child in ipairs(holder:GetChildren()) do
+        if child:IsA("Frame") then table.insert(live, child) end
+    end
+    if #live >= NOTIFY_MAX then
+        table.sort(live, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+        live[1]:Destroy()
+    end
 
     local accentKey = "Accent"
     if kind == "error" or kind == "risk" then
@@ -2431,7 +2591,7 @@ function Library:Notify(text, duration, kind)
     corner(card, Radius.Control)
     local cs = stroke(card, accentKey, 1, 1)
     local cardScale = new("UIScale", { Scale = 0.85, Parent = card })
-    pad(card, 14, 10, 14, 0)
+    pad(card, 14, 10, 14, 10)
     vlist(card, 8)
 
     local lbl = textLabel(card, tostring(text), "Text", UDim2.new(1, 0, 0, 0), nil, 13)
@@ -2441,9 +2601,8 @@ function Library:Notify(text, duration, kind)
     lbl.TextTransparency = 1
     lbl.LayoutOrder = 1
 
-    -- Progress bar that drains over the notification's lifetime
     local track = new("Frame", {
-        Size = UDim2.new(1, -28, 0, 2),
+        Size = UDim2.new(1, 0, 0, 2),
         BackgroundTransparency = 0.7,
         BorderSizePixel = 0,
         LayoutOrder = 2,
@@ -2456,14 +2615,6 @@ function Library:Notify(text, duration, kind)
         Parent = track,
     })
     themed(bar, "BackgroundColor3", accentKey)
-    pad(track, 0, 0, 0, 0)
-    -- Pad the bottom edge so the bar sits inside the card
-    local bottomPad = new("Frame", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 10),
-        LayoutOrder = 3,
-        Parent = card,
-    })
 
     card.BackgroundTransparency = 1
     tween(card, { BackgroundTransparency = 0.05 }, Anim.Smooth)
@@ -2484,18 +2635,92 @@ function Library:Notify(text, duration, kind)
     end)
 end
 
+-- Updates the status dot and footer text. kind: "ready" | "busy" | "error"
+function Library:SetStatus(text, kind)
+    local st = self._status
+    if not st then return end
+    st.label.Text = tostring(text)
+    local key = "Success"
+    if kind == "busy" then
+        key = "Warning"
+    elseif kind == "error" then
+        key = "Risk"
+    end
+    themedTween(st.dot, "BackgroundColor3", key, Anim.Smooth)
+end
+
 --------------------------------------------------------------------
--- Watermark
+-- 18. Keybind list panel and watermark
 --------------------------------------------------------------------
+local keyListGui, keyListFrame, keyListRowsFolder
+
+refreshKeyList = function()
+    if not keyListFrame or not keyListFrame.Parent then return end
+    for _, rowFrame in ipairs(Library._keyListRows) do
+        rowFrame:Destroy()
+    end
+    table.clear(Library._keyListRows)
+
+    local count = 0
+    for _, kp in ipairs(Library.Keybinds) do
+        if kp.Value ~= "None" then
+            count = count + 1
+            local rowFrame = new("Frame", {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 18),
+                LayoutOrder = count,
+                Parent = keyListRowsFolder,
+            })
+            local nameL = textLabel(rowFrame, kp.Label or kp.Idx, kp.State and "Text" or "TextMuted", UDim2.new(1, -90, 1, 0), nil, 12)
+            local keyL = textLabel(rowFrame, string.format("[%s]", tostring(kp.Value)), "Accent", UDim2.new(0, 50, 1, 0), UDim2.new(1, -86, 0, 0), 11, Library.FontBold)
+            keyL.TextXAlignment = Enum.TextXAlignment.Right
+            local modeL = textLabel(rowFrame, kp.Mode, "TextMuted", UDim2.new(0, 32, 1, 0), UDim2.new(1, -32, 0, 0), 10)
+            modeL.TextXAlignment = Enum.TextXAlignment.Right
+            table.insert(Library._keyListRows, rowFrame)
+        end
+    end
+    keyListFrame.Visible = Library._keyListEnabled and count > 0
+end
+
+function Library:ShowKeybindList(enabled)
+    self._keyListEnabled = enabled and true or false
+    if not keyListFrame or not keyListFrame.Parent then
+        keyListGui = screenGui("SeraphKeybinds", 150)
+        keyListFrame = new("Frame", {
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -16, 0.5, 0),
+            Size = UDim2.fromOffset(190, 36),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BorderSizePixel = 0,
+            Visible = false,
+            Parent = keyListGui,
+        })
+        themed(keyListFrame, "BackgroundColor3", "Card")
+        corner(keyListFrame, Radius.Control)
+        stroke(keyListFrame, "Border", 1, 0.35)
+        pad(keyListFrame, 12, 10, 12, 10)
+        vlist(keyListFrame, 6)
+
+        local header = textLabel(keyListFrame, "KEYBINDS", "TextMuted", UDim2.new(1, 0, 0, 14), nil, 10, Library.FontBold)
+        header.LayoutOrder = 0
+
+        keyListRowsFolder = new("Frame", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            LayoutOrder = 1,
+            Parent = keyListFrame,
+        })
+        vlist(keyListRowsFolder, 4)
+    end
+    refreshKeyList()
+end
+
+-- Watermark with a live {fps} placeholder
 function Library:SetWatermark(text)
     local wm = self._watermark
     if not wm then
-        local g = protect(new("ScreenGui", {
-            Name = "SeraphWatermark",
-            ResetOnSpawn = false,
-            IgnoreGuiInset = true,
-            DisplayOrder = 50,
-        }))
+        local g = screenGui("SeraphWatermark", 50)
         local lbl = new("TextLabel", {
             AutomaticSize = Enum.AutomaticSize.X,
             Size = UDim2.fromOffset(0, 26),
@@ -2510,14 +2735,27 @@ function Library:SetWatermark(text)
         corner(lbl, Radius.Tiny)
         stroke(lbl, "Border", 1, 0.3)
         pad(lbl, 10, 0, 10, 0)
-        wm = { Gui = g, Label = lbl }
+        wm = { Gui = g, Label = lbl, Template = "", Frames = 0, Elapsed = 0, Fps = 0 }
         self._watermark = wm
+
+        connect(RunService.RenderStepped, function(dt)
+            if Library.Unloaded or not lbl.Parent then return end
+            wm.Frames = wm.Frames + 1
+            wm.Elapsed = wm.Elapsed + dt
+            if wm.Elapsed >= 0.5 then
+                wm.Fps = math.floor(wm.Frames / wm.Elapsed + 0.5)
+                wm.Frames = 0
+                wm.Elapsed = 0
+                lbl.Text = string.gsub(wm.Template, "{fps}", tostring(wm.Fps))
+            end
+        end)
     end
-    wm.Label.Text = tostring(text or "")
+    wm.Template = tostring(text or "")
+    wm.Label.Text = string.gsub(wm.Template, "{fps}", tostring(wm.Fps))
 end
 
 --------------------------------------------------------------------
--- Theme
+-- 19. Themes and presets
 --------------------------------------------------------------------
 function Library:_applyTheme()
     for obj, props in pairs(self._registry) do
@@ -2533,9 +2771,19 @@ end
 function Library:SetAccent(color)
     if typeof(color) ~= "Color3" then return end
     Theme.Accent = color
-    Theme.AccentGlow = lerpColor(color, Color3.new(1, 1, 1), 0.25)
-    Theme.AccentSoft = lerpColor(Theme.Background, color, 0.22)
+    Theme.AccentGlow = Util.lerpColor(color, Color3.new(1, 1, 1), 0.25)
+    Theme.AccentSoft = Util.lerpColor(Theme.Background, color, 0.22)
     self:_applyTheme()
+end
+
+-- Applies a named accent: "Violet", "Blue", "Cyan", "Green", "Amber", "Rose"
+function Library:SetPreset(name)
+    local c = Presets[name]
+    if c then
+        self:SetAccent(c)
+        return true
+    end
+    return false
 end
 
 function Library:SetTheme(key, color)
@@ -2545,8 +2793,12 @@ function Library:SetTheme(key, color)
     end
 end
 
+function Library:SetWaves(enabled)
+    self.WavesEnabled = enabled and true or false
+end
+
 --------------------------------------------------------------------
--- Flags and configs
+-- 20. Config manager
 --------------------------------------------------------------------
 local function encodeValue(v)
     if typeof(v) == "Color3" then
@@ -2583,13 +2835,17 @@ function Library:SetFlags(data)
     end
 end
 
+local function configPath(name)
+    return Library.ConfigFolder .. "/" .. name .. ".json"
+end
+
 function Library:SaveConfig(name)
     name = tostring(name or "default")
-    if type(writefile) ~= "function" then
+    if not Env.CanWriteFiles then
         self:Notify("Your executor cannot write files", 3, "error")
         return false
     end
-    if type(makefolder) == "function" then
+    if Env.CanMakeFolder then
         pcall(makefolder, self.ConfigFolder)
     end
     local ok, json = pcall(function()
@@ -2599,7 +2855,7 @@ function Library:SaveConfig(name)
         self:Notify("Could not encode config", 3, "error")
         return false
     end
-    local wrote = pcall(writefile, self.ConfigFolder .. "/" .. name .. ".json", json)
+    local wrote = pcall(writefile, configPath(name), json)
     if wrote then
         self:Notify("Saved " .. name, 2, "success")
     else
@@ -2610,8 +2866,8 @@ end
 
 function Library:LoadConfig(name)
     name = tostring(name or "default")
-    local path = self.ConfigFolder .. "/" .. name .. ".json"
-    if type(readfile) ~= "function" or type(isfile) ~= "function" or not isfile(path) then
+    local path = configPath(name)
+    if not Env.CanReadFiles or not isfile(path) then
         self:Notify("Config not found: " .. name, 3, "error")
         return false
     end
@@ -2627,9 +2883,20 @@ function Library:LoadConfig(name)
     return true
 end
 
+function Library:DeleteConfig(name)
+    name = tostring(name or "default")
+    if not Env.CanDeleteFile or not Env.CanReadFiles or not isfile(configPath(name)) then
+        self:Notify("Cannot delete " .. name, 3, "error")
+        return false
+    end
+    local ok = pcall(delfile, configPath(name))
+    self:Notify(ok and ("Deleted " .. name) or ("Delete failed: " .. name), 2, ok and "success" or "error")
+    return ok
+end
+
 function Library:ListConfigs()
     local out = {}
-    if type(listfiles) == "function" then
+    if Env.CanListFiles then
         local ok, files = pcall(listfiles, self.ConfigFolder)
         if ok then
             for _, f in ipairs(files) do
@@ -2638,12 +2905,11 @@ function Library:ListConfigs()
             end
         end
     end
+    table.sort(out)
     return out
 end
 
---------------------------------------------------------------------
--- Ready-made sections
---------------------------------------------------------------------
+-- Ready-made settings card: name input, save, load, delete, and a list
 function Library:BuildConfigSection(tab)
     local box = tab:AddLeftGroupbox("Configs", "sliders")
     local nameInput = box:AddInput("CfgName", {
@@ -2659,9 +2925,15 @@ function Library:BuildConfigSection(tab)
         Text = "Load config",
         Func = function() Library:LoadConfig(nameInput.Value) end,
     })
+    box:AddButton({
+        Text = "Delete config",
+        Risky = true,
+        Func = function() Library:DeleteConfig(nameInput.Value) end,
+    })
     return box
 end
 
+-- Ready-made menu card: toggle key and unload
 function Library:BuildMenuSection(tab)
     local box = tab:AddRightGroupbox("Menu", "sliders")
     box:AddKeyPicker("MenuToggleKey", {
@@ -2680,13 +2952,14 @@ function Library:BuildMenuSection(tab)
     })
     box:AddButton({
         Text = "Unload",
+        Risky = true,
         Func = function() Library:Unload() end,
     })
     return box
 end
 
 --------------------------------------------------------------------
--- Visibility, popups, callbacks, unload
+-- 21. Visibility, popups, callbacks, lifecycle
 --------------------------------------------------------------------
 function Library:Show()
     if self.Window then self.Window:SetVisible(true) end
@@ -2702,16 +2975,13 @@ function Library:Toggle()
     end
 end
 
-function Library:SetTitle(_text)
-    -- The top bar shows the tab name; kept for Linoria compatibility.
-end
-
 function Library:_closePopup()
     if self._popup then
         self._popup.close()
     end
 end
 
+-- Runs a user callback and reports errors instead of breaking the library
 function Library:_safe(fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok then
@@ -2746,20 +3016,25 @@ function Library:Unload()
         self._overlay,
         self._notifyGui,
         self._watermark and self._watermark.Gui,
+        keyListGui,
     }
     for _, g in pairs(extras) do
         pcall(function() g:Destroy() end)
     end
 
     table.clear(self.Keybinds)
+    table.clear(self.Tabs)
     self._popup = nil
     self._drag = nil
     self._dragEnd = nil
     self._listener = nil
     self._overlay = nil
     self._notifyGui = nil
+    self._notifyHolder = nil
     self._watermark = nil
     self._tip = nil
+    self._keyList = nil
+    self._status = nil
     self.Window = nil
 end
 
