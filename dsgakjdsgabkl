@@ -1865,7 +1865,8 @@ function Library:CreateWindow(config)
                 opts = type(opts) == "table" and opts or {}
                 if type(idx) == "table" then opts = idx; idx = opts.Text or HttpService:GenerateGUID(false) end
                 local text = opts.Text or tostring(idx)
-                local values = opts.Values or opts.Options or {}
+                local values = Library:NormalizeDropdownValues and Library:NormalizeDropdownValues(opts.Values or opts.Options or {}) or (opts.Values or opts.Options or {})
+                if type(values) ~= "table" then values = {} end
                 local multi = opts.Multi and true or false
                 local default = opts.Default
                 if type(default) == "number" then default = values[default] end
@@ -1873,9 +1874,8 @@ function Library:CreateWindow(config)
                 local obj = NewOption(tostring(idx), multi and {} or default, opts.Callback, "Dropdown")
                 if multi and type(default) == "table" then obj.Value = default end
 
-                local baseH = 30
-                local r = Row(baseH)
-
+                -- Fixed-height row — NEVER expands (that caused the dark hole)
+                local r = Row(32)
                 Create("TextLabel", {
                     BackgroundTransparency = 1,
                     Size = UDim2.new(0.36, 0, 1, 0),
@@ -1890,14 +1890,15 @@ function Library:CreateWindow(config)
 
                 local box = Create("TextButton", {
                     BackgroundColor3 = Theme.Field,
-                    Size = UDim2.new(0.62, 0, 1, 0),
-                    Position = UDim2.new(0.38, 0, 0, 0),
+                    Size = UDim2.new(0.62, 0, 0, 30),
+                    Position = UDim2.new(0.38, 0, 0.5, -15),
                     Font = Library.Font,
                     TextSize = 12,
                     TextColor3 = Theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = "  " .. tostring(multi and "Select..." or (default or "Select")),
                     AutoButtonColor = false,
+                    ClipsDescendants = true,
                     ZIndex = 9,
                     Parent = r,
                 })
@@ -1924,34 +1925,36 @@ function Library:CreateWindow(config)
                     Parent = arrowHold,
                 })
 
+                -- Overlay list parented to the WINDOW (not the row) so it floats cleanly
+                local overlayParent = Window.Outer or ScreenGui
                 local drop = Create("Frame", {
+                    Name = "Drop_" .. tostring(idx),
                     BackgroundColor3 = Theme.Card,
-                    Size = UDim2.new(0.62, 0, 0, 0),
-                    Position = UDim2.new(0.38, 0, 1, 6),
+                    BorderSizePixel = 0,
                     Visible = false,
-                    ZIndex = 80,
+                    ZIndex = 200,
                     ClipsDescendants = true,
-                    Parent = r,
+                    Parent = overlayParent,
                 })
-                Corner(drop, RADIUS.Card - 2)
-                Stroke(drop, Theme.Accent, 1, 0.28)
+                Corner(drop, RADIUS.Control)
+                Stroke(drop, Theme.Accent, 1.1, 0.25)
 
                 local dropScroll = Create("ScrollingFrame", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.fromScale(1, 1),
+                    Size = UDim2.new(1, -4, 1, -4),
+                    Position = UDim2.fromOffset(2, 2),
                     ScrollBarThickness = 0,
                     ScrollBarImageTransparency = 1,
                     CanvasSize = UDim2.new(),
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
                     BorderSizePixel = 0,
-                    ZIndex = 81,
+                    ZIndex = 201,
                     Parent = drop,
                 })
                 ListLayout(dropScroll, 2)
                 Padding(dropScroll, 4, 4, 4, 4)
 
                 local open = false
-                local closeDrop, openDrop -- forward declare for item handlers
 
                 local function refreshBox()
                     if multi then
@@ -1959,10 +1962,42 @@ function Library:CreateWindow(config)
                         for k, v in pairs(obj.Value or {}) do
                             if v then table.insert(parts, tostring(k)) end
                         end
+                        table.sort(parts)
                         box.Text = "  " .. (#parts > 0 and table.concat(parts, ", ") or "Select...")
                     else
                         box.Text = "  " .. tostring(obj.Value)
                     end
+                end
+
+                local function placeDrop()
+                    -- Map box screen position into Outer local space
+                    local boxPos = box.AbsolutePosition
+                    local boxSize = box.AbsoluteSize
+                    local parentPos = overlayParent.AbsolutePosition
+                    local x = boxPos.X - parentPos.X
+                    local y = boxPos.Y - parentPos.Y + boxSize.Y + 4
+                    local w = boxSize.X
+                    local count = math.min(6, math.max(#values, 1))
+                    local h = count * 28 + 10
+                    drop.Size = UDim2.fromOffset(math.max(w, 80), h)
+                    drop.Position = UDim2.fromOffset(x, y)
+                end
+
+                local function closeDrop()
+                    if not open then return end
+                    open = false
+                    drop.Visible = false
+                    Tween(arrowHold, { Rotation = 0 }, 0.12)
+                    Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.45 }, 0.12)
+                end
+
+                local function openDrop()
+                    if open then return end
+                    open = true
+                    placeDrop()
+                    drop.Visible = true
+                    Tween(arrowHold, { Rotation = 180 }, 0.12)
+                    Tween(boxStroke, { Color = Theme.Accent, Transparency = 0.15 }, 0.12)
                 end
 
                 local function buildItems()
@@ -1972,103 +2007,87 @@ function Library:CreateWindow(config)
                     for _, val in ipairs(values) do
                         local item = Create("TextButton", {
                             BackgroundTransparency = 1,
-                            Size = UDim2.new(1, 0, 0, 28),
+                            Size = UDim2.new(1, 0, 0, 26),
                             Font = Library.Font,
                             TextSize = 12,
                             TextColor3 = Theme.Text,
                             TextXAlignment = Enum.TextXAlignment.Left,
                             Text = "  " .. tostring(val),
                             AutoButtonColor = false,
-                            ZIndex = 82,
+                            ZIndex = 202,
                             Parent = dropScroll,
                         })
                         Corner(item, RADIUS.Tiny)
                         item.MouseEnter:Connect(function()
-                            Tween(item, { BackgroundTransparency = 0.82, BackgroundColor3 = Theme.Accent }, 0.1)
+                            item.BackgroundTransparency = 0.82
+                            item.BackgroundColor3 = Theme.Accent
                         end)
                         item.MouseLeave:Connect(function()
-                            Tween(item, { BackgroundTransparency = 1 }, 0.1)
+                            item.BackgroundTransparency = 1
                         end)
                         item.MouseButton1Click:Connect(function()
                             if multi then
                                 local map = type(obj.Value) == "table" and obj.Value or {}
                                 map[val] = not map[val]
                                 obj:SetValue(map)
+                                refreshBox()
                             else
                                 obj:SetValue(val)
+                                refreshBox()
                                 closeDrop()
                             end
-                            refreshBox()
                         end)
                     end
                 end
+
+                buildItems()
                 obj._visual = refreshBox
                 function obj:SetValues(list)
-                    values = list or {}
+                    values = Library.NormalizeDropdownValues and Library:NormalizeDropdownValues(list) or (list or {})
                     buildItems()
-                end
-
-                function closeDrop()
-                    if not open then return end
-                    open = false
-                    Spring(drop, { Size = UDim2.new(0.62, 0, 0, 0) }, 0.14)
-                    task.delay(0.14, function()
-                        if drop and drop.Parent then drop.Visible = false end
-                    end)
-                    r.Size = UDim2.new(1, 0, 0, baseH)
-                    r.ZIndex = 1
-                    if wrap then wrap.ZIndex = 5 end
-                    pcall(function() Tween(arrowHold, { Rotation = 0 }, 0.12) end)
-                    pcall(function() Tween(boxStroke, { Color = Theme.FieldBorder, Transparency = 0.4 }, 0.12) end)
-                end
-
-                function openDrop()
-                    if open then return end
-                    open = true
-                    local count = math.min(6, math.max(#values, 1))
-                    local h = count * 28 + 12
-                    drop.Visible = true
-                    drop.Size = UDim2.new(0.62, 0, 0, 0)
-                    Spring(drop, { Size = UDim2.new(0.62, 0, 0, h) }, 0.18)
-                    r.Size = UDim2.new(1, 0, 0, baseH + h + 10)
-                    r.ZIndex = 120
-                    if wrap then wrap.ZIndex = 120 end
-                    pcall(function() Tween(arrowHold, { Rotation = 180 }, 0.12) end)
-                    pcall(function() Tween(boxStroke, { Color = Theme.Accent, Transparency = 0.15 }, 0.12) end)
+                    refreshBox()
                 end
 
                 box.MouseButton1Click:Connect(function()
                     if open then closeDrop() else openDrop() end
                 end)
 
-                -- click-away close
-                Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
-                    if not open then return end
-                    if input.UserInputType == Enum.UserInputType.MouseButton1
-                        or input.UserInputType == Enum.UserInputType.Touch then
-                        task.defer(function()
-                            if not open then return end
-                            local pos = input.Position
-                            local dpos, dsize = drop.AbsolutePosition, drop.AbsoluteSize
-                            local bpos, bsize = box.AbsolutePosition, box.AbsoluteSize
-                            local inDrop = pos.X >= dpos.X and pos.X <= dpos.X + dsize.X and pos.Y >= dpos.Y and pos.Y <= dpos.Y + dsize.Y
-                            local inBox = pos.X >= bpos.X and pos.X <= bpos.X + bsize.X and pos.Y >= bpos.Y and pos.Y <= bpos.Y + bsize.Y
-                            if not inDrop and not inBox then closeDrop() end
-                        end)
+                -- Reposition while open (window drag / scale)
+                Library:GiveSignal(RunService.RenderStepped:Connect(function()
+                    if open and drop.Visible then
+                        placeDrop()
                     end
                 end))
 
-                -- Build after closeDrop/openDrop exist
-                buildItems()
+                -- Click away
+                Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
+                    if not open then return end
+                    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+                        and input.UserInputType ~= Enum.UserInputType.Touch then
+                        return
+                    end
+                    task.defer(function()
+                        if not open then return end
+                        local pos = input.Position
+                        local inDrop = Library:PointInGui(drop, pos.X, pos.Y)
+                        local inBox = Library:PointInGui(box, pos.X, pos.Y)
+                        if not inDrop and not inBox then
+                            closeDrop()
+                        end
+                    end)
+                end))
+
+                -- Cleanup when card destroyed
+                card.Destroying:Connect(function()
+                    pcall(function() drop:Destroy() end)
+                end)
 
                 registerSearch("Dropdown", text, Tab, box)
                 return obj
             end
 
             --------------------------------------------------------
-            -- AddInput
-            --------------------------------------------------------
-            function GB:AddInput(idx, opts)
+            -- function GB:AddInput(idx, opts)
                 opts = type(opts) == "table" and opts or {}
                 if type(idx) == "table" then opts = idx; idx = opts.Text or HttpService:GenerateGUID(false) end
                 local text = opts.Text or tostring(idx)
