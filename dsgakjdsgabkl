@@ -1068,7 +1068,7 @@ function Group:AddDivider(opts)
     return self
 end
 
--- opts: Text, Func, Tooltip, Risky (red styling), Depends
+-- opts: Text, Func, Tooltip, Risky (red styling), Depends, IgnoreQuickBind
 function Group:AddButton(opts)
     if type(opts) == "string" then opts = { Text = opts } end
     opts = opts or {}
@@ -1114,8 +1114,8 @@ function Group:AddButton(opts)
     end)
     b.MouseButton1Up:Connect(function() press(sc, false) end)
     b.MouseButton1Click:Connect(function()
-        if Library:_tryCaptureControl(tostring(b.Text), function()
-            local cb = opts.Func or opts.Callback
+        local cb = opts.Func or opts.Callback
+        if not opts.IgnoreQuickBind and Library:_tryCaptureControl(tostring(b.Text), function()
             if cb then Library:_safe(cb) end
         end) then return end
         themedTween(b, "BackgroundColor3", accentKey, Anim.Quick)
@@ -1289,7 +1289,7 @@ function Group:AddSlider(idx, opts)
     end
 
     local function render(v)
-        local a = (v - minV) / span
+        local a = math.clamp((v - minV) / span, 0, 1)
         local pos = UDim2.new(a, 0, 0.5, 0)
         fill.Size = UDim2.new(a, 0, 1, 0)
         thumb.Position = pos
@@ -1301,7 +1301,7 @@ function Group:AddSlider(idx, opts)
 
     local function setFromX(x)
         local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
-        obj:SetValue(Util.round(minV + span * a, rounding))
+        obj:SetValue(math.clamp(Util.round(minV + span * a, rounding), minV, maxV))
     end
 
     hit.MouseEnter:Connect(function()
@@ -1363,7 +1363,11 @@ function Group:AddDropdown(idx, opts)
             local m = {}
             if type(d) == "table" then
                 for k, v in pairs(d) do
-                    if v then m[tostring(k)] = true end
+                    if type(k) == "number" then
+                        m[tostring(v)] = true
+                    elseif v then
+                        m[tostring(k)] = true
+                    end
                 end
             end
             return m
@@ -1708,6 +1712,12 @@ function Group:AddDropdown(idx, opts)
     local function stopFollow()
         if followConn then
             followConn:Disconnect()
+            for i, c in ipairs(Library._connections) do
+                if c == followConn then
+                    table.remove(Library._connections, i)
+                    break
+                end
+            end
             followConn = nil
         end
     end
@@ -2147,6 +2157,18 @@ function Group:AddKeyPicker(idx, opts)
         if refreshKeyList then refreshKeyList() end
     end
 
+    -- ChangedCallback fires for any value change, including SetValue and config loads
+    local baseSetValue = obj.SetValue
+    function obj:SetValue(v, silent)
+        v = (typeof(v) == "EnumItem") and v.Name or tostring(v)
+        if v == self.Value then return self end
+        baseSetValue(self, v, silent)
+        if self.ChangedCallback then
+            Library:_safe(self.ChangedCallback, v)
+        end
+        return self
+    end
+
     local r = newRow(self, 28)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
@@ -2181,9 +2203,6 @@ function Group:AddKeyPicker(idx, opts)
         Library._listener = function(input)
             local name = input.KeyCode == Enum.KeyCode.Escape and "None" or input.KeyCode.Name
             obj:SetValue(name)
-            if obj.ChangedCallback then
-                Library:_safe(obj.ChangedCallback, name)
-            end
             themedTween(s, "Color", "FieldBorder", Anim.Quick)
         end
     end)
@@ -2832,9 +2851,11 @@ local function notifyHolderFrame()
     local anchor = Vector2.new(1, 0)
     local npos = UDim2.new(1, -16, 0, 16)
     local align = Enum.HorizontalAlignment.Right
+    local valign = Enum.VerticalAlignment.Top
     if Library.NotifyCorner == "Bottom Right" then
         anchor = Vector2.new(1, 1)
         npos = UDim2.new(1, -16, 1, -16)
+        valign = Enum.VerticalAlignment.Bottom
     elseif Library.NotifyCorner == "Top Left" then
         anchor = Vector2.new(0, 0)
         npos = UDim2.fromOffset(16, 16)
@@ -2849,6 +2870,7 @@ local function notifyHolderFrame()
     })
     local layout = vlist(Library._notifyHolder, 8)
     layout.HorizontalAlignment = align
+    layout.VerticalAlignment = valign
     return Library._notifyHolder
 end
 
@@ -3071,13 +3093,24 @@ function Library:_applyTheme()
     end
 end
 
+-- Recomputes derived palette entries after base colours change so custom
+-- palettes stay coherent (presets already supply their own tuned values).
+function Library:_recomputeDerived()
+    local white = Color3.new(1, 1, 1)
+    Theme.AccentGlow  = Util.lerpColor(Theme.Accent, white, 0.28)
+    Theme.AccentSoft  = Util.lerpColor(Theme.Background, Theme.Accent, 0.20)
+    Theme.CardHover   = Util.lerpColor(Theme.Card, white, 0.026)
+    Theme.FieldBorder = Util.lerpColor(Theme.Border, white, 0.030)
+    Theme.SliderTrack = Util.lerpColor(Theme.Border, white, 0.020)
+    Theme.ToggleOff   = Util.lerpColor(Theme.Border, white, 0.065)
+end
+
 Library.CurrentPreset = "Violet"
 
 function Library:SetAccent(color)
     if typeof(color) ~= "Color3" then return end
     Theme.Accent = color
-    Theme.AccentGlow = Util.lerpColor(color, Color3.new(1, 1, 1), 0.28)
-    Theme.AccentSoft = Util.lerpColor(Theme.Background, color, 0.20)
+    self:_recomputeDerived()
     self.CurrentPreset = "Custom"
     self:_applyTheme()
 end
@@ -3192,6 +3225,27 @@ function Library:ResetCustomization()
     self:SetPanelTransparency(0)
     self:SetWindowSize(940, 620)
     self:SetSidebarWidth(200)
+    self:applyBuilderOptions({
+        Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
+        ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
+        ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
+        ShowStatus = true, ShowHint = true, RoundedDock = true,
+        WindowOpacity = 0, ScrollThickness = 3,
+        TooltipsEnabled = true, RowHoverEnabled = true, NotifyCorner = "Top Right",
+    })
+    self:_applyEdgeOptions({
+        WinRadius = 6, WinEdgeThick = 1, WinEdgeTrans = 0.08,
+        CardRadius = 5, CardEdgeThick = 1, CardEdgeTrans = 0.22,
+        CardBorders = true, CardDividers = true, CardHeaderH = 42,
+        TabRadius = 4, TabHeight = 36, TabGap = 2,
+        ControlRadius = 4, ControlEdgeThick = 1, ControlEdgeTrans = 0.40,
+        SliderThick = 6, ToggleStyle = "Pill", ButtonStyle = "Flat", NavStyle = "Accent bar",
+    })
+    if self.Window then
+        self.Window._navStyle = "Accent bar"
+        self.Window._refreshNav()
+    end
+    self.CurrentPreset = "Violet"
 end
 
 -- Applies whole-UI shell choices from the Customize builder
@@ -3217,6 +3271,8 @@ function Library:applyBuilderOptions(d)
 
     local hh = d.HeaderStyle == "Compact" and 44 or (d.HeaderStyle == "Tall" and 70 or 56)
     win._topBar.Size = UDim2.new(1, 0, 0, hh)
+    win._topTabBar.Position = UDim2.fromOffset(18, hh + 4)
+    win._dock.Position = UDim2.new(0.5, 0, 0, hh + 4)
     if win._topRule then
         win._topRule.Visible = d.ShowHeaderRule ~= false
         win._topRule.Position = UDim2.fromOffset(18, hh - 1)
@@ -3226,7 +3282,7 @@ function Library:applyBuilderOptions(d)
         win._pageSub.Visible = d.HeaderStyle ~= "Compact" and d.ShowBreadcrumb ~= false
         win._pageSub.Position = UDim2.fromOffset(20, hh - 22)
     end
-    local contentY = isDock and 74 or (hh + (isTop and 48 or 8))
+    local contentY = isDock and (hh + 52) or (hh + (isTop and 48 or 8))
     win._pagesHolder.Position = UDim2.fromOffset(18, contentY)
     win._pagesHolder.Size = UDim2.new(1, -36, 1, -(contentY + 10))
 
@@ -3296,6 +3352,8 @@ function Library:applyBuilderOptions(d)
             if lay then
                 lay.HorizontalAlignment = (d.NotifyCorner == "Top Left")
                     and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right
+                lay.VerticalAlignment = (d.NotifyCorner == "Bottom Right")
+                    and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
             end
         end
     end
@@ -3368,6 +3426,92 @@ function Library:SetFlags(data)
             else
                 self.Flags[k] = v
             end
+            -- Silent loads bypass control callbacks; keep library-level state in sync
+            if k == "AutoLoad" then
+                self.AutoLoadConfig = v and true or false
+            elseif k == "AutoSave" then
+                self.AutoSaveConfig = v and true or false
+            elseif k == "AutoName" then
+                self.AutoLoadName = tostring(v)
+                if self._autoStatus then self._autoStatus.Text = "Auto target: " .. self.AutoLoadName end
+            elseif k == "ShowKeybinds" then
+                self:ShowKeybindList(v and true or false)
+            elseif k == "MenuToggleKey" then
+                local name = tostring(v)
+                if name == "None" then
+                    self.ToggleKeybind = nil
+                else
+                    local ok, key = pcall(function() return Enum.KeyCode[name] end)
+                    if ok and key then self.ToggleKeybind = key end
+                end
+                if self._keyHint then
+                    self._keyHint.Text = (self.ToggleKeybind and self.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
+                end
+            end
+        end
+    end
+end
+
+-- Applies the full set of edge / component style options to the live menu.
+-- Shared by the Customize builder and config loading so they stay identical.
+function Library:_applyEdgeOptions(d)
+    if type(d) ~= "table" then return end
+    local E = Library._edges
+    if E.windowCorner and d.WinRadius then E.windowCorner.CornerRadius = UDim.new(0, d.WinRadius) end
+    if E.window then
+        if d.WinEdgeThick then E.window.Thickness = d.WinEdgeThick end
+        if d.WinEdgeTrans then E.window.Transparency = d.WinEdgeTrans end
+    end
+    for _, e in ipairs(E.cards) do
+        if e.stroke then
+            if d.CardEdgeThick then e.stroke.Thickness = d.CardEdgeThick end
+            if d.CardBorders == false then
+                e.stroke.Transparency = 1
+            elseif d.CardEdgeTrans ~= nil then
+                e.stroke.Transparency = d.CardEdgeTrans
+            end
+        end
+        if e.corner and d.CardRadius then e.corner.CornerRadius = UDim.new(0, d.CardRadius) end
+        if e.divider and d.CardDividers ~= nil then e.divider.Visible = d.CardDividers end
+    end
+    for _, h in ipairs(E.headers) do
+        if d.CardHeaderH then h.Size = UDim2.new(1, 0, 0, d.CardHeaderH) end
+    end
+    for _, t in ipairs(E.tabs) do
+        if t.btn and d.TabHeight then t.btn.Size = UDim2.new(1, 0, 0, d.TabHeight) end
+        if t.corner and d.TabRadius then t.corner.CornerRadius = UDim.new(0, d.TabRadius) end
+        if t.bar and d.NavStyle == "Accent bar" and d.TabHeight then
+            t.bar.Position = UDim2.fromOffset(0, math.max(2, (d.TabHeight - 20) / 2))
+        end
+    end
+    if self.Window and self.Window._navLayout and d.TabGap then
+        self.Window._navLayout.Padding = UDim.new(0, d.TabGap)
+    end
+    for _, c in ipairs(E.controls) do
+        if c.corner then
+            if c.role == "Toggle" then
+                c.corner.CornerRadius = UDim.new(0,
+                    d.ToggleStyle == "Pill" and 11 or (d.ToggleStyle == "Square" and 3 or (d.ControlRadius or Radius.Control)))
+            elseif c.role == "Slider" then
+                c.corner.CornerRadius = UDim.new(0, (d.SliderThick or 6) / 2)
+            elseif d.ControlRadius then
+                c.corner.CornerRadius = UDim.new(0, d.ControlRadius)
+            end
+        end
+        if c.stroke and d.ControlEdgeThick then c.stroke.Thickness = d.ControlEdgeThick end
+        if c.role == "Button" or c.role == "Dropdown" or c.role == "Input" then
+            if d.ButtonStyle == "Ghost" then
+                if c.stroke then c.stroke.Transparency = 0.25 end
+            elseif (d.ButtonStyle == "Outlined" or d.ButtonStyle == "Filled") and c.stroke then
+                c.stroke.Transparency = 0.1
+            elseif c.stroke and d.ControlEdgeTrans ~= nil then
+                c.stroke.Transparency = d.ControlEdgeTrans
+            end
+        end
+        if c.role == "Slider" and c.track and d.SliderThick then
+            c.track.Size = UDim2.new(1, 0, 0, d.SliderThick)
+        elseif c.role == "Toggle" and c.track and d.ToggleStyle then
+            c.track.BackgroundTransparency = d.ToggleStyle == "Outline" and 0.90 or 0
         end
     end
 end
@@ -3384,13 +3528,10 @@ function Library:_applyUIThemeData(t)
                 Theme[k] = c
             end
         end
-        if typeof(t.Colors.Accent) == "Color3" then
-            Theme.Accent = t.Colors.Accent
-            Theme.AccentGlow = Util.lerpColor(Theme.Accent, Color3.new(1, 1, 1), 0.28)
-            Theme.AccentSoft = Util.lerpColor(Theme.Background, Theme.Accent, 0.20)
-        end
+        self:_recomputeDerived()
         self:_applyTheme()
     end
+    if t.Preset then self.CurrentPreset = t.Preset end
     if t.CornerScale then self:SetCornerScale(t.CornerScale) end
     if t.TextScale then self:SetTextScale(t.TextScale) end
     if t.SpacingScale then self:SetSpacingScale(t.SpacingScale) end
@@ -3412,30 +3553,9 @@ function Library:_applyUIThemeData(t)
             self.Window._refreshNav()
         end
         self:applyBuilderOptions(t)
-        if t.WinRadius or t.CardRadius or t.TabHeight or t.ControlRadius then
-            local E = Library._edges
-            if E.windowCorner and t.WinRadius then E.windowCorner.CornerRadius = UDim.new(0, t.WinRadius) end
-            if E.window then
-                if t.WinEdgeThick then E.window.Thickness = t.WinEdgeThick end
-                if t.WinEdgeTrans then E.window.Transparency = t.WinEdgeTrans end
-            end
-            for _, e in ipairs(E.cards) do
-                if e.corner and t.CardRadius then e.corner.CornerRadius = UDim.new(0, t.CardRadius) end
-                if e.stroke and t.CardEdgeThick then e.stroke.Thickness = t.CardEdgeThick end
-                if e.divider and t.CardDividers ~= nil then e.divider.Visible = t.CardDividers end
-            end
-            for _, h in ipairs(E.headers) do
-                if t.CardHeaderH then h.Size = UDim2.new(1, 0, 0, t.CardHeaderH) end
-            end
-            for _, tb in ipairs(E.tabs) do
-                if tb.btn and t.TabHeight then tb.btn.Size = UDim2.new(1, 0, 0, t.TabHeight) end
-                if tb.corner and t.TabRadius then tb.corner.CornerRadius = UDim.new(0, t.TabRadius) end
-            end
-            if self.Window._navLayout and t.TabGap then
-                self.Window._navLayout.Padding = UDim.new(0, t.TabGap)
-            end
-        end
+        self:_applyEdgeOptions(t)
     end
+    if self._syncCustomizeControls then self._syncCustomizeControls() end
 end
 
 function Library:_queueAutoSave()
@@ -3578,6 +3698,9 @@ function Library:BuildMenuSection(tab)
             if ok and key then
                 Library.ToggleKeybind = key
             end
+            if Library._keyHint then
+                Library._keyHint.Text = (Library.ToggleKeybind and Library.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
+            end
         end,
     })
     box:AddButton({
@@ -3608,7 +3731,10 @@ function Library:BuildCustomizeSection(target)
     tab._customizeBuilt = true
 
     local win = self.Window
-    local presets = self:GetPresets()
+    local presets = { "Custom" }
+    for _, name in ipairs(self:GetPresets()) do
+        table.insert(presets, name)
+    end
     local fonts = { "BuilderSans", "Gotham", "SourceSans", "Code", "Arcade" }
     local layouts = { "Sidebar", "Top Bar", "Floating Dock", "Icon Rail" }
     local headers = { "Standard", "Compact", "Tall" }
@@ -3648,62 +3774,23 @@ function Library:BuildCustomizeSection(target)
     local draft = newDraft()
     local controls = {}
     local statusLbl
+    local holder
     local refreshPreview
 
     local function markDirty()
         if statusLbl then statusLbl.Text = ("Unsaved build  ·  press USE CUSTOMIZED UI to apply") end
     end
 
-    local function applyEdges(d)
-        local E = Library._edges
-        if E.windowCorner then E.windowCorner.CornerRadius = UDim.new(0, d.WinRadius) end
-        if E.window then
-            E.window.Thickness = d.WinEdgeThick
-            E.window.Transparency = d.WinEdgeTrans
-        end
-        for _, e in ipairs(E.cards) do
-            if e.stroke then
-                e.stroke.Thickness = d.CardEdgeThick
-                e.stroke.Transparency = d.CardBorders and d.CardEdgeTrans or 1
-            end
-            if e.corner then e.corner.CornerRadius = UDim.new(0, d.CardRadius) end
-            if e.divider then e.divider.Visible = d.CardDividers end
-        end
-        for _, h in ipairs(E.headers) do
-            h.Size = UDim2.new(1, 0, 0, d.CardHeaderH)
-        end
-        for _, t in ipairs(E.tabs) do
-            if t.btn then t.btn.Size = UDim2.new(1, 0, 0, d.TabHeight) end
-            if t.corner then t.corner.CornerRadius = UDim.new(0, d.TabRadius) end
-            if t.bar and d.NavStyle == "Accent bar" then
-                t.bar.Position = UDim2.fromOffset(0, math.max(2, (d.TabHeight - 20) / 2))
-            end
-        end
-        if win and win._navLayout then win._navLayout.Padding = UDim.new(0, d.TabGap) end
-        for _, c in ipairs(E.controls) do
-            if c.corner then
-                if c.role == "Toggle" then
-                    c.corner.CornerRadius = UDim.new(0,
-                        d.ToggleStyle == "Pill" and 11 or (d.ToggleStyle == "Square" and 3 or d.ControlRadius))
-                elseif c.role == "Slider" then
-                    c.corner.CornerRadius = UDim.new(0, d.SliderThick / 2)
-                else
-                    c.corner.CornerRadius = UDim.new(0, d.ControlRadius)
-                end
-            end
-            if c.stroke then
-                c.stroke.Thickness = d.ControlEdgeThick
-                if c.role ~= "Toggle" and c.role ~= "Slider" then
-                    c.stroke.Transparency = (d.ButtonStyle == "Outlined" or d.ButtonStyle == "Ghost")
-                        and 0.1 or d.ControlEdgeTrans
-                end
-            end
-            if c.role == "Slider" and c.track then
-                c.track.Size = UDim2.new(1, 0, 0, d.SliderThick)
-            elseif c.role == "Button" then
-                if d.ButtonStyle == "Ghost" then c.stroke.Transparency = 0.25 end
-            elseif c.role == "Toggle" and c.track then
-                c.track.BackgroundTransparency = d.ToggleStyle == "Outline" and 0.90 or 0
+    local function snapshot(src)
+        local out = {}
+        for k, v in pairs(src) do out[k] = v end
+        return out
+    end
+
+    local function syncControls()
+        for key, obj in pairs(controls) do
+            if obj and draft[key] ~= nil then
+                pcall(function() obj:SetValue(draft[key], true) end)
             end
         end
     end
@@ -3716,7 +3803,9 @@ function Library:BuildCustomizeSection(target)
             if Theme[k] ~= draft[k] then Theme[k] = draft[k] end
         end
         self:SetAccent(draft.Accent)
+        self:_recomputeDerived()
         self:_applyTheme()
+        self.CurrentPreset = draft.Preset
 
         if draft.CardStyle == "Glass" then
             draft.Opacity = 0.22
@@ -3734,7 +3823,7 @@ function Library:BuildCustomizeSection(target)
         self:SetSpacingScale(draft.SpacingScale)
         self:SetWindowSize(draft.Width, draft.Height)
         self:SetSidebarWidth(draft.SideW)
-        applyEdges(draft)
+        self:_applyEdgeOptions(draft)
         self:applyBuilderOptions(draft)
 
         if win then
@@ -3745,7 +3834,8 @@ function Library:BuildCustomizeSection(target)
             for _, ic in ipairs(win._navIcons) do ic.Visible = draft.ShowIcons end
         end
 
-        applied = newDraft()
+        applied = snapshot(draft)
+        syncControls()
         self.Flags["__UITheme"] = {
             Preset = draft.Preset,
             Colors = {
@@ -3777,16 +3867,9 @@ function Library:BuildCustomizeSection(target)
             TooltipsEnabled = draft.TooltipsEnabled, RowHoverEnabled = draft.RowHoverEnabled,
             NotifyCorner = draft.NotifyCorner, HeaderAlign = draft.HeaderAlign,
         }
+        if self.AutoSaveConfig then self:_queueAutoSave() end
         if statusLbl then statusLbl.Text = ("Applied  ·  menu rebuilt") end
         self:Notify("Custom UI applied", 2, "success")
-    end
-
-    local function syncControls()
-        for key, obj in pairs(controls) do
-            if obj and draft[key] ~= nil then
-                pcall(function() obj:SetValue(draft[key], true) end)
-            end
-        end
     end
 
     local function discard()
@@ -3798,55 +3881,10 @@ function Library:BuildCustomizeSection(target)
         if statusLbl then statusLbl.Text = ("Build discarded  ·  preview restored") end
     end
 
-    -- ------------------------------------------------------------
-    -- Big full-width preview stage
-    -- ------------------------------------------------------------
     local oldSetActive = tab._setActive
     tab._setActive = function(on, prev, instant)
         oldSetActive(on, prev, instant)
         if on and tab._refreshPreview then task.defer(tab._refreshPreview) end
-    end
-
-    local stage = new("Frame", {
-        Name = "PreviewStage",
-        Size = UDim2.new(1, 0, 0, 320),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Parent = tab._page or tab:AddLeftGroupbox("_", "_").Body,
-    })
-    local stageCard = new("Frame", {
-        Size = UDim2.new(1, -2, 1, -8),
-        Position = UDim2.fromOffset(1, 0),
-        BorderSizePixel = 0,
-        Parent = stage,
-    })
-    themed(stageCard, "BackgroundColor3", "Card")
-    corner(stageCard, Radius.Card)
-    stroke(stageCard, "Border", 1, 0.22)
-    textLabel(stageCard, "LIVE UI BUILDER PREVIEW", "Text",
-        UDim2.new(0.7, 0, 0, 16), UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
-    textLabel(stageCard, "Preview only — press USE CUSTOMIZED UI to build this look",
-        "TextMuted", UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 286), 9, Library.FontMedium)
-
-    local holder = new("ScrollingFrame", {
-        Size = UDim2.new(1, -24, 1, -44),
-        Position = UDim2.fromOffset(12, 28),
-        CanvasSize = UDim2.new(),
-        AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 3,
-        ScrollBarImageTransparency = 0.4,
-        ClipsDescendants = true,
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Parent = stageCard,
-    })
-    themed(holder, "ScrollBarImageColor3", "Accent")
-
-    if tab._leftCol and tab._rightCol then
-        tab._leftCol.Size = UDim2.new(0.5, -30, 1, -338)
-        tab._leftCol.Position = UDim2.fromOffset(24, 332)
-        tab._rightCol.Size = UDim2.new(0.5, -30, 1, -338)
-        tab._rightCol.Position = UDim2.new(0.5, 6, 0, 332)
     end
 
     local function pvText(parent, str, color, size, pos, textSize, font)
@@ -4335,7 +4373,6 @@ function Library:BuildCustomizeSection(target)
     local resetBtn = studioBtn("Reset", 58, false)
     resetBtn.LayoutOrder = 5
     resetBtn.Parent = toolbar
-    local resetBtn = studioBtn("Reset", 58, false)
 
     -- Category pills
     local categories = { "Shell", "Colours", "Edges", "Styles", "Chrome", "Extras", "Recipes" }
@@ -4400,16 +4437,24 @@ function Library:BuildCustomizeSection(target)
         UDim2.fromOffset(12, 8), 10, Library.FontBold).TextTransparency = 0.15
     textLabel(previewStage, "Scroll the preview to see the whole page  ·  press USE CUSTOMIZED UI to apply",
         "TextMuted", UDim2.new(1, -24, 0, 12), UDim2.new(0, 12, 1, -18), 9, Library.FontMedium)
-    statusLbl = pvText(previewStage, "Editing a preview  ·  real menu unchanged", Theme.TextMuted,
+    statusLbl = textLabel(previewStage, "Editing a preview  ·  real menu unchanged", "TextMuted",
         UDim2.new(0.6, 0, 0, 14), UDim2.new(1, -12, 0, 8), 9, Library.FontMedium)
     statusLbl.TextXAlignment = Enum.TextXAlignment.Right
 
-    holder.Parent = previewStage
-    holder.Size = UDim2.new(1, -24, 1, -46)
-    holder.Position = UDim2.fromOffset(12, 26)
-    holder.ClipsDescendants = true
+    holder = new("ScrollingFrame", {
+        Size = UDim2.new(1, -24, 1, -46),
+        Position = UDim2.fromOffset(12, 26),
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageTransparency = 0.4,
+        ClipsDescendants = true,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Parent = previewStage,
+    })
+    themed(holder, "ScrollBarImageColor3", "Accent")
     Library._scrolls[holder] = true
-    if stage and stage.Parent then stage:Destroy() end
 
     -- Controls area: all categories stacked in one continuous scroll;
     -- category pills jump to a section instead of hiding the rest.
@@ -4452,7 +4497,7 @@ function Library:BuildCustomizeSection(target)
         end
         local f = categoryFrames[name]
         if f then
-            controlsStage.CanvasPosition = Vector2.new(0, math.max(0, f.Position.Y - 8))
+            controlsStage.CanvasPosition = Vector2.new(0, math.max(0, f.Position.Y.Offset - 8))
         end
     end
     for _, name in ipairs(categories) do
@@ -4465,27 +4510,6 @@ function Library:BuildCustomizeSection(target)
         g.Card.Size = UDim2.new(1 / cols, -12 / cols, 0, 0)
         g.Card.LayoutOrder = #f:GetChildren()
         return g
-    end
-
-    local function enc(v)
-        if typeof(v) == "Color3" then
-            return { __c = true, r = v.R, g = v.G, b = v.B }
-        elseif type(v) == "table" then
-            local o = {}
-            for k, x in pairs(v) do o[k] = enc(x) end
-            return o
-        end
-        return v
-    end
-    local function dec(v)
-        if type(v) == "table" and v.__c then
-            return Color3.new(v.r or 0, v.g or 0, v.b or 0)
-        elseif type(v) == "table" then
-            local o = {}
-            for k, x in pairs(v) do o[k] = dec(x) end
-            return o
-        end
-        return v
     end
 
     applyBtn.MouseButton1Click:Connect(function()
@@ -4513,7 +4537,7 @@ function Library:BuildCustomizeSection(target)
         local name = tostring(buildName.Text)
         if name == "" then name = "default" end
         local ok = pcall(function()
-            writefile("HollowoodzBuilds/" .. name .. ".json", HttpService:JSONEncode(enc(draft)))
+            writefile("HollowoodzBuilds/" .. name .. ".json", HttpService:JSONEncode(encodeValue(draft)))
         end)
         self:Notify(ok and ("Saved build: " .. name) or "Save failed", 2, ok and "success" or "error")
     end)
@@ -4530,7 +4554,7 @@ function Library:BuildCustomizeSection(target)
         end
         local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
         if ok and type(data) == "table" then
-            local d = dec(data)
+            local d = decodeValue(data)
             for k, v in pairs(d) do
                 if draft[k] ~= nil then draft[k] = v end
             end
@@ -4573,7 +4597,7 @@ function Library:BuildCustomizeSection(target)
         refreshPreview()
     end
 
-    studio:GetPropertyChangedSignal("AbsoluteSize"):Connect(selfHeal)
+    connect(studio:GetPropertyChangedSignal("AbsoluteSize"), selfHeal)
     selectCategory(categories[1])
 
 
@@ -4660,6 +4684,7 @@ function Library:BuildCustomizeSection(target)
             Callback = function(c)
                 draft[key] = c
                 draft.Preset = "Custom"
+                if controls.Preset then controls.Preset:SetValue("Custom", true) end
                 refreshPreview()
                 markDirty()
             end,
@@ -4800,6 +4825,7 @@ function Library:BuildCustomizeSection(target)
     rc:AddLabel("Pick a full look, then tweak any category.", { Color = "TextMuted", Wrap = true })
 
 
+    self._syncCustomizeControls = syncControls
     tab._refreshPreview = selfHeal
     selfHeal()
     return tab
@@ -4882,6 +4908,7 @@ function Library:BuildSettingsSection(target)
     local bindBtn
     bindBtn = binds:AddButton({
         Text = "Bind a key...",
+        IgnoreQuickBind = true,
         Func = function()
             if self._bindArmed then
                 self._bindArmed = false
@@ -5065,6 +5092,16 @@ function Library:Unload()
     self._status = nil
     self._keyHint = nil
     self._autoStatus = nil
+    self._syncCustomizeControls = nil
+    table.clear(self._corners)
+    table.clear(self._panels)
+    table.clear(self._keyListRows)
+    table.clear(self._edges.cards)
+    table.clear(self._edges.tabs)
+    table.clear(self._edges.controls)
+    table.clear(self._edges.headers)
+    self._edges.window = nil
+    self._edges.windowCorner = nil
     self.Window = nil
 end
 
