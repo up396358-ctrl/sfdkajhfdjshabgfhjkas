@@ -1,21 +1,3 @@
---[[
-╔══════════════════════════════════════════════════════════════════════════════╗
-║                                                                              ║
-║   D A S H B O A R D   U I   L I B R A R Y                                    ║
-║   Version 3.1.0                                                              ║
-║                                                                              ║
-║   Production control-panel aesthetic (Linoria-compatible public API).          ║
-║   Brand / title / logo / status are CreateWindow config only — nothing        ║
-║   is hard-coded into the chrome.                                             ║
-║                                                                              ║
-║   Features: sidebar nav, dual-column cards, HSV color picker, settings        ║
-║   panel, search, keybind picker, animated toggles/sliders/dropdowns,         ║
-║   background texture, mobile scale + float controls, theme registry,         ║
-║   notification stack, config helpers.                                        ║
-║                                                                              ║
-╚══════════════════════════════════════════════════════════════════════════════╝
-]]
-
 local Players           = game:GetService("Players")
 local TweenService      = game:GetService("TweenService")
 local UserInputService  = game:GetService("UserInputService")
@@ -2132,7 +2114,9 @@ function Library:CreateWindow(config)
             end
 
             --------------------------------------------------------
-            -- function GB:AddInput(idx, opts)
+            -- AddInput
+            --------------------------------------------------------
+            function GB:AddInput(idx, opts)
                 opts = type(opts) == "table" and opts or {}
                 if type(idx) == "table" then opts = idx; idx = opts.Text or HttpService:GenerateGUID(false) end
                 local text = opts.Text or tostring(idx)
