@@ -6743,6 +6743,30 @@ local function reactorSaveSpotifyCreds(bearer, dc)
     local payload = dc and ("dc|" .. dc) or (bearer and ("bearer|" .. bearer) or "")
     return pcall(writefile, reactorTokenPath(), payload)
 end
+local function reactorJobsPath()
+    return tostring(Library.ConfigFolder or "HollowoodzConfigs") .. "/saved_jobs.txt"
+end
+local function reactorLoadJobs()
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then return {} end
+    local ok, exists = pcall(isfile, reactorJobsPath())
+    if not ok or not exists then return {} end
+    local ok2, raw = pcall(readfile, reactorJobsPath())
+    if not ok2 or type(raw) ~= "string" then return {} end
+    local out = {}
+    for line in string.gmatch(raw, "[^\r\n]+") do
+        local id = string.gsub(line, "^%s*(.-)%s*$", "%1")
+        if id ~= "" and not table.find(out, id) then table.insert(out, id) end
+    end
+    return out
+end
+local function reactorSaveJobs(list)
+    if type(writefile) ~= "function" then return end
+    if type(makefolder) == "function" then
+        pcall(makefolder, tostring(Library.ConfigFolder or "HollowoodzConfigs"))
+    end
+    pcall(writefile, reactorJobsPath(), table.concat(list, "\n"))
+end
+
 local function reactorDeleteSpotifyToken()
     if type(isfile) ~= "function" or type(delfile) ~= "function" then return end
     pcall(function()
@@ -6837,6 +6861,15 @@ local function reactorHttp(method, url, headers, payload)
     end
 
     local diag = ""
+    -- Roblox's own HttpService is allowlisted on most executors; try it first
+    if method == "GET" then
+        local http = reactorService("HttpService")
+        if http then
+            local ok, body = pcall(function() return http:GetAsync(url, false, hdrs) end)
+            if ok and type(body) == "string" and body ~= "" then return true, body, nil end
+            if not ok then diag = tostring(body) end
+        end
+    end
     for _, req in ipairs(reqs) do
         if type(req) == "function" then
             local ok, res = pcall(req, opts)
@@ -6858,14 +6891,6 @@ local function reactorHttp(method, url, headers, payload)
             elseif not ok then
                 diag = tostring(res)
             end
-        end
-    end
-    if method == "GET" then
-        local http = reactorService("HttpService")
-        if http then
-            local ok, body = pcall(function() return http:GetAsync(url, false, hdrs) end)
-            if ok and type(body) == "string" and body ~= "" then return true, body, nil end
-            if not ok and diag == "" then diag = tostring(body) end
         end
     end
     return false, nil, diag ~= "" and diag or "no HTTP interface"
@@ -6974,9 +6999,7 @@ end
 
 local function reactorClearList(sc)
     for _, c in ipairs(sc:GetChildren()) do
-        if c:IsA("TextButton") or c:IsA("Frame") or c:IsA("ImageLabel") then
-            c:Destroy()
-        end
+        if c:IsA("GuiObject") then c:Destroy() end
     end
 end
 
@@ -7093,18 +7116,18 @@ function Library:BuildReactorWidgets()
     if self._reactorWidgets then return self._reactorWidgets end
     local vp = viewport()
     local gutter = math.max(0, vp.X / 2 - 300)
-    local w = math.clamp(math.floor((gutter - 24) / 2), 140, 196)
+    local w = math.clamp(math.floor((gutter - 24) / 2), 168, 210)
     local x1 = 8
     local x2 = x1 + w + 6
     local y = 56
-    local sideBySide = gutter >= w * 2 + 20
+    local sideBySide = gutter >= w * 2 + 8
     if not sideBySide then
         x2 = x1
     end
 
-    local serverH = math.min(430, math.max(260, vp.Y - 72))
-    local spotifyH = 252
-    local playersH = 200
+    local serverH = math.min(380, math.max(260, vp.Y - 90))
+    local spotifyH = 240
+    local playersH = 190
     local srvPos = { x1, y }
     local spPos = sideBySide and { x2, y } or { x1, y + serverH + 6 }
     local plPos = sideBySide and { x2, y + spotifyH + 6 } or { x1, y + serverH + 6 + spotifyH + 6 }
@@ -7199,7 +7222,7 @@ function Library:BuildReactorWidgets()
         end },
     })
 
-    local savedJobs = {}
+    local savedJobs = reactorLoadJobs()
     local jobRow = new("Frame", {
         Size = UDim2.new(1, 0, 0, 24),
         BackgroundTransparency = 1,
@@ -7257,7 +7280,10 @@ function Library:BuildReactorWidgets()
             self:Notify("Paste a Job ID first", 2, "error")
             return
         end
-        if not table.find(savedJobs, id) then table.insert(savedJobs, id) end
+        if not table.find(savedJobs, id) then
+            table.insert(savedJobs, id)
+            reactorSaveJobs(savedJobs)
+        end
         jobInput.Text = ""
         reactorAsync(function() pcall(refreshServers) end)
     end)
@@ -7366,7 +7392,7 @@ function Library:BuildReactorWidgets()
         reactorClearList(srvList)
         srvSub.Text = source
         themedTween(srvSub, "TextColor3",
-            string.find(source, "blocked", 1, true) and "Risk" or "TextMuted", Anim.Quick)
+            (not httpOk and #serverData == 0) and "Risk" or "TextMuted", Anim.Quick)
         selectedServer = serverData[1]
         if #serverData == 0 then
             local empty = textLabel(srvList, "No public servers available.\nPaste a Job ID above to join one.",
@@ -7432,9 +7458,14 @@ function Library:BuildReactorWidgets()
             end
             if httpOk then break end
         end
+        local shortDiag = diag or "blocked"
+        if string.find(shortDiag, "6860", 1, true)
+            or string.find(string.lower(shortDiag), "dangerous", 1, true) then
+            shortDiag = "HTTP blocked"
+        end
         local source = httpOk
             and ("Roblox · " .. #serverData .. " servers found")
-            or ("HTTP blocked (" .. diag .. ") · " .. #serverData .. " native (add Job ID)")
+            or (shortDiag .. " · " .. #serverData .. " available (add Job ID)")
         renderServers(source)
     end
     end) -- end Servers build
@@ -7501,6 +7532,27 @@ function Library:BuildReactorWidgets()
 
     -- Official Spotify Web API (needs a user Bearer token with
     -- user-read-playback-state + user-modify-playback-state and an active device)
+    local lastSpotifyErr = nil
+    local function spotifyStatus(msg)
+        if not msg then
+            lastSpotifyErr = nil
+            if spMode then
+                spMode.Text = (bridge or self.SpotifyToken or self.SpotifyDc)
+                    and "Spotify connected" or "Preview + Spotify"
+            end
+            return
+        end
+        if spMode then spMode.Text = "HTTP blocked" end
+        local s = tostring(msg)
+        if string.find(s, "6860", 1, true) or string.find(string.lower(s), "dangerous", 1, true) then
+            return -- executor blocked it; status label is enough, no toast spam
+        end
+        if s ~= lastSpotifyErr then
+            lastSpotifyErr = s
+            self:Notify("Spotify: " .. s, 3, "error")
+        end
+    end
+
     local function spotifyAccessToken()
         if self.SpotifyToken then return self.SpotifyToken end
         if not self.SpotifyDc then return nil end
@@ -7525,7 +7577,7 @@ function Library:BuildReactorWidgets()
         reactorAsync(function()
             local token = spotifyAccessToken()
             if not token then
-                self:Notify("Spotify connect failed (check sp_dc / HTTP)", 3, "error")
+                spotifyStatus("connect failed (check sp_dc / HTTP)")
                 return
             end
             local ok, body, status = reactorHttp(method,
@@ -7543,9 +7595,10 @@ function Library:BuildReactorWidgets()
                 end
             end
             if not ok then
-                if status then self:Notify("Spotify: " .. tostring(status), 3, "error") end
+                spotifyStatus(status or "HTTP blocked")
                 return
             end
+            spotifyStatus(nil)
             if cb then cb(body, status) end
         end)
         return true
@@ -8070,7 +8123,13 @@ function Library:BuildReactorWidgets()
             return
         end
         local entered = string.gsub(tostring(tokenInput.Text or ""), "^%s*(.-)%s*$", "%1")
-        if entered ~= "" then self:SetSpotifyToken(entered, true, dcMode) end
+        if entered ~= "" then
+            self:SetSpotifyToken(entered, true, dcMode)
+            tokenInput.Text = "" -- never leave the credential visible in the field
+            if self.SpotifyToken or self.SpotifyDc then
+                tokenInput.PlaceholderText = "Connected · saved locally"
+            end
+        end
         if not self.SpotifyToken and not self.SpotifyDc and type(getgenv) == "function" then
             local ok, g = pcall(getgenv)
             if ok and type(g) == "table" and g.SpotifyToken then
@@ -8114,7 +8173,7 @@ function Library:BuildReactorWidgets()
             reactorAsync(function()
                 local access = spotifyAccessToken()
                 if not access then
-                    self:Notify("Spotify connect failed (check sp_dc / HTTP)", 3, "error")
+                    spotifyStatus("connect failed (check sp_dc / HTTP)")
                     return
                 end
                 local url = "https://api.spotify.com/v1/search?q="
@@ -8123,7 +8182,7 @@ function Library:BuildReactorWidgets()
                     ["Authorization"] = "Bearer " .. access,
                 })
                 if not body then
-                    self:Notify("Spotify search failed (check token / HTTP)", 3, "error")
+                    spotifyStatus("search blocked (HTTP)")
                     return
                 end
                 local ok, data = pcall(function()
@@ -8180,7 +8239,7 @@ function Library:BuildReactorWidgets()
             local body = reactorHttpGet(
                 "https://api.deezer.com/search?q=" .. reactorUrlEncode(raw) .. "&limit=20")
             if not body then
-                self:Notify("Music search unavailable (HTTP blocked)", 3, "error")
+                spotifyStatus("music search blocked (HTTP)")
                 return
             end
             local ok, data = pcall(function()
