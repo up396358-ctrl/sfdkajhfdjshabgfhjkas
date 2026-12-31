@@ -1277,6 +1277,16 @@ local function makeGroup(col, title, iconName, tab)
     local cardStroke = stroke(card, "Border", 1, 0.06)
     -- Contextual draws the stroke inside the card so no edge gets clipped
     cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    -- Machined 1px top edge highlight (neutral, not decorative)
+    local topEdge = new("Frame", {
+        Size = UDim2.new(1, -2, 0, 1),
+        Position = UDim2.fromOffset(1, 0),
+        BackgroundTransparency = 0.86,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Parent = card,
+    })
+    themed(topEdge, "BackgroundColor3", "Highlight")
     vlist(card, 0)
 
     if tab then
@@ -2629,7 +2639,7 @@ function Library:CreateWindow(config)
     themed(outer, "BackgroundColor3", "Background")
     local outerCorner = corner(outer, Radius.Window)
     Library._edges.windowCorner = outerCorner
-    local outerStroke = stroke(outer, "Border", 1, 0.04)
+    local outerStroke = stroke(outer, "Border", 1, 0.02)
     Library._edges.window = outerStroke
     local backdrop = buildBackdrop(outer)
 
@@ -2649,9 +2659,9 @@ function Library:CreateWindow(config)
     local titleGrad = new("UIGradient", {
         Rotation = 135,
         Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0.84),
-            NumberSequenceKeypoint.new(0.50, 0.92),
-            NumberSequenceKeypoint.new(1.00, 0.98),
+            NumberSequenceKeypoint.new(0.00, 0.80),
+            NumberSequenceKeypoint.new(0.50, 0.90),
+            NumberSequenceKeypoint.new(1.00, 0.96),
         }),
         Parent = titleBar,
     })
@@ -2850,6 +2860,15 @@ function Library:CreateWindow(config)
     corner(profile, 2)
     local profileStroke = stroke(profile, "Border", 1, 0.10)
     profileStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    local profileEdge = new("Frame", {
+        Size = UDim2.new(1, -2, 0, 1),
+        Position = UDim2.fromOffset(1, 0),
+        BackgroundTransparency = 0.84,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Parent = profile,
+    })
+    themed(profileEdge, "BackgroundColor3", "Highlight")
     local avatarUrl = ""
     if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
         avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150"
@@ -3213,6 +3232,8 @@ function Library:CreateWindow(config)
         })
         tab._btn = btn
         local navCorner = corner(btn, Radius.Tab)
+        local navStroke = stroke(btn, "Border", 1, 1)
+        navStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 
         local bar = new("Frame", {
             Size = UDim2.new(0, 3, 0, 20),
@@ -3278,6 +3299,7 @@ function Library:CreateWindow(config)
         tab._setActive = function(on)
             themedTween(btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
             btn.BackgroundTransparency = on and 0 or 1
+            navStroke.Transparency = on and 0.22 or 1
             themedTween(tabText, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
             local style = window._navStyle or "Accent bar"
             bar.Visible = on and style ~= "None"
@@ -3300,6 +3322,7 @@ function Library:CreateWindow(config)
         btn.MouseEnter:Connect(function()
             if window.ActiveTab ~= tab then
                 btn.BackgroundTransparency = 0
+                navStroke.Transparency = 0.35
                 themedTween(btn, "BackgroundColor3", "CardHover", Anim.Quick)
                 themedTween(tabText, "TextColor3", "TextDim", Anim.Quick)
             end
@@ -3307,6 +3330,7 @@ function Library:CreateWindow(config)
         btn.MouseLeave:Connect(function()
             if window.ActiveTab ~= tab then
                 btn.BackgroundTransparency = 1
+                navStroke.Transparency = 1
                 themedTween(tabText, "TextColor3", "TextMuted", Anim.Quick)
             end
         end)
