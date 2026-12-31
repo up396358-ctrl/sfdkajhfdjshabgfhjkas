@@ -824,6 +824,12 @@ connect(UserInputService.InputBegan, function(input, gp)
 
     if Library.ToggleKeybind and input.KeyCode == Library.ToggleKeybind then
         Library:Toggle()
+        local toggleName = Library.ToggleKeybind.Name
+        for _, kp in ipairs(Library.Keybinds) do
+            if kp.Value == toggleName and kp.Mode == "Toggle" then
+                kp:SetState(Library.Open)
+            end
+        end
         return
     end
 
@@ -2963,6 +2969,13 @@ function Library:CreateWindow(config)
         if self.Visible == v then return end
         self.Visible = v
         Library.Open = v
+        if Library.ToggleKeybind then
+            for _, kp in ipairs(Library.Keybinds) do
+                if kp.Value == Library.ToggleKeybind.Name and kp.Mode == "Toggle" then
+                    kp:SetState(v)
+                end
+            end
+        end
         Library:_closePopup()
         outer.Visible = v
     end
@@ -3387,6 +3400,8 @@ refreshKeyList = function()
             name = qb.Label or qb.Target or "Quick bind",
             key = qb.Key,
             textKey = "Text",
+            state = "—",
+            stateKey = "TextMuted",
             tip = "Quick bind [" .. tostring(qb.Key) .. "] → " .. tostring(qb.ControlType or "Control") .. " · " .. tostring(qb.Target or qb.Label),
         })
     end
