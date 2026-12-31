@@ -3621,7 +3621,29 @@ end
 --------------------------------------------------------------------
 -- 19. Themes and presets
 --------------------------------------------------------------------
+-- Guarantees readable text on any surface (including custom/imported themes)
+local function luminance(c)
+    return 0.2126 * (c and c.R or 0) + 0.7152 * (c and c.G or 0) + 0.0722 * (c and c.B or 0)
+end
+
+function Library:_ensureTextContrast()
+    local surface = luminance(Theme.Card)
+    if math.abs(surface - luminance(Theme.Text)) >= 0.40 then return end
+    if surface > 0.5 then
+        Theme.Text      = Color3.fromRGB(34, 42, 54)
+        Theme.TextDim   = Color3.fromRGB(72, 84, 100)
+        Theme.TextMuted = Color3.fromRGB(118, 130, 148)
+        Theme.KnobOff   = Color3.fromRGB(160, 172, 188)
+    else
+        Theme.Text      = Color3.fromRGB(242, 244, 249)
+        Theme.TextDim   = Color3.fromRGB(170, 174, 188)
+        Theme.TextMuted = Color3.fromRGB(108, 113, 128)
+        Theme.KnobOff   = Color3.fromRGB(190, 193, 202)
+    end
+end
+
 function Library:_applyTheme()
+    self:_ensureTextContrast()
     for obj, props in pairs(self._registry) do
         for prop, key in pairs(props) do
             local c = Theme[key]
