@@ -159,12 +159,12 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(8, 8, 11),
-    Sidebar     = Color3.fromRGB(11, 11, 15),
-    Card        = Color3.fromRGB(15, 15, 20),
-    CardHover   = Color3.fromRGB(22, 22, 29),
-    Border      = Color3.fromRGB(36, 37, 46),
-    Accent      = Color3.fromRGB(168, 120, 255),
+    Background  = Color3.fromRGB(6, 6, 8),
+    Sidebar     = Color3.fromRGB(9, 9, 12),
+    Card        = Color3.fromRGB(13, 13, 17),
+    CardHover   = Color3.fromRGB(22, 22, 28),
+    Border      = Color3.fromRGB(48, 49, 58),
+    Accent      = Color3.fromRGB(170, 110, 255),
     Accent2     = Color3.fromRGB(110, 160, 255),
     Accent3     = Color3.fromRGB(230, 110, 210),
     Multicolor  = true,
@@ -246,11 +246,11 @@ local LightText = {
 
 local Presets = {
     Violet = makePreset(
-        Color3.fromRGB(8, 8, 11), Color3.fromRGB(11, 11, 15),
-        Color3.fromRGB(15, 15, 20), Color3.fromRGB(22, 22, 29),
-        Color3.fromRGB(36, 37, 46), Color3.fromRGB(168, 120, 255),
-        Color3.fromRGB(9, 9, 12), Color3.fromRGB(44, 45, 56),
-        Color3.fromRGB(39, 40, 50)),
+        Color3.fromRGB(6, 6, 8), Color3.fromRGB(9, 9, 12),
+        Color3.fromRGB(13, 13, 17), Color3.fromRGB(22, 22, 28),
+        Color3.fromRGB(48, 49, 58), Color3.fromRGB(170, 110, 255),
+        Color3.fromRGB(7, 7, 10), Color3.fromRGB(56, 57, 68),
+        Color3.fromRGB(44, 45, 54)),
     Blue = makePreset(
         Color3.fromRGB(8, 14, 28), Color3.fromRGB(12, 21, 40),
         Color3.fromRGB(16, 27, 50), Color3.fromRGB(23, 37, 66),
@@ -535,7 +535,7 @@ local PresetStyles = {
     }),
 }
 
-local Radius = { Window = 3, Card = 2, Control = 2, Tab = 2, Tiny = 1, Popup = 3 }
+local Radius = { Window = 0, Card = 0, Control = 0, Tab = 0, Tiny = 0, Popup = 0 }
 
 -- Space between a card and the column scrollbar
 local GUTTER = 14
@@ -1274,14 +1274,14 @@ local function makeGroup(col, title, iconName, tab)
     themed(card, "BackgroundColor3", "Card")
     panel(card)
     local cardCorner = corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1, 0.06)
+    local cardStroke = stroke(card, "Border", 1, 0)
     -- Contextual draws the stroke inside the card so no edge gets clipped
     cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     -- Machined 1px top edge highlight (neutral, not decorative)
     local topEdge = new("Frame", {
         Size = UDim2.new(1, -2, 0, 1),
         Position = UDim2.fromOffset(1, 0),
-        BackgroundTransparency = 0.86,
+        BackgroundTransparency = 0.80,
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = card,
@@ -1308,7 +1308,7 @@ local function makeGroup(col, title, iconName, tab)
     local headerBg = new("Frame", {
         Size = UDim2.new(1, -2, 1, -1),
         Position = UDim2.fromOffset(1, 0),
-        BackgroundTransparency = 0.42,
+        BackgroundTransparency = 0.30,
         BorderSizePixel = 0,
         ZIndex = 1,
         Parent = header,
@@ -1316,13 +1316,13 @@ local function makeGroup(col, title, iconName, tab)
     themed(headerBg, "BackgroundColor3", "CardHover")
 
     local textX = 12
-    local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 36), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
+    local titleLbl = textLabel(header, string.upper(title), "Text", UDim2.new(1, -(textX + 36), 1, 0), UDim2.fromOffset(textX, 0), 12, Library.FontBold)
 
     local chevron = icon(header, "chevron", 8, "TextMuted")
     chevron.Position = UDim2.new(1, -20, 0.5, -4)
 
     local divider = new("Frame", {
-        BackgroundTransparency = 0.12,
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 1),
         LayoutOrder = 2,
@@ -1502,9 +1502,31 @@ function Group:AddToggle(idx, opts)
         BorderSizePixel = 0,
         Parent = r,
     })
-    local bc = corner(box, 1)
+    local bc = corner(box, 0)
     local bs = stroke(box, "FieldBorder", 1, 0)
     table.insert(Library._edges.controls, { role = "Toggle", corner = bc, stroke = bs, track = box })
+    local checkA = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(5, 2),
+        Position = UDim2.fromOffset(4.5, 9.5),
+        Rotation = 45,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 3,
+        Parent = box,
+    })
+    local checkB = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(10, 2),
+        Position = UDim2.fromOffset(9.5, 7.5),
+        Rotation = -45,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 3,
+        Parent = box,
+    })
+    themed(checkA, "BackgroundColor3", "Background")
+    themed(checkB, "BackgroundColor3", "Background")
 
     local tgrad = new("UIGradient", {
         Color = ColorSequence.new({
@@ -1523,6 +1545,8 @@ function Group:AddToggle(idx, opts)
         themedTween(box, "BackgroundColor3", on and "Accent" or "Field", Anim.Quick)
         themedTween(bs, "Color", on and "AccentGlow" or "FieldBorder", Anim.Quick)
         bs.Transparency = on and 0.15 or 0
+        checkA.Visible = on
+        checkB.Visible = on
         themedTween(label, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
         Library:_refreshToggleGradient(tgrad, on)
     end
@@ -1582,7 +1606,7 @@ function Group:AddSlider(idx, opts)
     })
     themed(bar, "BackgroundColor3", "Field")
     local bc = corner(bar, 1)
-    local bs = stroke(bar, "FieldBorder", 1, 0.12)
+    local bs = stroke(bar, "FieldBorder", 1, 0)
     table.insert(Library._edges.controls, { role = "Slider", corner = bc, stroke = bs, track = bar })
 
     local fill = new("Frame", { BorderSizePixel = 0, Parent = bar })
@@ -1739,7 +1763,7 @@ function Group:AddDropdown(idx, opts)
     })
     themed(box, "BackgroundColor3", "Field")
     local dbc = corner(box, 1)
-    local boxStroke = stroke(box, "FieldBorder", 1, 0.12)
+    local boxStroke = stroke(box, "FieldBorder", 1, 0)
     table.insert(Library._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
     local boxScale = new("UIScale", { Parent = box })
 
@@ -2220,7 +2244,7 @@ function Group:AddInput(idx, opts)
     themed(box, "PlaceholderColor3", "TextMuted")
     local ibc = corner(box, Radius.Control)
     pad(box, 10, 0, 10, 0)
-    local s = stroke(box, "FieldBorder", 1, 0.22)
+    local s = stroke(box, "FieldBorder", 1, 0)
     table.insert(Library._edges.controls, { role = "Input", corner = ibc, stroke = s })
 
     box.Focused:Connect(function()
@@ -2639,7 +2663,7 @@ function Library:CreateWindow(config)
     themed(outer, "BackgroundColor3", "Background")
     local outerCorner = corner(outer, Radius.Window)
     Library._edges.windowCorner = outerCorner
-    local outerStroke = stroke(outer, "Border", 1, 0.02)
+    local outerStroke = stroke(outer, "Border", 1, 0)
     Library._edges.window = outerStroke
     local backdrop = buildBackdrop(outer)
 
@@ -2669,7 +2693,7 @@ function Library:CreateWindow(config)
     local titleRule = new("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
         Position = UDim2.fromOffset(0, 39),
-        BackgroundTransparency = 0.28,
+        BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         Parent = titleBar,
     })
@@ -2693,7 +2717,7 @@ function Library:CreateWindow(config)
     local sideRule = new("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
-        BackgroundTransparency = 0.12,
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Parent = sidebar,
     })
@@ -2858,7 +2882,7 @@ function Library:CreateWindow(config)
     })
     themed(profile, "BackgroundColor3", "Card")
     corner(profile, 2)
-    local profileStroke = stroke(profile, "Border", 1, 0.10)
+    local profileStroke = stroke(profile, "Border", 1, 0)
     profileStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     local profileEdge = new("Frame", {
         Size = UDim2.new(1, -2, 0, 1),
@@ -2984,7 +3008,9 @@ function Library:CreateWindow(config)
             ZIndex = 9,
             Parent = titleBar,
         })
-        corner(btn, 3)
+        corner(btn, 0)
+        local bs = stroke(btn, "Border", 1, 1)
+        bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
         local bg = new("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
@@ -2992,17 +3018,18 @@ function Library:CreateWindow(config)
             ZIndex = 1,
             Parent = btn,
         })
-        corner(bg, 3)
         themed(bg, "BackgroundColor3", hoverKey)
         local ic = icon(btn, glyph, 11, "TextDim")
         ic.ZIndex = 2
         attachTooltip(btn, tip)
         btn.MouseEnter:Connect(function()
             tween(bg, { BackgroundTransparency = hoverKey == "Risk" and 0.72 or 0.65 }, Anim.Quick)
+            bs.Transparency = hoverKey == "Risk" and 0.35 or 0
             retint(ic, hoverKey == "Risk" and "Risk" or "Text")
         end)
         btn.MouseLeave:Connect(function()
             tween(bg, { BackgroundTransparency = 1 }, Anim.Quick)
+            bs.Transparency = 1
             retint(ic, "TextDim")
         end)
         return btn
@@ -3238,7 +3265,7 @@ function Library:CreateWindow(config)
         themed(bar, "BackgroundColor3", "Accent")
         tab._navBar = bar
 
-        local tabText = textLabel(btn, name, "TextMuted",
+        local tabText = textLabel(btn, string.upper(name), "TextMuted",
             isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -20, 1, 0),
             isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(10, 0),
             isMobile and 11 or 14, Library.FontMedium)
@@ -3292,7 +3319,7 @@ function Library:CreateWindow(config)
         tab._setActive = function(on)
             themedTween(btn, "BackgroundColor3", on and "AccentSoft" or "CardHover", Anim.Quick)
             btn.BackgroundTransparency = on and 0 or 1
-            navStroke.Transparency = on and 0.22 or 1
+            navStroke.Transparency = on and 0 or 1
             themedTween(tabText, "TextColor3", on and "Text" or "TextMuted", Anim.Quick)
             local style = window._navStyle or "Accent bar"
             bar.Visible = on and style ~= "None"
@@ -3315,7 +3342,7 @@ function Library:CreateWindow(config)
         btn.MouseEnter:Connect(function()
             if window.ActiveTab ~= tab then
                 btn.BackgroundTransparency = 0
-                navStroke.Transparency = 0.35
+                navStroke.Transparency = 0.18
                 themedTween(btn, "BackgroundColor3", "CardHover", Anim.Quick)
                 themedTween(tabText, "TextColor3", "TextDim", Anim.Quick)
             end
