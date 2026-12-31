@@ -3360,8 +3360,6 @@ end
 --------------------------------------------------------------------
 local keyListGui, keyListFrame, keyListRowsFolder
 
-local keyListCountLbl
-
 refreshKeyList = function()
     if not keyListFrame or not keyListFrame.Parent then return end
     for _, rowFrame in ipairs(Library._keyListRows) do
@@ -3369,38 +3367,20 @@ refreshKeyList = function()
     end
     table.clear(Library._keyListRows)
 
-    local function addRow(name, key, mode, textKey, tip)
+    local function addRow(name, key, textKey, tip)
         local rowFrame = new("Frame", {
-            BackgroundTransparency = 0.35,
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            Size = UDim2.new(1, 0, 0, 28),
+            Size = UDim2.new(1, 0, 0, 16),
             LayoutOrder = (#Library._keyListRows + 1),
             Parent = keyListRowsFolder,
         })
-        themed(rowFrame, "BackgroundColor3", "CardHover")
-        corner(rowFrame, 4)
-        local rs = stroke(rowFrame, "Border", 1, 0.30)
-        rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        pad(rowFrame, 10, 0, 10, 0)
         local nameL = textLabel(rowFrame, tostring(name), textKey or "TextDim",
-            UDim2.new(1, -128, 1, 0), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
+            UDim2.new(1, -70, 1, 0), UDim2.fromOffset(0, 0), 11, Library.FontMedium)
         if tip then attachTooltip(nameL, tip) end
-        local keyChip = new("Frame", {
-            Size = UDim2.fromOffset(68, 20),
-            Position = UDim2.new(1, -124, 0.5, -10),
-            BorderSizePixel = 0,
-            Parent = rowFrame,
-        })
-        themed(keyChip, "BackgroundColor3", "Field")
-        corner(keyChip, 3)
-        local ks = stroke(keyChip, "FieldBorder", 1, 0.35)
-        ks.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        local keyL = textLabel(keyChip, string.format("[%s]", tostring(key)), "AccentGlow",
-            UDim2.fromScale(1, 1), UDim2.new(), 10, Library.FontBold)
-        keyL.TextXAlignment = Enum.TextXAlignment.Center
-        local modeL = textLabel(rowFrame, string.upper(mode), "TextMuted",
-            UDim2.new(0, 40, 1, 0), UDim2.new(1, -40, 0, 0), 9, Library.FontMedium)
-        modeL.TextXAlignment = Enum.TextXAlignment.Right
+        local keyL = textLabel(rowFrame, string.format("[%s]", tostring(key)), "AccentGlow",
+            UDim2.new(0, 66, 1, 0), UDim2.new(1, -66, 0, 0), 11, Library.FontMedium)
+        keyL.TextXAlignment = Enum.TextXAlignment.Right
         table.insert(Library._keyListRows, rowFrame)
     end
 
@@ -3408,17 +3388,16 @@ refreshKeyList = function()
     for _, kp in ipairs(Library.Keybinds) do
         if kp.Value ~= "None" then
             count = count + 1
-            addRow(kp.Label or kp.Idx, kp.Value, kp.Mode,
+            addRow(kp.Label or kp.Idx, kp.Value,
                 kp.State and "Text" or "TextDim",
                 "KeyPicker: " .. tostring(kp.Label or kp.Idx))
         end
     end
     for _, qb in ipairs(Library.QuickBinds) do
         count = count + 1
-        addRow(qb.Label or qb.Target or "Quick bind", qb.Key, "Quick", "Text",
+        addRow(qb.Label or qb.Target or "Quick bind", qb.Key, "Text",
             "Quick bind [" .. tostring(qb.Key) .. "] → " .. tostring(qb.ControlType or "Control") .. " · " .. tostring(qb.Target or qb.Label))
     end
-    if keyListCountLbl then keyListCountLbl.Text = tostring(count) .. " ACTIVE" end
     keyListFrame.Visible = Library._keyListEnabled and count > 0
 end
 
@@ -3427,82 +3406,31 @@ function Library:ShowKeybindList(enabled)
     if not keyListFrame or not keyListFrame.Parent then
         keyListGui = screenGui("HollowoodzKeybinds", 150)
         keyListFrame = new("Frame", {
-            AnchorPoint = Vector2.new(0, 0),
-            Position = UDim2.new(1, -326, 0, 16),
-            Size = UDim2.fromOffset(310, 34),
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -16, 0.5, 0),
+            Size = UDim2.fromOffset(210, 32),
             AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 0.08,
             BorderSizePixel = 0,
-            ClipsDescendants = true,
             Visible = false,
             Parent = keyListGui,
         })
-        themed(keyListFrame, "BackgroundColor3", "Card")
-        corner(keyListFrame, Radius.Card)
-        local ks = stroke(keyListFrame, "Border", 1, 0.18)
+        themed(keyListFrame, "BackgroundColor3", "Sidebar")
+        corner(keyListFrame, 3)
+        local ks = stroke(keyListFrame, "Border", 1, 0.28)
         ks.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-
-        local bar = new("Frame", {
-            Size = UDim2.new(1, 0, 0, 34),
-            BackgroundTransparency = 0,
-            BorderSizePixel = 0,
-            Parent = keyListFrame,
-        })
-        themed(bar, "BackgroundColor3", "Sidebar")
-        pad(bar, 12, 0, 8, 0)
-        local dot = new("Frame", {
-            Size = UDim2.fromOffset(6, 6),
-            Position = UDim2.fromOffset(12, 14),
-            BorderSizePixel = 0,
-            Parent = bar,
-        })
-        corner(dot, 3)
-        themed(dot, "BackgroundColor3", "Success")
-        textLabel(bar, "KEYBINDS", "Text", UDim2.fromOffset(90, 14), UDim2.fromOffset(24, 0), 10, Library.FontBold)
-        local badge = new("Frame", {
-            Size = UDim2.fromOffset(64, 18),
-            Position = UDim2.new(1, -98, 0.5, -9),
-            BorderSizePixel = 0,
-            Parent = bar,
-        })
-        themed(badge, "BackgroundColor3", "Field")
-        corner(badge, 3)
-        local bs = stroke(badge, "FieldBorder", 1, 0.4)
-        bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        keyListCountLbl = textLabel(badge, "0 ACTIVE", "TextMuted",
-            UDim2.fromScale(1, 1), UDim2.new(), 8, Library.FontMedium)
-        keyListCountLbl.TextXAlignment = Enum.TextXAlignment.Center
-        local hide = new("TextButton", {
-            Size = UDim2.fromOffset(22, 22),
-            Position = UDim2.new(1, -24, 0.5, -11),
-            BackgroundTransparency = 1,
-            Text = "",
-            AutoButtonColor = false,
-            Parent = bar,
-        })
-        local hx = icon(hide, "close", 8, "TextMuted")
-        hide.MouseEnter:Connect(function() retint(hx, "Risk") end)
-        hide.MouseLeave:Connect(function() retint(hx, "TextMuted") end)
-        hide.MouseButton1Click:Connect(function() self:ShowKeybindList(false) end)
-        makeDraggable(bar, keyListFrame)
-
-        local rule = new("Frame", {
-            Size = UDim2.new(1, -16, 0, 1),
-            Position = UDim2.fromOffset(8, 34),
-            BackgroundTransparency = 0.28,
-            BorderSizePixel = 0,
-            Parent = keyListFrame,
-        })
-        themed(rule, "BackgroundColor3", "Border")
 
         keyListRowsFolder = new("Frame", {
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 0),
-            Position = UDim2.fromOffset(0, 35),
             AutomaticSize = Enum.AutomaticSize.Y,
             Parent = keyListFrame,
         })
-        pad(keyListRowsFolder, 10, 10, 10, 12)
-        vlist(keyListRowsFolder, 6)
+        pad(keyListRowsFolder, 10, 8, 10, 8)
+        vlist(keyListRowsFolder, 3)
+
+        -- Drag anywhere on the panel
+        makeDraggable(keyListFrame, keyListFrame)
     end
     refreshKeyList()
 end
@@ -6242,7 +6170,6 @@ function Library:Unload()
     self._watermark = nil
     self._tip = nil
     self._keyList = nil
-    keyListCountLbl = nil
     self._status = nil
     self._keyHint = nil
     self._autoStatus = nil
