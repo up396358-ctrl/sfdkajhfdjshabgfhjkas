@@ -2960,12 +2960,8 @@ function Library:CreateWindow(config)
     })
 
     local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
-        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(14, 6), 16, Library.FontBold)
+        UDim2.new(1, -28, 0, 22), UDim2.fromOffset(14, 6), 16, Library.FontBold)
     pageTitle.ZIndex = 6
-    local pageSub = textLabel(topBar, "HOLLOWOODZ  /  CONTROL", "TextMuted",
-        UDim2.fromOffset(220, 12), UDim2.new(1, -230, 0, 11), 10, Library.FontMedium)
-    pageSub.TextXAlignment = Enum.TextXAlignment.Right
-    pageSub.ZIndex = 6
 
     local topRule = new("Frame", {
         Size = UDim2.new(1, -28, 0, 1),
@@ -3102,7 +3098,6 @@ function Library:CreateWindow(config)
     window._topBar = topBar
     window._topRule = topRule
     window._pageTitle = pageTitle
-    window._pageSub = pageSub
     window._pagesHolder = pagesHolder
     window._brand = brand
     window._navCaption = navCaption
@@ -3193,8 +3188,6 @@ function Library:CreateWindow(config)
 
     local function setHeader(tab)
         pageTitle.Text = tab.Name or window.Title or "Hollowoodz"
-        pageSub.Text = string.upper(window.Title or "Hollowoodz") .. "  /  " .. string.upper(tab.Name or "")
-            .. (tab.Subtitle and ("  /  " .. string.upper(tab.Subtitle)) or "")
     end
     window._setHeader = setHeader
 
@@ -4130,10 +4123,6 @@ function Library:applyBuilderOptions(d)
         win._topRule.Position = UDim2.fromOffset(18, hh - 1)
     end
     win._pageTitle.Position = UDim2.fromOffset(20, hh == 44 and 6 or 10)
-    if win._pageSub then
-        win._pageSub.Visible = d.HeaderStyle ~= "Compact" and d.ShowBreadcrumb ~= false
-        win._pageSub.Position = UDim2.fromOffset(20, hh - 22)
-    end
     local contentY = isDock and (hh + 52) or (hh + (isTop and 48 or 8))
     win._pagesHolder.Position = UDim2.fromOffset(18, contentY)
     win._pagesHolder.Size = UDim2.new(1, -36, 1, -(contentY + 10))
@@ -4184,7 +4173,6 @@ function Library:applyBuilderOptions(d)
     end
     if d.HeaderAlign and Enum.TextXAlignment[d.HeaderAlign] then
         win._pageTitle.TextXAlignment = Enum.TextXAlignment[d.HeaderAlign]
-        win._pageSub.TextXAlignment = Enum.TextXAlignment[d.HeaderAlign]
     end
     if d.NotifyCorner then
         self.NotifyCorner = d.NotifyCorner
