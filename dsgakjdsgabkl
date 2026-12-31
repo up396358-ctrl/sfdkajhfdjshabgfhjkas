@@ -95,6 +95,7 @@ local Library = {
     ShowWatermark = true,
     ShowReactor   = true,
     SpotifyToken  = nil,
+    SpotifyBridge = nil,
     Brand         = { "Hollowoodz", "UI Studio" },
     Unloaded      = false,
     Open          = true,
@@ -6721,31 +6722,49 @@ local function reactorUrlEncode(s)
 end
 
 local function reactorHttpGet(url, headers)
-    -- Prefer executor-native HTTP (fast, doesn't hang on HttpEnabled=false)
-    local req
+    -- Try every common executor HTTP interface first, then HttpService.
+    local reqs = {}
     if type(getgenv) == "function" then
-        local g = getgenv()
-        if type(g) == "table" then
-            req = g.request or g.http_request or (type(g.syn) == "table" and g.syn.request)
+        local okG, g = pcall(getgenv)
+        if okG and type(g) == "table" then
+            table.insert(reqs, g.request)
+            table.insert(reqs, g.http_request)
+            if type(g.syn) == "table" then table.insert(reqs, g.syn.request) end
+            if type(g.http) == "table" then table.insert(reqs, g.http.request) end
         end
     end
-    if type(req) ~= "function" and type(rawget(_G, "request")) == "function" then
-        req = rawget(_G, "request")
-    end
-    if type(req) == "function" then
-        local opts = { Url = url, Method = "GET" }
-        if headers then opts.Headers = headers end
-        local ok, res = pcall(req, opts)
-        if ok and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
-            return res.Body
+    table.insert(reqs, rawget(_G, "request"))
+    table.insert(reqs, rawget(_G, "http_request"))
+
+    local hdrs = headers or {}
+    if not hdrs["Accept"] then hdrs["Accept"] = "application/json" end
+    local diag = ""
+    for _, req in ipairs(reqs) do
+        if type(req) == "function" then
+            local opts = { Url = url, Method = "GET", Headers = hdrs }
+            local ok, res = pcall(req, opts)
+            if ok and type(res) == "table" then
+                if type(res.Body) == "string" and res.Body ~= "" then
+                    return res.Body, nil
+                end
+                if type(res.Body) == "table" then
+                    local enc = reactorService("HttpService")
+                    local okE, body = pcall(function() return enc:JSONEncode(res.Body) end)
+                    if okE and type(body) == "string" then return body, nil end
+                end
+                if res.StatusCode then diag = "HTTP " .. tostring(res.StatusCode) end
+            elseif not ok then
+                diag = tostring(res)
+            end
         end
     end
     local http = reactorService("HttpService")
     if http then
-        local ok, body = pcall(function() return http:GetAsync(url, false, headers) end)
-        if ok and type(body) == "string" and body ~= "" then return body end
+        local ok, body = pcall(function() return http:GetAsync(url, false, hdrs) end)
+        if ok and type(body) == "string" and body ~= "" then return body, nil end
+        if not ok and diag == "" then diag = tostring(body) end
     end
-    return nil
+    return nil, diag ~= "" and diag or "no HTTP interface"
 end
 
 local function reactorClock(secs)
@@ -7225,26 +7244,39 @@ function Library:BuildReactorWidgets()
         for _, s in ipairs(collectFriendServers()) do add(s) end
         renderServers("Found " .. #serverData .. " · checking public servers...")
 
-        local nextUrl = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
+        local base = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
             .. "/servers/Public?sortOrder=" .. (sortSmallest and "Asc" or "Desc")
             .. "&limit=100"
+        local urls = { base, base .. "&excludeFullGames=false" }
+        local nextUrl, diag = nil, ""
         local httpOk = false
-        for _ = 1, 5 do
-            if not nextUrl or #serverData >= 500 then break end
-            local body = reactorHttpGet(nextUrl)
-            if not body then break end
-            local ok, decoded = pcall(function()
-                return reactorService("HttpService"):JSONDecode(body)
-            end)
-            if not ok or type(decoded) ~= "table" or type(decoded.data) ~= "table" then break end
-            httpOk = true
-            for _, s in ipairs(decoded.data) do add(s) end
-            nextUrl = type(decoded.next) == "string" and decoded.next ~= "" and decoded.next or nil
+        for _, startUrl in ipairs(urls) do
+            nextUrl = startUrl
+            for _ = 1, 10 do
+                if not nextUrl or #serverData >= 1000 then break end
+                local body, err = reactorHttpGet(nextUrl)
+                if not body then
+                    diag = err or "no response"
+                    break
+                end
+                local ok, decoded = pcall(function()
+                    return reactorService("HttpService"):JSONDecode(body)
+                end)
+                if not ok or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
+                    diag = "bad JSON"
+                    break
+                end
+                httpOk = true
+                for _, s in ipairs(decoded.data) do add(s) end
+                local nx = type(decoded.next) == "string" and decoded.next or ""
+                if nx == "" then nextUrl = nil break end
+                nextUrl = nx:sub(1, 1) == "/" and ("https://games.roblox.com" .. nx) or nx
+            end
+            if httpOk then break end
         end
         local source = httpOk
             and ("Roblox · " .. #serverData .. " servers found")
-            or ("Native · " .. #serverData .. " server" .. (#serverData == 1 and "" or "s")
-                .. " (paste a Job ID or add friends)")
+            or ("HTTP blocked (" .. diag .. ") · " .. #serverData .. " native (add Job ID)")
         renderServers(source)
     end
     end) -- end Servers build
@@ -7259,24 +7291,33 @@ function Library:BuildReactorWidgets()
     local po = 0
     local function pOrder() po = po + 1 return po end
 
-    local bridge
+    local bridge = self.SpotifyBridge or rawget(_G, "SpotifyAPI")
     if type(getgenv) == "function" then
         local ok, g = pcall(getgenv)
         if ok and type(g) == "table" then
-            bridge = g.SpotifyAPI or g.SpotifyBridge or rawget(_G, "SpotifyAPI")
+            bridge = bridge or g.SpotifyAPI or g.SpotifyBridge
         end
-    else
-        bridge = rawget(_G, "SpotifyAPI")
     end
-    if type(bridge) ~= "table" then bridge = nil end
-    local updateSpotify, setSpotifyTab, renderQueue
+    if type(bridge) ~= "table" then bridge = nil else self.SpotifyBridge = bridge end
+    self._setSpotifyBridge = function(b) bridge = type(b) == "table" and b or nil end
+    local updateSpotify, setSpotifyTab, renderQueue, nextTrack
 
     local sp = {
-        Title = "No track connected", Artist = "Connect Spotify",
+        Title = "No track connected", Artist = "Add a token or audio ID",
         Playing = false, Progress = 0, Duration = 161, Volume = 0.7,
-        Queue = {}, Index = 0, Lyrics = "No synced lyrics for this song",
+        Queue = {}, Index = 0,
+        Lyrics = "Search with a Spotify token, or paste an rbxassetid:// audio ID to play.",
         Tab = "Lyrics",
     }
+    local sound
+    if type(workspace) == "userdata" then
+        pcall(function()
+            sound = Instance.new("Sound")
+            sound.Name = "HollowoodzReactorAudio"
+            sound.Volume = sp.Volume
+            sound.Parent = workspace
+        end)
+    end
     local function currentTrack() return sp.Queue[sp.Index] end
     local function bridgeCall(method, ...)
         if not bridge or type(bridge[method]) ~= "function" then return false end
@@ -7284,6 +7325,20 @@ function Library:BuildReactorWidgets()
         local ok = pcall(fn, bridge, ...)
         if not ok then ok = pcall(fn, ...) end
         return ok
+    end
+    local function loadSound(t)
+        if not sound then return end
+        pcall(function()
+            if t and t.AssetId then
+                sound.SoundId = "rbxassetid://" .. tostring(t.AssetId)
+                sound.TimePosition = 0
+                sound.Volume = sp.Volume
+                if sp.Playing then sound:Play() end
+            else
+                sound:Stop()
+                sound.SoundId = ""
+            end
+        end)
     end
 
     local spCard = new("Frame", {
@@ -7329,7 +7384,7 @@ function Library:BuildReactorWidgets()
         "Accent", UDim2.new(1, -54, 0, 11), UDim2.fromOffset(52, 37), 8, Library.FontMedium)
     self._refreshSpotifyMode = function()
         spMode.Text = bridge and "Spotify connected"
-            or (self.SpotifyToken and "Spotify API" or "Local mode")
+            or (self.SpotifyToken and "Spotify API" or "Audio ready")
     end
 
     local progRow = new("Frame", {
@@ -7371,7 +7426,7 @@ function Library:BuildReactorWidgets()
         UDim2.new(0.5, -4, 0, 11), UDim2.new(0.5, 0, 0, 9), 8, Library.FontMedium)
     spDur.TextXAlignment = Enum.TextXAlignment.Right
 
-    local function nextTrack()
+    nextTrack = function()
         if #sp.Queue == 0 then return end
         sp.Index = (sp.Index % #sp.Queue) + 1
         sp.Progress = 0
@@ -7379,6 +7434,7 @@ function Library:BuildReactorWidgets()
         local t = currentTrack()
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
+        loadSound(t)
         bridgeCall("Next")
         updateSpotify()
         renderQueue()
@@ -7390,6 +7446,7 @@ function Library:BuildReactorWidgets()
         local t = currentTrack()
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
+        loadSound(t)
         bridgeCall("Previous")
         updateSpotify()
         renderQueue()
@@ -7399,10 +7456,17 @@ function Library:BuildReactorWidgets()
         { Text = "Prev", Func = prevTrack },
         { Text = "Play", Func = function()
             if #sp.Queue == 0 then
-                self:Notify("Add a track in the Search tab first", 2, "info")
+                self:Notify("Search a song or paste an rbxassetid:// ID", 2, "info")
                 return
             end
             sp.Playing = not sp.Playing
+            local t = currentTrack()
+            if sound then
+                pcall(function()
+                    if sp.Playing and t and t.AssetId then sound:Play()
+                    else sound:Pause() end
+                end)
+            end
             bridgeCall(sp.Playing and "Play" or "Pause")
             updateSpotify()
         end },
@@ -7450,12 +7514,14 @@ function Library:BuildReactorWidgets()
         local aw = math.max(1, volBg.AbsoluteSize.X)
         sp.Volume = math.clamp((input.Position.X - volBg.AbsolutePosition.X) / aw, 0, 1)
         volFill.Size = UDim2.new(sp.Volume, 0, 0, 3)
+        if sound then pcall(function() sound.Volume = sp.Volume end) end
         bridgeCall("SetVolume", sp.Volume)
     end)
     progHit.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
         local aw = math.max(1, progBg.AbsoluteSize.X)
         sp.Progress = math.clamp((input.Position.X - progBg.AbsolutePosition.X) / aw, 0, 1) * sp.Duration
+        if sound then pcall(function() sound.TimePosition = sp.Progress end) end
         updateSpotify()
     end)
 
@@ -7543,9 +7609,14 @@ function Library:BuildReactorWidgets()
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
         pcall(function() art.Image = t.Image or "" end)
+        loadSound(t)
         if t.Uri then
-            bridgeCall("PlayTrack", t.Uri)
-            bridgeCall("Play", t.Uri)
+            if bridge then
+                bridgeCall("PlayTrack", t.Uri)
+                bridgeCall("Play", t.Uri)
+            else
+                self:Notify("Spotify search works; real Spotify playback needs a bridge (SetSpotifyBridge)", 3, "info")
+            end
         else
             bridgeCall("Play")
         end
@@ -7576,6 +7647,14 @@ function Library:BuildReactorWidgets()
     searchBtn.MouseButton1Click:Connect(function()
         local raw = string.gsub(tostring(trackInput.Text or ""), "^%s*(.-)%s*$", "%1")
         if raw == "" then return end
+        local assetId = string.match(raw, "^rbxassetid://(%d+)") or string.match(raw, "^(%d+)$")
+        if assetId then
+            playTrack({ Title = "Audio " .. assetId, Artist = "Roblox Audio",
+                Duration = 0, AssetId = assetId })
+            trackInput.Text = ""
+            self:Notify("Playing rbxassetid://" .. assetId, 2, "success")
+            return
+        end
         local token = string.gsub(tostring(tokenInput.Text or ""), "^%s*(.-)%s*$", "%1")
         if token ~= "" then self:SetSpotifyToken(token) end
         token = self.SpotifyToken
@@ -7634,7 +7713,7 @@ function Library:BuildReactorWidgets()
         if title == "" then return end
         playTrack({ Title = title, Artist = artist, Duration = 180 })
         trackInput.Text = ""
-        self:Notify("Queued " .. title .. " (add a token for Spotify search)", 2, "info")
+        self:Notify("Queued " .. title .. " (paste rbxassetid:// ID for audio)", 2, "info")
     end)
 
     renderQueue = function()
@@ -7704,12 +7783,30 @@ function Library:BuildReactorWidgets()
     setSpotifyTab()
     updateSpotify()
 
+    if sound then
+        pcall(function()
+            sound.Ended:Connect(function()
+                if not Library.Unloaded and sp.Playing then nextTrack() end
+            end)
+        end)
+    end
     local tickAccum = 0
     connect(RunService.RenderStepped, function(dt)
         if Library.Unloaded or not spCard.Parent then return end
         if not sp.Playing or #sp.Queue == 0 then return end
-        sp.Progress = sp.Progress + dt
-        if sp.Progress >= sp.Duration then nextTrack() return end
+        local t = currentTrack()
+        if sound and t and t.AssetId then
+            local okR, pos, len = pcall(function() return sound.TimePosition, sound.TimeLength end)
+            if okR then
+                if type(len) == "number" and len > 0 then sp.Duration = len end
+                sp.Progress = type(pos) == "number" and pos or sp.Progress + dt
+            else
+                sp.Progress = sp.Progress + dt
+            end
+        else
+            sp.Progress = sp.Progress + dt
+        end
+        if sp.Duration > 0 and sp.Progress >= sp.Duration then nextTrack() return end
         tickAccum = tickAccum + dt
         if tickAccum >= 0.25 then
             tickAccum = 0
@@ -7731,12 +7828,13 @@ function Library:BuildReactorWidgets()
     local plHead = textLabel(pb, "1 other player", "Text",
         UDim2.new(1, 0, 0, 15), nil, 11, Library.FontBold)
     plHead.LayoutOrder = lOrder()
-    local plSub = textLabel(pb, "A player to spectate or teleport", "TextMuted",
+    local plSub = textLabel(pb, "Select a player to spectate", "TextMuted",
         UDim2.new(1, 0, 0, 13), nil, 9, Library.FontMedium)
     plSub.LayoutOrder = lOrder()
 
     local selectedPlayer = LocalPlayer
     local refreshPlayers
+    local spectating = false
     reactorMiniStrip(pb, lOrder(), {
         { Text = "Spectate", Func = function()
             local ch = characterOf(selectedPlayer)
@@ -7745,27 +7843,25 @@ function Library:BuildReactorWidgets()
                 local ok, h = pcall(function() return ch:FindFirstChildOfClass("Humanoid") end)
                 hum = ok and h or nil
             end
+            if not hum then
+                self:Notify("Player has no character", 2, "error")
+                return
+            end
             local ok = pcall(function() workspace.CurrentCamera.CameraSubject = hum end)
+            spectating = ok and true or false
             self:Notify(ok and ("Spectating " .. tostring(selectedPlayer.Name))
                 or "Could not spectate", ok and 2 or 3, ok and "success" or "error")
         end },
-        { Text = "Teleport", Func = function()
-            local ch = characterOf(selectedPlayer)
+        { Text = "Unspectate", Func = function()
             local mine = characterOf(LocalPlayer)
-            local ok = pcall(function()
-                mine:PivotTo(ch:GetPivot() + Vector3.new(2, 3, 2))
-            end)
-            self:Notify(ok and ("Teleported to " .. tostring(selectedPlayer.Name))
-                or "Could not teleport", ok and 2 or 3, ok and "success" or "error")
-        end },
-        { Text = "Friends", Func = function()
-            local ok, status = pcall(function() return playerSvc:GetFriendStatus(selectedPlayer) end)
-            self:Notify(ok and ("Friend status: " .. tostring(status))
-                or "Friends unavailable", 2, "info")
-        end },
-        { Text = "Target", Func = function()
-            self.SelectedTarget = selectedPlayer
-            self:Notify("Target: " .. tostring(selectedPlayer.Name), 2, "success")
+            local hum = nil
+            if mine then
+                local ok, h = pcall(function() return mine:FindFirstChildOfClass("Humanoid") end)
+                hum = ok and h or nil
+            end
+            pcall(function() workspace.CurrentCamera.CameraSubject = hum end)
+            spectating = false
+            self:Notify("Camera reset", 2, "info")
         end },
     })
 
@@ -7823,26 +7919,7 @@ function Library:BuildReactorWidgets()
             end)
         end
         textLabel(row, tostring(p.Name), selectedPlayer == p and "Text" or "TextDim",
-            UDim2.new(1, -60, 1, 0), UDim2.fromOffset(30, 0), 10, Library.FontMedium)
-        local targetBtn = new("TextButton", {
-            Size = UDim2.fromOffset(20, 18),
-            Position = UDim2.new(1, -24, 0.5, -9),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Text = "-",
-            Font = Library.FontMedium,
-            TextSize = 11,
-            AutoButtonColor = false,
-            ZIndex = 3,
-            Parent = row,
-        })
-        themed(targetBtn, "TextColor3", "TextMuted")
-        targetBtn.MouseButton1Click:Connect(function()
-            self.SelectedTarget = p
-            themedTween(rs, "Color", "Accent", Anim.Quick)
-            tween(rs, { Transparency = 0.05 }, Anim.Quick)
-            self:Notify("Target: " .. tostring(p.Name), 2, "success")
-        end)
+            UDim2.new(1, -38, 1, 0), UDim2.fromOffset(30, 0), 10, Library.FontMedium)
         row.MouseButton1Click:Connect(function()
             selectedPlayer = p
             refreshPlayers()
@@ -7883,6 +7960,15 @@ function Library:SetSpotifyToken(token)
     self.SpotifyToken = (type(token) == "string" and token ~= "") and token or nil
     if self._refreshSpotifyMode then self._refreshSpotifyMode() end
     return self.SpotifyToken ~= nil
+end
+
+-- Registers an optional executor Spotify bridge with Play/Pause/Next/Previous/
+-- PlayTrack/SetVolume methods for real Spotify control.
+function Library:SetSpotifyBridge(bridge)
+    self.SpotifyBridge = type(bridge) == "table" and bridge or nil
+    if self._setSpotifyBridge then self._setSpotifyBridge(self.SpotifyBridge) end
+    if self._refreshSpotifyMode then self._refreshSpotifyMode() end
+    return self.SpotifyBridge ~= nil
 end
 
 function Library:ShowReactorWidgets(enabled)
