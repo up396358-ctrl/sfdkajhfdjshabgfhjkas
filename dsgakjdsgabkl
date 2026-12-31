@@ -1479,20 +1479,20 @@ function Group:AddToggle(idx, opts)
 
     local obj = newValue("Toggle", idx, opts.Default and true or false, opts.Callback)
 
-    local r = newRow(self, 24)
+    local r = newRow(self, 22)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -52, 1, 0), nil, 12, Library.FontMedium)
 
-    local track = new("Frame", {
-        Size = UDim2.fromOffset(36, 18),
-        Position = UDim2.new(1, -36, 0.5, -9),
+    -- Square checkbox on the left, matching classic compact dev menus
+    local box = new("Frame", {
+        Size = UDim2.fromOffset(13, 13),
+        Position = UDim2.fromOffset(2, 4.5),
         BorderSizePixel = 0,
         Parent = r,
     })
-    local tc = corner(track, 9)
-    local trackStroke = stroke(track, "AccentGlow", 1, 1)
-    table.insert(Library._edges.controls, { role = "Toggle", corner = tc, stroke = trackStroke, track = track })
+    local bc = corner(box, 1)
+    local bs = stroke(box, "FieldBorder", 1, 0)
+    table.insert(Library._edges.controls, { role = "Toggle", corner = bc, stroke = bs, track = box })
 
     local tgrad = new("UIGradient", {
         Color = ColorSequence.new({
@@ -1502,39 +1502,25 @@ function Group:AddToggle(idx, opts)
         Parent = nil,
     })
     Library._gradients[tgrad] = "toggle"
-    Library._toggleGrads[tgrad] = { Obj = obj, Track = track }
+    Library._toggleGrads[tgrad] = { Obj = obj, Track = box }
 
-    local knob = new("Frame", {
-        Size = UDim2.fromOffset(13, 13),
-        BorderSizePixel = 0,
-        ZIndex = 2,
-        Parent = track,
-    })
-    corner(knob, 6.5)
-    stroke(knob, "Border", 1, 0.18)
+    local label = textLabel(r, opts.Text or tostring(idx), "TextDim",
+        UDim2.new(1, -26, 1, 0), UDim2.fromOffset(22, 0), 12, Library.FontMedium)
 
     local function paint(on)
-        themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Quick)
-        themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Quick)
-        themedTween(trackStroke, "Color", on and "AccentGlow" or "FieldBorder", Anim.Quick)
-        trackStroke.Transparency = on and 0.35 or 0.12
-        knob.Position = on and UDim2.new(1, -16, 0.5, -6.5) or UDim2.fromOffset(2.5, 2.5)
+        themedTween(box, "BackgroundColor3", on and "Accent" or "Field", Anim.Quick)
+        themedTween(bs, "Color", on and "AccentGlow" or "FieldBorder", Anim.Quick)
+        bs.Transparency = on and 0.15 or 0
+        themedTween(label, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
         Library:_refreshToggleGradient(tgrad, on)
     end
 
     obj._visual = function(v) paint(v) end
     paint(obj.Value)
 
-    r.MouseEnter:Connect(function()
-        themedTween(label, "TextColor3", "Accent", Anim.Quick)
-    end)
-    r.MouseLeave:Connect(function()
-        themedTween(label, "TextColor3", "Text", Anim.Quick)
-    end)
-    -- Only the switch itself toggles; clicking the label does nothing
     local hit = new("TextButton", {
-        Size = UDim2.fromOffset(36, 18),
-        Position = UDim2.new(1, -36, 0.5, -9),
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(0, 2),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
@@ -1573,99 +1559,90 @@ function Group:AddSlider(idx, opts)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local labelStr = tostring(opts.Text or tostring(idx))
-    textLabel(r, labelStr, "TextDim", UDim2.new(1, -64, 0, 19), nil, 12, Library.FontMedium)
+    textLabel(r, labelStr, "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
 
-    local chip = new("TextLabel", {
-        Size = UDim2.fromOffset(56, 18),
-        Position = UDim2.new(1, -56, 0, 0),
-        BorderSizePixel = 0,
-        Font = Library.FontMedium,
-        TextSize = 11,
-        Parent = r,
-    })
-    themed(chip, "BackgroundColor3", "Field")
-    themed(chip, "TextColor3", "Text")
-    corner(chip, Radius.Tiny)
-    stroke(chip, "FieldBorder", 1, 0.22)
-
-    local track = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 4),
-        Position = UDim2.fromOffset(0, 27),
+    -- Inline bar with the live value printed inside it
+    local bar = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 18),
+        Position = UDim2.fromOffset(0, 18),
         BorderSizePixel = 0,
         Parent = r,
     })
-    themed(track, "BackgroundColor3", "SliderTrack")
-    local stc = corner(track, 2)
-    local st = stroke(track, "Border", 1, 1)
-    table.insert(Library._edges.controls, { role = "Slider", corner = stc, stroke = st, track = track })
+    themed(bar, "BackgroundColor3", "Field")
+    local bc = corner(bar, 1)
+    local bs = stroke(bar, "FieldBorder", 1, 0.12)
+    table.insert(Library._edges.controls, { role = "Slider", corner = bc, stroke = bs, track = bar })
 
-    local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
+    local fill = new("Frame", { BorderSizePixel = 0, Parent = bar })
     themed(fill, "BackgroundColor3", "Accent")
-    corner(fill, 4)
+    corner(fill, 1)
     local fillGrad = new("UIGradient", {
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
             ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
         }),
         Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.35),
+            NumberSequenceKeypoint.new(0, 0.25),
             NumberSequenceKeypoint.new(1, 0),
         }),
         Parent = fill,
     })
     Library._gradients[fillGrad] = "slider"
 
-    local thumb = new("Frame", {
-        Size = UDim2.fromOffset(13, 13),
-        AnchorPoint = Vector2.new(0.5, 0.5),
+    local marker = new("Frame", {
+        Size = UDim2.fromOffset(2, 18),
+        BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         ZIndex = 2,
-        Parent = track,
+        Parent = bar,
     })
-    themed(thumb, "BackgroundColor3", "Knob")
-    corner(thumb, 6.5)
-    stroke(thumb, "Accent", 2, 0)
+    themed(marker, "BackgroundColor3", "AccentGlow")
+
+    local valueLbl = textLabel(bar, "", "Text",
+        UDim2.new(0.6, 0, 1, 0), UDim2.fromOffset(8, 0), 11, Library.FontMedium)
+    valueLbl.ZIndex = 3
+    local maxLbl = textLabel(bar, Util.format(maxV, rounding, suffix), "TextMuted",
+        UDim2.fromOffset(70, 12), UDim2.new(1, -76, 0, 3), 10, Library.FontMedium)
+    maxLbl.TextXAlignment = Enum.TextXAlignment.Right
+    maxLbl.ZIndex = 3
 
     local hit = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 20),
-        Position = UDim2.fromOffset(0, 20),
+        Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        ZIndex = 3,
-        Parent = r,
+        ZIndex = 4,
+        Parent = bar,
     })
 
     local dragging, hovering = false, false
 
-    local function growThumb(on)
-        tween(thumb, { Size = on and UDim2.fromOffset(15, 15) or UDim2.fromOffset(13, 13) }, Anim.Quick)
-        themedTween(chip, "TextColor3", on and "Accent" or "Text", Anim.Quick)
+    local function setActive(on)
+        themedTween(valueLbl, "TextColor3", on and "AccentGlow" or "Text", Anim.Quick)
     end
 
     local function render(v)
         local a = math.clamp((v - minV) / span, 0, 1)
-        local pos = UDim2.new(a, 0, 0.5, 0)
         fill.Size = UDim2.new(a, 0, 1, 0)
-        thumb.Position = pos
-        chip.Text = Util.format(v, rounding, suffix)
+        marker.Position = UDim2.new(a, -1, 0, 0)
+        valueLbl.Text = Util.format(v, rounding, suffix)
     end
 
     obj._visual = function(v) render(v) end
     render(default)
 
     local function setFromX(x)
-        local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+        local a = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
         obj:SetValue(math.clamp(Util.round(minV + span * a, rounding), minV, maxV))
     end
 
     hit.MouseEnter:Connect(function()
         hovering = true
-        growThumb(true)
+        setActive(true)
     end)
     hit.MouseLeave:Connect(function()
         hovering = false
-        if not dragging then growThumb(false) end
+        if not dragging then setActive(false) end
     end)
     hit.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
@@ -1674,14 +1651,14 @@ function Group:AddSlider(idx, opts)
             obj:SetValue(obj.Value > mid and minV or maxV)
         end, { Type = "Slider", Idx = idx, Obj = obj, Min = minV, Max = maxV }) then return end
         dragging = true
-        growThumb(true)
+        setActive(true)
         setFromX(input.Position.X)
         Library._drag = function(i)
             if isMove(i) then setFromX(i.Position.X) end
         end
         Library._dragEnd = function()
             dragging = false
-            if not hovering then growThumb(false) end
+            if not hovering then setActive(false) end
         end
     end)
 
@@ -1735,29 +1712,29 @@ function Group:AddDropdown(idx, opts)
     local obj = newValue("Option", idx, resolveDefault(opts.Default), opts.Callback)
     obj.Multi = multi
 
-    local r = newRow(self, 30)
+    local r = newRow(self, 44)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(0.4, 0, 1, 0), nil, 12, Library.FontMedium)
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
 
     local box = new("TextButton", {
-        Size = UDim2.new(0.6, 0, 0, 30),
-        Position = UDim2.new(0.4, 0, 0, 0),
+        Size = UDim2.new(1, 0, 0, 26),
+        Position = UDim2.fromOffset(0, 18),
         Text = "",
         AutoButtonColor = false,
         BorderSizePixel = 0,
         Parent = r,
     })
     themed(box, "BackgroundColor3", "Field")
-    local dbc = corner(box, Radius.Control)
-    local boxStroke = stroke(box, "FieldBorder", 1, 0.18)
+    local dbc = corner(box, 1)
+    local boxStroke = stroke(box, "FieldBorder", 1, 0.12)
     table.insert(Library._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
     local boxScale = new("UIScale", { Parent = box })
 
     local valueLbl = new("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -40, 1, 0),
-        Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(1, -34, 1, 0),
+        Position = UDim2.fromOffset(9, 0),
         Font = Library.FontMedium,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -1765,8 +1742,8 @@ function Group:AddDropdown(idx, opts)
         Parent = box,
     })
 
-    local arrow = icon(box, "chevron", 10, "TextDim")
-    arrow.Position = UDim2.new(1, -22, 0.5, -5)
+    local arrow = icon(box, "chevron", 9, "TextDim")
+    arrow.Position = UDim2.new(1, -18, 0.5, -4.5)
 
     local function selectedList()
         local out = {}
