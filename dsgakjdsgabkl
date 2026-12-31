@@ -137,6 +137,7 @@ local Library = {
     _panels       = setmetatable({}, { __mode = "k" }),
     _scrolls      = setmetatable({}, { __mode = "k" }),
     _edges        = { cards = {}, tabs = {}, controls = {}, headers = {} },
+    _gradients    = setmetatable({}, { __mode = "k" }),
     TooltipsEnabled = true,
     RowHoverEnabled = true,
     NotifyCorner  = "Top Right",
@@ -161,6 +162,9 @@ local Theme = {
     CardHover   = Color3.fromRGB(26, 27, 35),
     Border      = Color3.fromRGB(38, 40, 50),
     Accent      = Color3.fromRGB(156, 136, 238),
+    Accent2     = Color3.fromRGB(156, 136, 238),
+    Accent3     = Color3.fromRGB(156, 136, 238),
+    Multicolor  = false,
     AccentSoft  = Color3.fromRGB(38, 33, 59),
     AccentGlow  = Color3.fromRGB(198, 186, 250),
     Text        = Color3.fromRGB(242, 244, 249),
@@ -259,7 +263,7 @@ local Presets = {
         Color3.fromRGB(78, 39, 66)),
     Crimson = makePreset(
         Color3.fromRGB(22, 10, 12), Color3.fromRGB(29, 13, 15),
-        Color3.fromRGB(36, 17, 19), Color3.fromRGB(46, 22, 25),
+        Color3.fromRGB(36, 17, 17), Color3.fromRGB(46, 22, 25),
         Color3.fromRGB(66, 36, 39), Color3.fromRGB(238, 76, 92),
         Color3.fromRGB(25, 12, 14), Color3.fromRGB(76, 42, 46),
         Color3.fromRGB(70, 39, 42)),
@@ -303,6 +307,59 @@ local Presets = {
             TextMuted = Color3.fromRGB(138, 128, 168),
             KnobOff = Color3.fromRGB(178, 168, 206),
         }),
+    ["Aurora Multi"] = makePreset(
+        Color3.fromRGB(11, 12, 22), Color3.fromRGB(15, 17, 30),
+        Color3.fromRGB(20, 23, 38), Color3.fromRGB(28, 32, 50),
+        Color3.fromRGB(42, 48, 70), Color3.fromRGB(132, 96, 255),
+        Color3.fromRGB(13, 15, 26), Color3.fromRGB(50, 58, 84),
+        Color3.fromRGB(46, 54, 78), {
+            Accent2 = Color3.fromRGB(62, 220, 230),
+            Accent3 = Color3.fromRGB(248, 106, 190),
+            Multicolor = true,
+            Text = Color3.fromRGB(242, 244, 252),
+            TextDim = Color3.fromRGB(172, 180, 204),
+            TextMuted = Color3.fromRGB(112, 122, 150),
+        }),
+    ["Sunset Multi"] = makePreset(
+        Color3.fromRGB(22, 12, 20), Color3.fromRGB(30, 16, 26),
+        Color3.fromRGB(37, 20, 32), Color3.fromRGB(49, 27, 42),
+        Color3.fromRGB(72, 40, 60), Color3.fromRGB(255, 142, 84),
+        Color3.fromRGB(25, 14, 22), Color3.fromRGB(82, 46, 68),
+        Color3.fromRGB(76, 42, 64), {
+            Accent2 = Color3.fromRGB(255, 92, 158),
+            Accent3 = Color3.fromRGB(164, 108, 255),
+            Multicolor = true,
+            Text = Color3.fromRGB(252, 242, 246),
+            TextDim = Color3.fromRGB(204, 172, 190),
+            TextMuted = Color3.fromRGB(152, 118, 140),
+        }),
+    ["Neon Multi"] = makePreset(
+        Color3.fromRGB(8, 12, 16), Color3.fromRGB(12, 17, 22),
+        Color3.fromRGB(16, 22, 29), Color3.fromRGB(23, 31, 40),
+        Color3.fromRGB(36, 48, 60), Color3.fromRGB(72, 236, 196),
+        Color3.fromRGB(10, 15, 20), Color3.fromRGB(44, 58, 72),
+        Color3.fromRGB(40, 54, 68), {
+            Accent2 = Color3.fromRGB(96, 156, 255),
+            Accent3 = Color3.fromRGB(240, 88, 220),
+            Multicolor = true,
+            Text = Color3.fromRGB(238, 250, 248),
+            TextDim = Color3.fromRGB(160, 196, 194),
+            TextMuted = Color3.fromRGB(104, 138, 140),
+        }),
+    ["Pastel Multi"] = makePreset(
+        Color3.fromRGB(240, 238, 246), Color3.fromRGB(232, 228, 242),
+        Color3.fromRGB(250, 249, 254), Color3.fromRGB(241, 237, 250),
+        Color3.fromRGB(204, 196, 222), Color3.fromRGB(128, 108, 232),
+        Color3.fromRGB(255, 255, 255), Color3.fromRGB(214, 206, 232),
+        Color3.fromRGB(218, 210, 236), {
+            Accent2 = Color3.fromRGB(236, 118, 172),
+            Accent3 = Color3.fromRGB(88, 196, 178),
+            Multicolor = true,
+            Text = Color3.fromRGB(40, 34, 60),
+            TextDim = Color3.fromRGB(92, 82, 124),
+            TextMuted = Color3.fromRGB(138, 128, 168),
+            KnobOff = Color3.fromRGB(178, 168, 206),
+        }),
 }
 
 -- Each preset carries a complete shell/component style, so switching presets
@@ -326,6 +383,7 @@ local BaseStyle = {
     ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
     ShowStatus = true, ShowHint = true,
     BackdropStyle = "Subtle tint", BackdropStrength = 0.08,
+    Multicolor = false, Accent2 = Theme.Accent, Accent3 = Theme.Accent,
     BackgroundImage = "", BackgroundImageTransparency = 0.15,
     BackgroundScale = "Cover",
 }
@@ -399,6 +457,33 @@ local PresetStyles = {
         TabRadius = 8, ControlRadius = 8, Opacity = 0.14,
         WindowOpacity = 0.06, BackdropStyle = "Sunset",
         BackdropStrength = 0.12,
+    }),
+    ["Aurora Multi"] = extendStyle(BaseStyle, {
+        Layout = "Sidebar", HeaderStyle = "Standard", CardStyle = "Glass",
+        Font = "BuilderSans", NavStyle = "Accent bar",
+        WinRadius = 10, CardRadius = 8, ControlRadius = 6,
+        Opacity = 0.16, WindowOpacity = 0.08,
+        BackdropStyle = "Aurora", BackdropStrength = 0.22,
+    }),
+    ["Sunset Multi"] = extendStyle(BaseStyle, {
+        Layout = "Floating Dock", HeaderStyle = "Compact", CardStyle = "Glass",
+        Font = "Gotham", NavStyle = "None",
+        WinRadius = 14, CardRadius = 10, ControlRadius = 7,
+        Opacity = 0.18, WindowOpacity = 0.10,
+        BackdropStyle = "Sunset", BackdropStrength = 0.20,
+    }),
+    ["Neon Multi"] = extendStyle(BaseStyle, {
+        Layout = "Top Bar", HeaderStyle = "Compact", CardStyle = "Outlined",
+        Font = "Code", NavStyle = "Underline", Uppercase = true,
+        WinRadius = 4, CardRadius = 4, ControlRadius = 3,
+        BackdropStyle = "Aurora", BackdropStrength = 0.16,
+    }),
+    ["Pastel Multi"] = extendStyle(BaseStyle, {
+        Layout = "Sidebar", HeaderStyle = "Standard", CardStyle = "Glass",
+        Font = "BuilderSans", NavStyle = "Accent bar",
+        WinRadius = 12, CardRadius = 10, ControlRadius = 7,
+        Opacity = 0.12, WindowOpacity = 0.04,
+        BackdropStyle = "Aurora", BackdropStrength = 0.14,
     }),
 }
 
@@ -1046,8 +1131,8 @@ local function makeColumn(page, side)
     })
     themed(sc, "ScrollBarImageColor3", "Accent")
     Library._scrolls[sc] = true
-    pad(sc, 7, 8, 7, 22)
-    vlist(sc, 12)
+    pad(sc, 6, 7, 6, 20)
+    vlist(sc, 10)
     return sc
 end
 
@@ -1131,13 +1216,13 @@ local function makeGroup(col, title, iconName, tab)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        Size = UDim2.new(1, 0, 0, 40),
+        Size = UDim2.new(1, 0, 0, 38),
         LayoutOrder = 1,
         Parent = card,
     })
     table.insert(Library._edges.headers, header)
 
-    local textX = 16
+    local textX = 14
     local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 40), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
 
     local chevron = icon(header, "chevron", 9, "TextMuted")
@@ -1161,14 +1246,14 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = false,
         Parent = card,
     })
-    pad(body, 16, 11, 16, 0)
-    vlist(body, 10)
+    pad(body, 14, 10, 14, 0)
+    vlist(body, 9)
     -- Explicit trailing spacer: Roblox's AutomaticSize often ignores bottom
     -- UIPadding, so a real child guarantees space above the outlined border.
     new("Frame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 22),
+        Size = UDim2.new(1, 0, 0, 20),
         LayoutOrder = 100000,
         Parent = body,
     })
@@ -1423,7 +1508,7 @@ function Group:AddSlider(idx, opts)
     local fill = new("Frame", { BorderSizePixel = 0, Parent = track })
     themed(fill, "BackgroundColor3", "Accent")
     corner(fill, 4)
-    new("UIGradient", {
+    local fillGrad = new("UIGradient", {
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
             ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
@@ -1434,6 +1519,7 @@ function Group:AddSlider(idx, opts)
         }),
         Parent = fill,
     })
+    Library._gradients[fillGrad] = "slider"
 
     local thumb = new("Frame", {
         Size = UDim2.fromOffset(15, 15),
@@ -2433,6 +2519,7 @@ local function buildBackdrop(outer)
         }),
         Parent = surface,
     })
+    Library._gradients[grad] = "backdrop"
     return { Image = image, Surface = surface, Gradient = grad }
 end
 
@@ -2447,9 +2534,9 @@ function Library:CreateWindow(config)
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 340 or 820), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 440 or 560), vp.Y - 24)
-    local sideW = isMobile and 64 or 176
+    local width = math.min(config.Width or (isMobile and 330 or 760), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 420 or 520), vp.Y - 24)
+    local sideW = isMobile and 64 or 164
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2497,7 +2584,7 @@ function Library:CreateWindow(config)
     themed(sideRule, "BackgroundColor3", "Border")
 
     local brand = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 56),
+        Size = UDim2.new(1, 0, 0, 52),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2505,8 +2592,8 @@ function Library:CreateWindow(config)
     })
     -- Plain neutral divider (no decorative accent lines)
     local brandRule = new("Frame", {
-        Size = UDim2.new(1, -24, 0, 1),
-        Position = UDim2.fromOffset(12, 55),
+        Size = UDim2.new(1, -20, 0, 1),
+        Position = UDim2.fromOffset(10, 51),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         Parent = brand,
@@ -2539,9 +2626,9 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local baseSize = isMobile and 9 or 14
+        local baseSize = isMobile and 9 or 13
         local railW = isMobile and 64 or sideW
-        local avail = railW - (isMobile and 8 or 24)
+        local avail = railW - (isMobile and 8 or 20)
         local longest = 0
         for _, w in ipairs(words) do if #w > longest then longest = #w end end
 
@@ -2562,14 +2649,14 @@ function Library:CreateWindow(config)
             charW = measureWidth(brandSize)
             if longest * charW > avail then charW = avail / longest end
         end
-        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 12
+        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 10
 
         local letters = {}
         for i = 1, longest do
             local l = new("TextLabel", {
                 BackgroundTransparency = 1,
                 Size = UDim2.fromOffset(charW + 2, 24),
-                Position = UDim2.fromOffset(startX + (i - 1) * charW, 14),
+                Position = UDim2.fromOffset(startX + (i - 1) * charW, 12),
                 Font = brandFont,
                 TextSize = brandSize,
                 Text = "",
@@ -2584,7 +2671,7 @@ function Library:CreateWindow(config)
         end
         local caret = new("Frame", {
             Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.8),
-            Position = UDim2.fromOffset(startX, 19),
+            Position = UDim2.fromOffset(startX, 17),
             BackgroundTransparency = 0.4,
             BorderSizePixel = 0,
             Parent = brand,
@@ -2608,7 +2695,7 @@ function Library:CreateWindow(config)
                     l.Text = word:sub(i, i)
                     l.Visible = true
                     l.TextTransparency = 0
-                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, 19)
+                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, 17)
                     task.wait(0.055)
                 end
                 for b = 1, 4 do
@@ -2620,7 +2707,7 @@ function Library:CreateWindow(config)
                 for i = #word, 1, -1 do
                     if not alive or Library.Unloaded or not brand.Parent then break end
                     letters[i].Visible = false
-                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, 19)
+                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, 17)
                     task.wait(0.032)
                 end
                 task.wait(0.18)
@@ -2633,12 +2720,12 @@ function Library:CreateWindow(config)
     self._brandRefresh = buildBrandTypewriter
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
-        UDim2.new(1, -24, 0, 12), UDim2.fromOffset(12, 68), 8, Library.FontBold)
+        UDim2.new(1, -20, 0, 12), UDim2.fromOffset(10, 62), 8, Library.FontBold)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -16, 1, -144),
-        Position = UDim2.fromOffset(8, 88),
+        Size = UDim2.new(1, -16, 1, -136),
+        Position = UDim2.fromOffset(8, 80),
         BackgroundTransparency = 1,
         ZIndex = 2,
         Parent = sidebar,
@@ -2697,22 +2784,22 @@ function Library:CreateWindow(config)
 
     local topBar = new("Frame", {
         Name = "Header",
-        Size = UDim2.new(1, 0, 0, 54),
+        Size = UDim2.new(1, 0, 0, 52),
         BackgroundTransparency = 1,
         ZIndex = 5,
         Parent = main,
     })
 
     local pageSub = textLabel(topBar, "HOLLOWOODZ  /  CONTROL", "TextMuted",
-        UDim2.new(1, -110, 0, 11), UDim2.fromOffset(18, 7), 9, Library.FontMedium)
+        UDim2.new(1, -100, 0, 11), UDim2.fromOffset(16, 6), 9, Library.FontMedium)
     pageSub.ZIndex = 6
     local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
-        UDim2.new(1, -110, 0, 22), UDim2.fromOffset(18, 21), 16, Library.FontBold)
+        UDim2.new(1, -100, 0, 22), UDim2.fromOffset(16, 19), 15, Library.FontBold)
     pageTitle.ZIndex = 6
 
     local topRule = new("Frame", {
-        Size = UDim2.new(1, -36, 0, 1),
-        Position = UDim2.fromOffset(18, 53),
+        Size = UDim2.new(1, -32, 0, 1),
+        Position = UDim2.fromOffset(16, 51),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2722,9 +2809,9 @@ function Library:CreateWindow(config)
 
     local function windowButton(glyph, offset, hoverKey, tip)
         local btn = new("TextButton", {
-            Size = UDim2.fromOffset(26, 26),
+            Size = UDim2.fromOffset(24, 24),
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, offset, 0, 13),
+            Position = UDim2.new(1, offset, 0, 12),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
@@ -2755,14 +2842,14 @@ function Library:CreateWindow(config)
         return btn
     end
 
-    local closeBtn = windowButton("close", -12, "Risk", "Unload")
-    local minBtn = windowButton("minus", -40, "CardHover", "Minimize")
-    local setBtn = windowButton("sliders", -68, "CardHover", "Settings")
+    local closeBtn = windowButton("close", -10, "Risk", "Unload")
+    local minBtn = windowButton("minus", -36, "CardHover", "Minimize")
+    local setBtn = windowButton("sliders", -62, "CardHover", "Settings")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
-        Size = UDim2.new(1, -36, 1, -70),
-        Position = UDim2.fromOffset(18, 62),
+        Size = UDim2.new(1, -32, 1, -66),
+        Position = UDim2.fromOffset(16, 60),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = main,
@@ -3311,10 +3398,9 @@ refreshKeyList = function()
     end
     for _, qb in ipairs(Library.QuickBinds) do
         count = count + 1
-        local target = qb.Target and (tostring(qb.ControlType or "Control") .. " · " .. tostring(qb.Target))
-            or (qb.Label or "Quick bind")
+        local target = qb.Target or qb.Label or "Quick bind"
         addRow(target, qb.Key, "Quick", "Text",
-            "Quick bind [" .. tostring(qb.Key) .. "] → " .. target)
+            "Quick bind [" .. tostring(qb.Key) .. "] → " .. tostring(qb.ControlType or "Control") .. " · " .. tostring(qb.Target or qb.Label))
     end
     keyListFrame.Visible = Library._keyListEnabled and count > 0
 end
@@ -3408,6 +3494,65 @@ function Library:_applyTheme()
     for _, w in ipairs(self._windows) do
         if w._refreshNav then pcall(w._refreshNav) end
     end
+    self:_refreshMulticolor()
+end
+
+local function colorSeq(c1, c2, c3)
+    local white = Color3.new(1, 1, 1)
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0.00, c1 or white),
+        ColorSequenceKeypoint.new(0.50, c2 or c1 or white),
+        ColorSequenceKeypoint.new(1.00, c3 or c2 or c1 or white),
+    })
+end
+
+-- Updates accent gradients on sliders and the window backdrop
+function Library:_refreshMulticolor()
+    local multiTrans = NumberSequence.new({
+        NumberSequenceKeypoint.new(0.00, 0.58),
+        NumberSequenceKeypoint.new(0.50, 0.80),
+        NumberSequenceKeypoint.new(1.00, 0.94),
+    })
+    local subtleTrans = NumberSequence.new({
+        NumberSequenceKeypoint.new(0.00, 0.92),
+        NumberSequenceKeypoint.new(0.45, 0.98),
+        NumberSequenceKeypoint.new(1.00, 1.00),
+    })
+    if Theme.Multicolor == true then
+        local c = colorSeq(Theme.Accent, Theme.Accent2, Theme.Accent3)
+        for grad, role in pairs(self._gradients) do
+            if grad.Parent then
+                pcall(function()
+                    grad.Color = c
+                    if role == "backdrop" then
+                        grad.Rotation = 135
+                        grad.Transparency = multiTrans
+                    end
+                end)
+            end
+        end
+        return
+    end
+    local white = Color3.new(1, 1, 1)
+    local plain = colorSeq(white, white, white)
+    local style = self._backdropStyle or "Subtle tint"
+    local aurora = colorSeq(Theme.Accent, Theme.Success, Theme.Success)
+    local sunset = colorSeq(Theme.Accent, Theme.Warning, Theme.Risk)
+    for grad, role in pairs(self._gradients) do
+        if grad.Parent then
+            local target = plain
+            if role == "backdrop" then
+                target = (style == "Aurora" and aurora) or (style == "Sunset" and sunset) or plain
+            end
+            pcall(function()
+                grad.Color = target
+                if role == "backdrop" then
+                    grad.Rotation = (style == "Aurora") and 135 or ((style == "Sunset") and 45 or 90)
+                    grad.Transparency = subtleTrans
+                end
+            end)
+        end
+    end
 end
 
 -- Recomputes derived palette entries after base colours change so custom
@@ -3427,6 +3572,9 @@ Library.CurrentPreset = "Violet"
 function Library:SetAccent(color)
     if typeof(color) ~= "Color3" then return end
     Theme.Accent = color
+    Theme.Accent2 = color
+    Theme.Accent3 = color
+    Theme.Multicolor = false
     self:_recomputeDerived()
     self.CurrentPreset = "Custom"
     self:_applyTheme()
@@ -3455,6 +3603,11 @@ function Library:SetPreset(name)
             Theme[k] = c
         end
     end
+    Theme.Multicolor = (p.Multicolor == true)
+    if not Theme.Multicolor then
+        Theme.Accent2 = Theme.Accent
+        Theme.Accent3 = Theme.Accent
+    end
     self.CurrentPreset = name
     self:_applyTheme()
 
@@ -3468,6 +3621,7 @@ function Library:SetPreset(name)
             self.Window._refreshNav()
         end
     end
+    self:_refreshMulticolor()
     return true
 end
 
@@ -3528,8 +3682,8 @@ function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
     local vp = viewport()
-    w = math.clamp(math.floor(tonumber(w) or 820), 320, math.max(320, math.floor(vp.X - 24)))
-    h = math.clamp(math.floor(tonumber(h) or 560), 260, math.max(260, math.floor(vp.Y - 24)))
+    w = math.clamp(math.floor(tonumber(w) or 760), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 520), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3539,7 +3693,7 @@ end
 function Library:SetSidebarWidth(sw)
     local win = self.Window
     if not win then return end
-    sw = math.clamp(math.floor(tonumber(sw) or 176), 120, 320)
+    sw = math.clamp(math.floor(tonumber(sw) or 164), 120, 320)
     win._sidebar.Size = UDim2.new(0, sw, 1, 0)
     win._main.Size = UDim2.new(1, -sw, 1, 0)
     win._main.Position = UDim2.fromOffset(sw, 0)
@@ -3551,8 +3705,8 @@ function Library:ResetCustomization()
     self:SetTextScale(1)
     self:SetSpacingScale(1)
     self:SetPanelTransparency(0)
-    self:SetWindowSize(820, 560)
-    self:SetSidebarWidth(176)
+    self:SetWindowSize(760, 520)
+    self:SetSidebarWidth(164)
     self:applyBuilderOptions({
         Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
@@ -3598,6 +3752,7 @@ function Library:_applyBackdropOptions(d)
 
     local style = d.BackdropStyle
     if style == nil then return end
+    self._backdropStyle = style
     local strength = math.clamp(tonumber(d.BackdropStrength or 0.08), 0, 0.6)
     if style == "None" then
         surf.BackgroundTransparency = 1
@@ -3815,11 +3970,31 @@ local function decodeValue(v)
     return v
 end
 
+function Library:_applyThemeData(t)
+    if type(t) ~= "table" then return end
+    for _, key in ipairs({ "Background", "Sidebar", "Card", "Border", "Accent", "Accent2", "Accent3", "Text", "Field", "TextDim", "TextMuted" }) do
+        if typeof(t[key]) == "Color3" and Theme[key] ~= nil then Theme[key] = t[key] end
+    end
+    if not Theme.Accent2 then Theme.Accent2 = Theme.Accent end
+    if not Theme.Accent3 then Theme.Accent3 = Theme.Accent2 end
+    if t.Multicolor ~= nil then Theme.Multicolor = t.Multicolor and true or false end
+    self.CurrentPreset = t.Preset or "Custom"
+    self:_recomputeDerived()
+    self:_applyTheme()
+    if self._syncThemeControls then self._syncThemeControls() end
+end
+
 function Library:GetFlags()
     local out = {}
     for k, v in pairs(self.Flags) do
         out[k] = encodeValue(v)
     end
+    out["__Theme"] = encodeValue({
+        Preset = self.CurrentPreset, Multicolor = Theme.Multicolor,
+        Background = Theme.Background, Sidebar = Theme.Sidebar, Card = Theme.Card,
+        Border = Theme.Border, Accent = Theme.Accent, Accent2 = Theme.Accent2,
+        Accent3 = Theme.Accent3, Text = Theme.Text, Field = Theme.Field,
+    })
     return out
 end
 
@@ -3827,7 +4002,10 @@ function Library:SetFlags(data)
     if type(data) ~= "table" then return end
     for k, raw in pairs(data) do
         local v = decodeValue(raw)
-        if k == "__UITheme" then
+        if k == "__Theme" then
+            self:_applyThemeData(v)
+            self.Flags[k] = v
+        elseif k == "__UITheme" then
             self:_applyUIThemeData(v)
             self.Flags[k] = v
         else
@@ -5686,6 +5864,74 @@ function Library:BuildSettingsSection(target)
 
     self:BuildConfigSection(tab)
 
+    -- Themes: pre-made looks (including multicolor) + custom colour builder
+    local themeBox = tab:AddRightGroupbox("Themes", "diamond")
+    local themeOptions = self:GetPresets()
+    table.insert(themeOptions, "Custom")
+    local themeDropdown = themeBox:AddDropdown("ThemePreset", {
+        Text = "Preset", Values = themeOptions, Default = self.CurrentPreset or "Violet",
+        Callback = function(name)
+            if name == "Custom" then return end
+            self:SetPreset(name)
+            if self._syncThemeControls then self._syncThemeControls() end
+        end,
+    })
+    local multiToggle = themeBox:AddToggle("Multicolor", {
+        Text = "Multicolor gradients", Default = Theme.Multicolor == true,
+        Callback = function(v)
+            Theme.Multicolor = v and true or false
+            self:_refreshMulticolor()
+            if self.AutoSaveConfig then self:_queueAutoSave() end
+        end,
+    })
+    local customKeys = { "Background", "Sidebar", "Card", "Border", "Accent", "Accent2", "Accent3", "Text", "Field" }
+    local customLabels = {
+        Background = "Background", Sidebar = "Sidebar", Card = "Card",
+        Border = "Border", Accent = "Accent 1", Accent2 = "Accent 2",
+        Accent3 = "Accent 3", Text = "Text", Field = "Field",
+    }
+    local customPickers = {}
+    for _, key in ipairs(customKeys) do
+        customPickers[key] = themeBox:AddColorPicker("Theme" .. key, {
+            Text = customLabels[key], Default = Theme[key],
+            Callback = function(c)
+                Theme[key] = c
+                self.CurrentPreset = "Custom"
+                self:_recomputeDerived()
+                self:_applyTheme()
+                if themeDropdown then themeDropdown:SetValue("Custom", true) end
+                if self.AutoSaveConfig then self:_queueAutoSave() end
+            end,
+        })
+    end
+    themeBox:AddButton({
+        Text = "Apply custom theme",
+        Func = function()
+            for _, key in ipairs(customKeys) do
+                if customPickers[key] then Theme[key] = customPickers[key].Value end
+            end
+            self.CurrentPreset = "Custom"
+            self:_recomputeDerived()
+            self:_applyTheme()
+            themeDropdown:SetValue("Custom", true)
+            self:Notify("Custom theme applied", 2, "success")
+        end,
+    })
+    themeBox:AddButton({
+        Text = "Reset to Violet",
+        Func = function()
+            self:SetPreset("Violet")
+            if self._syncThemeControls then self._syncThemeControls() end
+        end,
+    })
+    self._syncThemeControls = function()
+        if themeDropdown then themeDropdown:SetValue(self.CurrentPreset or "Custom", true) end
+        if multiToggle then multiToggle:SetValue(Theme.Multicolor == true, true) end
+        for _, key in ipairs(customKeys) do
+            if customPickers[key] and Theme[key] then customPickers[key]:SetValue(Theme[key], true) end
+        end
+    end
+
     local auto = tab:AddLeftGroupbox("Auto config", "bolt")
     auto:AddToggle("AutoLoad", {
         Text = "Auto load on start", Default = self.AutoLoadConfig,
@@ -5793,7 +6039,7 @@ function Library:BuildSettingsSection(target)
             corner(row, Radius.Control)
             textLabel(row, "[" .. b.Key .. "]", "Accent",
                 UDim2.new(0, 84, 1, 0), UDim2.fromOffset(8, 0), 10, Library.FontBold)
-            local nameLbl = textLabel(row, b.Target and (b.ControlType .. " · " .. b.Target) or b.Label, "Text",
+            local nameLbl = textLabel(row, b.Target or b.Label, "Text",
                 UDim2.new(1, -118, 1, 0), UDim2.fromOffset(94, 0), 11)
             nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
@@ -5928,6 +6174,9 @@ function Library:Unload()
     self._autoStatus = nil
     self._syncCustomizeControls = nil
     self._brandRefresh = nil
+    self._syncThemeControls = nil
+    self._backdropStyle = nil
+    table.clear(self._gradients)
     self._launchedWindow = nil
     table.clear(self._corners)
     table.clear(self._panels)
