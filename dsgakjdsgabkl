@@ -6715,14 +6715,36 @@ local function reactorService(name)
     return ok and svc or nil
 end
 
+-- Opens a URL in the user's browser if their executor exposes an opener.
+local function reactorOpenUrl(url)
+    local openers = {}
+    if type(getgenv) == "function" then
+        local ok, g = pcall(getgenv)
+        if ok and type(g) == "table" then
+            table.insert(openers, g.open_url)
+            table.insert(openers, g.openurl)
+            if type(g.syn) == "table" then table.insert(openers, g.syn.open_url) end
+        end
+    end
+    table.insert(openers, rawget(_G, "open_url"))
+    table.insert(openers, rawget(_G, "openurl"))
+    for _, fn in ipairs(openers) do
+        if type(fn) == "function" and pcall(fn, url) then return true end
+    end
+    local clip = type(setclipboard) == "function" and setclipboard or nil
+    if clip then pcall(clip, url) end
+    return false
+end
+
 local function reactorUrlEncode(s)
     return string.gsub(tostring(s), "[^%w%-_%.~]", function(c)
         return string.format("%%%02X", string.byte(c))
     end)
 end
 
-local function reactorHttpGet(url, headers)
-    -- Try every common executor HTTP interface first, then HttpService.
+local function reactorHttp(method, url, headers, payload)
+    -- Try every common executor HTTP interface first, then HttpService (GET only).
+    method = method or "GET"
     local reqs = {}
     if type(getgenv) == "function" then
         local okG, g = pcall(getgenv)
@@ -6738,33 +6760,51 @@ local function reactorHttpGet(url, headers)
 
     local hdrs = headers or {}
     if not hdrs["Accept"] then hdrs["Accept"] = "application/json" end
+    local opts = { Url = url, Method = method, Headers = hdrs }
+    if payload ~= nil then
+        local enc = reactorService("HttpService")
+        local okE, json = pcall(function() return enc:JSONEncode(payload) end)
+        if okE then opts.Body = json end
+    end
+
     local diag = ""
     for _, req in ipairs(reqs) do
         if type(req) == "function" then
-            local opts = { Url = url, Method = "GET", Headers = hdrs }
             local ok, res = pcall(req, opts)
             if ok and type(res) == "table" then
-                if type(res.Body) == "string" and res.Body ~= "" then
-                    return res.Body, nil
+                local code = res.StatusCode
+                local okCode = not code or (code >= 200 and code < 300)
+                if okCode then
+                    if type(res.Body) == "string" and res.Body ~= "" then
+                        return true, res.Body, code
+                    end
+                    if type(res.Body) == "table" then
+                        local enc = reactorService("HttpService")
+                        local okE, body = pcall(function() return enc:JSONEncode(res.Body) end)
+                        if okE then return true, body, code end
+                    end
+                    if method ~= "GET" then return true, "", code end
                 end
-                if type(res.Body) == "table" then
-                    local enc = reactorService("HttpService")
-                    local okE, body = pcall(function() return enc:JSONEncode(res.Body) end)
-                    if okE and type(body) == "string" then return body, nil end
-                end
-                if res.StatusCode then diag = "HTTP " .. tostring(res.StatusCode) end
+                if code then diag = "HTTP " .. tostring(code) end
             elseif not ok then
                 diag = tostring(res)
             end
         end
     end
-    local http = reactorService("HttpService")
-    if http then
-        local ok, body = pcall(function() return http:GetAsync(url, false, hdrs) end)
-        if ok and type(body) == "string" and body ~= "" then return body, nil end
-        if not ok and diag == "" then diag = tostring(body) end
+    if method == "GET" then
+        local http = reactorService("HttpService")
+        if http then
+            local ok, body = pcall(function() return http:GetAsync(url, false, hdrs) end)
+            if ok and type(body) == "string" and body ~= "" then return true, body, nil end
+            if not ok and diag == "" then diag = tostring(body) end
+        end
     end
-    return nil, diag ~= "" and diag or "no HTTP interface"
+    return false, nil, diag ~= "" and diag or "no HTTP interface"
+end
+
+local function reactorHttpGet(url, headers)
+    local ok, body, diag = reactorHttp("GET", url, headers)
+    return ok and body or nil, not ok and diag or nil
 end
 
 local function reactorClock(secs)
@@ -7300,13 +7340,15 @@ function Library:BuildReactorWidgets()
     end
     if type(bridge) ~= "table" then bridge = nil else self.SpotifyBridge = bridge end
     self._setSpotifyBridge = function(b) bridge = type(b) == "table" and b or nil end
-    local updateSpotify, setSpotifyTab, renderQueue, nextTrack
+    local updateSpotify, setSpotifyTab, renderQueue, nextTrack, syncSpotifyPlayer
+    local art, spMode
 
     local sp = {
         Title = "No track connected", Artist = "Add a token or audio ID",
+        Uri = nil,
         Playing = false, Progress = 0, Duration = 161, Volume = 0.7,
         Queue = {}, Index = 0,
-        Lyrics = "Search with a Spotify token, or paste an rbxassetid:// audio ID to play.",
+        Lyrics = "Search any song for real playback (30s previews), or paste an audio URL.",
         Tab = "Lyrics",
     }
     local sound
@@ -7329,8 +7371,9 @@ function Library:BuildReactorWidgets()
     local function loadSound(t)
         if not sound then return end
         pcall(function()
-            if t and t.AssetId then
-                sound.SoundId = "rbxassetid://" .. tostring(t.AssetId)
+            local src = t and (t.AudioUrl or (t.AssetId and ("rbxassetid://" .. tostring(t.AssetId))))
+            if src and src ~= "" then
+                sound.SoundId = src
                 sound.TimePosition = 0
                 sound.Volume = sp.Volume
                 if sp.Playing then sound:Play() end
@@ -7340,6 +7383,51 @@ function Library:BuildReactorWidgets()
             end
         end)
     end
+
+    -- Official Spotify Web API (needs a user Bearer token with
+    -- user-read-playback-state + user-modify-playback-state and an active device)
+    local function spotifyCall(method, path, payload, cb)
+        local token = self.SpotifyToken
+        if not token then return false end
+        reactorAsync(function()
+            local ok, body, status = reactorHttp(method,
+                "https://api.spotify.com/v1" .. path,
+                { ["Authorization"] = "Bearer " .. token,
+                  ["Content-Type"] = "application/json" }, payload)
+            if not ok then
+                if status then self:Notify("Spotify: " .. tostring(status), 3, "error") end
+                return
+            end
+            if cb then cb(body, status) end
+        end)
+        return true
+    end
+
+    syncSpotifyPlayer = function()
+        if not self.SpotifyToken then return end
+        spotifyCall("GET", "/me/player", nil, function(body)
+            local ok, d = pcall(function()
+                return reactorService("HttpService"):JSONDecode(body)
+            end)
+            if not ok or type(d) ~= "table" then return end
+            local item = d.item
+            if type(item) == "table" then
+                sp.Title = tostring(item.name or "Unknown")
+                sp.Artist = item.artists and item.artists[1]
+                    and tostring(item.artists[1].name) or "Unknown"
+                sp.Duration = math.floor((item.duration_ms or 180000) / 1000)
+                sp.Progress = math.floor((d.progress_ms or 0) / 1000)
+                sp.Uri = item.uri
+                sp.Playing = d.is_playing == true
+                local img = item.album and item.album.images
+                    and item.album.images[1] and item.album.images[1].url
+                pcall(function() art.Image = img or "" end)
+            end
+            if spMode then spMode.Text = "Spotify connected" end
+            updateSpotify()
+        end)
+    end
+    self._syncSpotifyPlayer = syncSpotifyPlayer
 
     local spCard = new("Frame", {
         Size = UDim2.new(1, 0, 0, 52),
@@ -7352,7 +7440,7 @@ function Library:BuildReactorWidgets()
     corner(spCard, Radius.Control)
     local spCardStroke = stroke(spCard, "Border", 1, 0.25)
     spCardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-    local art = new("Frame", {
+    art = new("Frame", {
         Size = UDim2.fromOffset(40, 40),
         Position = UDim2.fromOffset(6, 6),
         BorderSizePixel = 0,
@@ -7379,8 +7467,8 @@ function Library:BuildReactorWidgets()
     local spArtist = textLabel(spCard, sp.Artist, "TextDim",
         UDim2.new(1, -54, 0, 13), UDim2.fromOffset(52, 23), 9, Library.FontMedium)
     spArtist.TextTruncate = Enum.TextTruncate.AtEnd
-    local spMode = textLabel(spCard,
-        bridge and "Spotify connected" or (Library.SpotifyToken and "Spotify API" or "Local mode"),
+    spMode = textLabel(spCard,
+        bridge and "Spotify connected" or (Library.SpotifyToken and "Spotify API" or "Audio ready"),
         "Accent", UDim2.new(1, -54, 0, 11), UDim2.fromOffset(52, 37), 8, Library.FontMedium)
     self._refreshSpotifyMode = function()
         spMode.Text = bridge and "Spotify connected"
@@ -7427,6 +7515,11 @@ function Library:BuildReactorWidgets()
     spDur.TextXAlignment = Enum.TextXAlignment.Right
 
     nextTrack = function()
+        if self.SpotifyToken then
+            spotifyCall("POST", "/me/player/next", nil, syncSpotifyPlayer)
+            return
+        end
+        if bridge and bridgeCall("Next") then return end
         if #sp.Queue == 0 then return end
         sp.Index = (sp.Index % #sp.Queue) + 1
         sp.Progress = 0
@@ -7435,11 +7528,15 @@ function Library:BuildReactorWidgets()
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
         loadSound(t)
-        bridgeCall("Next")
         updateSpotify()
         renderQueue()
     end
     local function prevTrack()
+        if self.SpotifyToken then
+            spotifyCall("POST", "/me/player/previous", nil, syncSpotifyPlayer)
+            return
+        end
+        if bridge and bridgeCall("Previous") then return end
         if #sp.Queue == 0 then return end
         sp.Index = ((sp.Index - 2) % #sp.Queue) + 1
         sp.Progress = 0
@@ -7447,7 +7544,6 @@ function Library:BuildReactorWidgets()
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
         loadSound(t)
-        bridgeCall("Previous")
         updateSpotify()
         renderQueue()
     end
@@ -7455,6 +7551,20 @@ function Library:BuildReactorWidgets()
     local _, ctrlButtons = reactorMiniStrip(sbb, pOrder(), {
         { Text = "Prev", Func = prevTrack },
         { Text = "Play", Func = function()
+            if self.SpotifyToken then
+                if sp.Playing then
+                    spotifyCall("PUT", "/me/player/pause", nil, syncSpotifyPlayer)
+                else
+                    local payload = sp.Uri and { uris = { sp.Uri } } or nil
+                    spotifyCall("PUT", "/me/player/play", payload, syncSpotifyPlayer)
+                end
+                return
+            end
+            if bridge and bridgeCall(sp.Playing and "Pause" or "Play") then
+                sp.Playing = not sp.Playing
+                updateSpotify()
+                return
+            end
             if #sp.Queue == 0 then
                 self:Notify("Search a song or paste an rbxassetid:// ID", 2, "info")
                 return
@@ -7463,11 +7573,10 @@ function Library:BuildReactorWidgets()
             local t = currentTrack()
             if sound then
                 pcall(function()
-                    if sp.Playing and t and t.AssetId then sound:Play()
+                    if sp.Playing and t and (t.AssetId or t.AudioUrl) then sound:Play()
                     else sound:Pause() end
                 end)
             end
-            bridgeCall(sp.Playing and "Play" or "Pause")
             updateSpotify()
         end },
         { Text = "Next", Func = nextTrack },
@@ -7515,12 +7624,20 @@ function Library:BuildReactorWidgets()
         sp.Volume = math.clamp((input.Position.X - volBg.AbsolutePosition.X) / aw, 0, 1)
         volFill.Size = UDim2.new(sp.Volume, 0, 0, 3)
         if sound then pcall(function() sound.Volume = sp.Volume end) end
+        if self.SpotifyToken then
+            spotifyCall("PUT", "/me/player/volume?volume_percent="
+                .. tostring(math.floor(sp.Volume * 100)))
+        end
         bridgeCall("SetVolume", sp.Volume)
     end)
     progHit.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
         local aw = math.max(1, progBg.AbsoluteSize.X)
         sp.Progress = math.clamp((input.Position.X - progBg.AbsolutePosition.X) / aw, 0, 1) * sp.Duration
+        if self.SpotifyToken then
+            spotifyCall("PUT", "/me/player/seek?position_ms="
+                .. tostring(math.floor(sp.Progress * 1000)))
+        end
         if sound then pcall(function() sound.TimePosition = sp.Progress end) end
         updateSpotify()
     end)
@@ -7609,15 +7726,27 @@ function Library:BuildReactorWidgets()
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
         pcall(function() art.Image = t.Image or "" end)
+        if t.Uri and self.SpotifyToken then
+            sp.Uri = t.Uri
+            sp.Playing = true
+            spotifyCall("PUT", "/me/player/play", { uris = { t.Uri } }, syncSpotifyPlayer)
+            updateSpotify()
+            renderQueue()
+            return
+        end
+        if t.SpotifyUrl and not bridge then
+            local opened = reactorOpenUrl(t.SpotifyUrl)
+            self:Notify(opened and ("Opened in Spotify: " .. t.Title)
+                or ("Spotify link copied: " .. t.Title), 3, "info")
+            updateSpotify()
+            renderQueue()
+            return
+        end
         loadSound(t)
-        if t.Uri then
-            if bridge then
-                bridgeCall("PlayTrack", t.Uri)
-                bridgeCall("Play", t.Uri)
-            else
-                self:Notify("Spotify search works; real Spotify playback needs a bridge (SetSpotifyBridge)", 3, "info")
-            end
-        else
+        if t.Uri and bridge then
+            bridgeCall("PlayTrack", t.Uri)
+            bridgeCall("Play", t.Uri)
+        elseif not t.Uri then
             bridgeCall("Play")
         end
         updateSpotify()
@@ -7653,6 +7782,47 @@ function Library:BuildReactorWidgets()
                 Duration = 0, AssetId = assetId })
             trackInput.Text = ""
             self:Notify("Playing rbxassetid://" .. assetId, 2, "success")
+            return
+        end
+        -- Public Spotify track link: resolves real title + cover via oEmbed
+        -- (no token, no personal info) and opens/hands off to Spotify.
+        local trackId = string.match(raw, "open%.spotify%.com/embed/track/([A-Za-z0-9]+)")
+        if not trackId then
+            trackId = string.match(raw, "open%.spotify%.com/track/([A-Za-z0-9]+)")
+        end
+        trackId = trackId or string.match(raw, "^spotify:track:([A-Za-z0-9]+)$")
+        if trackId then
+            local link = "https://open.spotify.com/track/" .. trackId
+            reactorAsync(function()
+                local ok, body = reactorHttpGet(
+                    "https://open.spotify.com/oembed?url=" .. reactorUrlEncode(link))
+                local title, img = "Spotify Track", nil
+                if ok then
+                    local p, d = pcall(function()
+                        return reactorService("HttpService"):JSONDecode(body)
+                    end)
+                    if p and type(d) == "table" then
+                        title = tostring(d.title or title)
+                        img = d.thumbnail_url
+                    end
+                end
+                local audioUrl
+                local dOk, dBody = reactorHttpGet(
+                    "https://api.deezer.com/search?q=" .. reactorUrlEncode(title) .. "&limit=1")
+                if dOk then
+                    local p2, dd = pcall(function()
+                        return reactorService("HttpService"):JSONDecode(dBody)
+                    end)
+                    if p2 and type(dd) == "table" and type(dd.data) == "table"
+                        and type(dd.data[1]) == "table" then
+                        audioUrl = dd.data[1].preview
+                    end
+                end
+                playTrack({ Title = title, Artist = "Spotify", Duration = 180,
+                    Image = img, AudioUrl = audioUrl, SpotifyUrl = link,
+                    Uri = "spotify:track:" .. trackId })
+                trackInput.Text = ""
+            end)
             return
         end
         local token = string.gsub(tostring(tokenInput.Text or ""), "^%s*(.-)%s*$", "%1")
@@ -7705,15 +7875,56 @@ function Library:BuildReactorWidgets()
             return
         end
 
-        -- No token: add directly to the local playback queue
-        local artist, title = string.match(raw, "^%s*(.-)%s*-%s*(.+)$")
-        if not title then title, artist = raw, "Local" end
-        title = string.gsub(tostring(title or ""), "^%s*(.-)%s*$", "%1")
-        artist = string.gsub(tostring(artist or ""), "^%s*(.-)%s*$", "%1")
-        if title == "" then return end
-        playTrack({ Title = title, Artist = artist, Duration = 180 })
-        trackInput.Text = ""
-        self:Notify("Queued " .. title .. " (paste rbxassetid:// ID for audio)", 2, "info")
+        -- Direct audio file (public https mp3/ogg/wav) or rbxassetid: plays immediately
+        local audioId = string.match(raw, "^(%d+)$") or string.match(raw, "^rbxassetid://(%d+)$")
+        local cleanUrl = string.gsub(raw, "%?.*$", "")
+        local isAudioUrl = string.match(cleanUrl, "^https?://.+%.mp3$")
+            or string.match(cleanUrl, "^https?://.+%.ogg$")
+            or string.match(cleanUrl, "^https?://.+%.wav$")
+        if audioId or isAudioUrl then
+            playTrack({
+                Title = "Audio " .. tostring(audioId or "URL"),
+                Artist = "Direct playback",
+                Duration = 0,
+                AssetId = audioId,
+                AudioUrl = audioId and nil or raw,
+            })
+            trackInput.Text = ""
+            return
+        end
+
+        -- Public music search: real 30s .mp3 previews, no login or personal info
+        reactorAsync(function()
+            local body = reactorHttpGet(
+                "https://api.deezer.com/search?q=" .. reactorUrlEncode(raw) .. "&limit=20")
+            if not body then
+                self:Notify("Music search unavailable (HTTP blocked)", 3, "error")
+                return
+            end
+            local ok, data = pcall(function()
+                return reactorService("HttpService"):JSONDecode(body)
+            end)
+            if not ok or type(data) ~= "table" or type(data.data) ~= "table" then
+                self:Notify("Music search returned invalid results", 3, "error")
+                return
+            end
+            reactorClearList(resultsList)
+            local n = 0
+            for _, item in ipairs(data.data) do
+                if type(item) == "table" and type(item.title) == "string"
+                    and type(item.preview) == "string" then
+                    n = n + 1
+                    addResultRow({
+                        Title = item.title,
+                        Artist = item.artist and item.artist.name or "Unknown",
+                        Duration = tonumber(item.duration) or 30,
+                        Image = item.album and item.album.cover_medium,
+                        AudioUrl = item.preview,
+                    }, n)
+                end
+            end
+            if n == 0 then self:Notify("No tracks found", 2, "info") end
+        end)
     end)
 
     renderQueue = function()
@@ -7790,12 +8001,20 @@ function Library:BuildReactorWidgets()
             end)
         end)
     end
-    local tickAccum = 0
+    local tickAccum, pollAccum = 0, 0
     connect(RunService.RenderStepped, function(dt)
         if Library.Unloaded or not spCard.Parent then return end
+        if self.SpotifyToken then
+            pollAccum = pollAccum + dt
+            if pollAccum >= 2 then
+                pollAccum = 0
+                syncSpotifyPlayer()
+            end
+            return
+        end
         if not sp.Playing or #sp.Queue == 0 then return end
         local t = currentTrack()
-        if sound and t and t.AssetId then
+        if sound and t and (t.AssetId or t.AudioUrl) then
             local okR, pos, len = pcall(function() return sound.TimePosition, sound.TimeLength end)
             if okR then
                 if type(len) == "number" and len > 0 then sp.Duration = len end
@@ -7959,6 +8178,9 @@ end
 function Library:SetSpotifyToken(token)
     self.SpotifyToken = (type(token) == "string" and token ~= "") and token or nil
     if self._refreshSpotifyMode then self._refreshSpotifyMode() end
+    if self.SpotifyToken and self._syncSpotifyPlayer then
+        self:_syncSpotifyPlayer()
+    end
     return self.SpotifyToken ~= nil
 end
 
