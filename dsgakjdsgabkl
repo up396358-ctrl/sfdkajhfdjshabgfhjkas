@@ -2699,7 +2699,7 @@ function Library:CreateWindow(config)
     local function normalizeBrandWords(src)
         local out = {}
         if type(src) == "string" then
-            for part in src:gmatch("[^|]+") do
+            for part in src:gmatch("[^|,/]+") do
                 local t = part:match("^%s*(.-)%s*$")
                 if t ~= "" then table.insert(out, t) end
             end
@@ -2720,9 +2720,9 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local baseSize = isMobile and 9 or 12
-        local railW = isMobile and 64 or sideW
-        local avail = railW - (isMobile and 8 or 20)
+        local baseSize = isMobile and 9 or 13
+        local railW = isMobile and 58 or sideW
+        local avail = railW - (isMobile and 8 or 14)
         local longest = 0
         for _, w in ipairs(words) do if #w > longest then longest = #w end end
 
@@ -2744,6 +2744,7 @@ function Library:CreateWindow(config)
             if longest * charW > avail then charW = avail / longest end
         end
         local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 10
+        local caretY = 9 + (24 - brandSize * 0.85) / 2
 
         local letters = {}
         for i = 1, longest do
@@ -2764,13 +2765,13 @@ function Library:CreateWindow(config)
             letters[i] = l
         end
         local caret = new("Frame", {
-            Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.8),
-            Position = UDim2.fromOffset(startX, 14),
-            BackgroundTransparency = 0.4,
+            Size = UDim2.fromOffset(math.max(4, charW * 0.5), brandSize * 0.85),
+            Position = UDim2.fromOffset(startX, caretY),
+            BackgroundTransparency = 0.25,
             BorderSizePixel = 0,
             Parent = brand,
         })
-        themed(caret, "BackgroundColor3", "TextDim")
+        themed(caret, "BackgroundColor3", "Text")
 
         local alive = true
         brandTypewriter = function()
@@ -2789,20 +2790,20 @@ function Library:CreateWindow(config)
                     l.Text = word:sub(i, i)
                     l.Visible = true
                     l.TextTransparency = 0
-                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, 14)
-                    task.wait(0.055)
+                    caret.Position = UDim2.fromOffset(startX + i * charW + 1, caretY)
+                    task.wait(0.048)
                 end
-                for b = 1, 4 do
+                for b = 1, 6 do
                     if not alive or Library.Unloaded or not brand.Parent then break end
-                    caret.BackgroundTransparency = (b % 2 == 0) and 0.35 or 1
-                    task.wait(0.25)
+                    caret.BackgroundTransparency = (b % 2 == 0) and 0.25 or 1
+                    task.wait(0.22)
                 end
-                caret.BackgroundTransparency = 0.35
+                caret.BackgroundTransparency = 0.25
                 for i = #word, 1, -1 do
                     if not alive or Library.Unloaded or not brand.Parent then break end
                     letters[i].Visible = false
-                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, 14)
-                    task.wait(0.032)
+                    caret.Position = UDim2.fromOffset(startX + (i - 1) * charW + 1, caretY)
+                    task.wait(0.026)
                 end
                 task.wait(0.18)
                 wi = (wi % #words) + 1
@@ -3173,9 +3174,9 @@ function Library:CreateWindow(config)
         tab._navBar = bar
 
         local tabText = textLabel(btn, name, "TextMuted",
-            isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -28, 1, 0),
-            isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(14, 0),
-            isMobile and 9 or 11, Library.FontMedium)
+            isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -24, 1, 0),
+            isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(12, 0),
+            isMobile and 10 or 13, Library.FontMedium)
         if isMobile then
             tabText.TextXAlignment = Enum.TextXAlignment.Center
             tabText.TextTruncate = Enum.TextTruncate.AtEnd
