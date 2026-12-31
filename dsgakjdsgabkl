@@ -3182,6 +3182,7 @@ function Library:CreateWindow(config)
         end
         Library:_closePopup()
         outer.Visible = v
+        if self._refreshMobilePill then self._refreshMobilePill() end
     end
 
     closeBtn.MouseButton1Click:Connect(function()
@@ -3193,43 +3194,96 @@ function Library:CreateWindow(config)
     end)
 
     if isMobile then
-        local float = new("Frame", {
-            Size = UDim2.fromOffset(136, 32),
-            Position = UDim2.new(1, -148, 1, -48),
+        -- Draggable floating pill: left half shows/hides, right half locks dragging.
+        -- All colours are registered with the theme so preset switches update it too.
+        local pill = new("Frame", {
+            Name = "MobilePill",
+            Size = UDim2.fromOffset(148, 34),
+            Position = UDim2.new(1, -160, 1, -48),
+            BackgroundTransparency = 0.08,
             BorderSizePixel = 0,
+            ZIndex = 250,
             Parent = gui,
         })
-        themed(float, "BackgroundColor3", "Card")
-        corner(float, 4)
-        stroke(float, "Border", 1, 0.1)
-        local showBtn = new("TextButton", {
-            Size = UDim2.new(0.5, 0, 1, 0),
-            BackgroundTransparency = 1,
-            Text = "Show / hide",
-            Font = Library.FontMedium,
-            TextSize = 10,
-            AutoButtonColor = false,
-            Parent = float,
+        themed(pill, "BackgroundColor3", "Card")
+        corner(pill, 999)
+        local pillStroke = stroke(pill, "Border", 1, 0.32)
+        local pillScale = new("UIScale", { Parent = pill })
+        local divider = new("Frame", {
+            Size = UDim2.new(0, 1, 1, -12),
+            Position = UDim2.new(0.5, 0, 0, 6),
+            BackgroundTransparency = 0.25,
+            BorderSizePixel = 0,
+            ZIndex = 2,
+            Parent = pill,
         })
-        themed(showBtn, "TextColor3", "Text")
-        local lockBtn = new("TextButton", {
-            Size = UDim2.new(0.5, 0, 1, 0),
-            Position = UDim2.new(0.5, 0, 0, 0),
+        themed(divider, "BackgroundColor3", "Border")
+
+        local action = new("TextButton", {
+            Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
-            Text = "Lock",
-            Font = Library.FontMedium,
-            TextSize = 10,
+            Text = "",
             AutoButtonColor = false,
-            Parent = float,
+            ZIndex = 3,
+            Parent = pill,
         })
-        themed(lockBtn, "TextColor3", "Text")
-        showBtn.MouseButton1Click:Connect(function()
-            window:SetVisible(not window.Visible)
+        local toggleLbl = textLabel(pill, "Close UI", "Text",
+            UDim2.new(0.5, -4, 1, 0), UDim2.fromOffset(4, 0), 11, Library.FontBold)
+        toggleLbl.ZIndex = 4
+        local lockLbl = textLabel(pill, "Lock UI", "TextDim",
+            UDim2.new(0.5, -4, 1, 0), UDim2.new(0.5, 2, 0, 0), 11, Library.FontBold)
+        lockLbl.ZIndex = 4
+
+        local function refreshPill()
+            toggleLbl.Text = window.Visible and "Close UI" or "Open UI"
+            lockLbl.Text = window.Locked and "Unlock UI" or "Lock UI"
+            themedTween(lockLbl, "TextColor3", window.Locked and "Risk" or "TextDim", Anim.Quick)
+            themedTween(pillStroke, "Color", window.Locked and "Risk" or "Border", Anim.Quick)
+            pillStroke.Transparency = window.Locked and 0.12 or 0.32
+        end
+        window._refreshMobilePill = refreshPill
+
+        local dragging, dragStart, startPos, dragMoved, clickX = false, nil, nil, false, nil
+        connect(action.InputBegan, function(input)
+            if not isPointer(input) then return end
+            dragging, dragMoved = true, false
+            dragStart, startPos, clickX = input.Position, pill.Position, input.Position.X
         end)
-        lockBtn.MouseButton1Click:Connect(function()
-            window.Locked = not window.Locked
-            lockBtn.Text = window.Locked and "Unlock" or "Lock"
+        connect(UserInputService.InputChanged, function(input)
+            if not dragging or not isMove(input) then return end
+            local delta = input.Position - dragStart
+            if math.abs(delta.X) > 4 or math.abs(delta.Y) > 4 then dragMoved = true end
+            if dragMoved then
+                pill.Position = UDim2.new(
+                    startPos.X.Scale, startPos.X.Offset + delta.X,
+                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
         end)
+        connect(UserInputService.InputEnded, function(input)
+            if not dragging or not isPointer(input) then return end
+            dragging = false
+            if not dragMoved then
+                local ap, as = pill.AbsolutePosition, pill.AbsoluteSize
+                if clickX >= ap.X and clickX < ap.X + as.X / 2 then
+                    window:SetVisible(not window.Visible)
+                    refreshPill()
+                elseif clickX >= ap.X + as.X / 2 and clickX <= ap.X + as.X then
+                    window.Locked = not window.Locked
+                    refreshPill()
+                end
+                press(pillScale, true)
+                task.delay(0.06, function() press(pillScale, false) end)
+            end
+        end)
+        action.MouseEnter:Connect(function()
+            tween(pillScale, { Scale = 1.04 }, Anim.Quick)
+            themedTween(pillStroke, "Color", "Accent", Anim.Quick)
+        end)
+        action.MouseLeave:Connect(function()
+            if not dragging then tween(pillScale, { Scale = 1 }, Anim.Quick) end
+            refreshPill()
+        end)
+        refreshPill()
     end
 
     local function setHeader(tab)
