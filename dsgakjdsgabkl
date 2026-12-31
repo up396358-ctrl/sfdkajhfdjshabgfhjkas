@@ -2644,11 +2644,22 @@ function Library:CreateWindow(config)
         ZIndex = 7,
         Parent = outer,
     })
-    themed(titleBar, "BackgroundColor3", "Sidebar")
+    themed(titleBar, "BackgroundColor3", "Background")
+    -- Same themed tint/gradient as the window backdrop so the header blends in
+    local titleGrad = new("UIGradient", {
+        Rotation = 135,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.00, 0.84),
+            NumberSequenceKeypoint.new(0.50, 0.92),
+            NumberSequenceKeypoint.new(1.00, 0.98),
+        }),
+        Parent = titleBar,
+    })
+    Library._gradients[titleGrad] = "backdrop"
     local titleRule = new("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
         Position = UDim2.fromOffset(0, 39),
-        BackgroundTransparency = 0.15,
+        BackgroundTransparency = 0.28,
         BorderSizePixel = 0,
         Parent = titleBar,
     })
