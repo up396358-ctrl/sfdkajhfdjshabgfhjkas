@@ -3358,7 +3358,7 @@ end
 --------------------------------------------------------------------
 -- 18. Keybind list panel and watermark
 --------------------------------------------------------------------
-local keyListGui, keyListFrame, keyListRowsFolder, keyListCountLbl
+local keyListGui, keyListFrame, keyListRowsFolder
 
 refreshKeyList = function()
     if not keyListFrame or not keyListFrame.Parent then return end
@@ -3430,7 +3430,6 @@ refreshKeyList = function()
     for i, entry in ipairs(entries) do
         addRow(entry, i == #entries)
     end
-    if keyListCountLbl then keyListCountLbl.Text = tostring(#entries) end
     keyListFrame.Visible = Library._keyListEnabled and #entries > 0
 end
 
@@ -3443,13 +3442,13 @@ function Library:ShowKeybindList(enabled)
             Position = UDim2.new(1, -16, 0.5, 0),
             Size = UDim2.fromOffset(224, 36),
             AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundTransparency = 0.06,
+            BackgroundTransparency = 0,
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Visible = false,
             Parent = keyListGui,
         })
-        themed(keyListFrame, "BackgroundColor3", "Card")
+        themed(keyListFrame, "BackgroundColor3", "Sidebar")
         corner(keyListFrame, 5)
         local ks = stroke(keyListFrame, "Border", 1, 0.22)
         ks.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
@@ -3457,18 +3456,15 @@ function Library:ShowKeybindList(enabled)
 
         local header = new("Frame", {
             Size = UDim2.new(1, 0, 0, 28),
-            BackgroundTransparency = 0.35,
+            BackgroundTransparency = 0,
             BorderSizePixel = 0,
             LayoutOrder = 0,
             Parent = keyListFrame,
         })
-        themed(header, "BackgroundColor3", "CardHover")
+        themed(header, "BackgroundColor3", "Card")
         pad(header, 12, 0, 12, 0)
         textLabel(header, "KEYBIND LIST", "Text",
-            UDim2.new(1, -28, 1, 0), UDim2.new(), 10, Library.FontBold)
-        keyListCountLbl = textLabel(header, "0", "TextMuted",
-            UDim2.fromOffset(20, 12), UDim2.new(1, -28, 0, 8), 10, Library.FontBold)
-        keyListCountLbl.TextXAlignment = Enum.TextXAlignment.Right
+            UDim2.new(1, -24, 1, 0), UDim2.new(), 10, Library.FontBold)
         local hrule = new("Frame", {
             Size = UDim2.new(1, -16, 0, 1),
             Position = UDim2.fromOffset(8, 27),
@@ -6228,7 +6224,6 @@ function Library:Unload()
     self._watermark = nil
     self._tip = nil
     self._keyList = nil
-    keyListCountLbl = nil
     self._status = nil
     self._keyHint = nil
     self._autoStatus = nil
