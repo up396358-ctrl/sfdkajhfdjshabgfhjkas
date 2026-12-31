@@ -3472,6 +3472,9 @@ function Library:CreateWindow(config)
 
     table.insert(self._windows, window)
     self.Window = window
+    if not isMobile then
+        self:SetWatermark(config.Title or "Hollowoodz v2")
+    end
     -- Let the caller add their tabs first, then append Settings at the bottom.
     task.defer(function()
         if not self.Unloaded and not window._settingsBuilt and not config.NoAutoBuilder then
@@ -3488,6 +3491,7 @@ function Library:SetTitle(text)
         if self.Window.ActiveTab and self.Window._setHeader then
             self.Window._setHeader(self.Window.ActiveTab)
         end
+        if self._watermark then self:SetWatermark(text) end
     end
 end
 
@@ -3782,42 +3786,164 @@ function Library:ShowKeybindList(enabled)
     refreshKeyList()
 end
 
--- Watermark with a live {fps} placeholder
+-- Segmented HUD watermark; the leading segment is set by Title / SetWatermark.
 function Library:SetWatermark(text)
     local wm = self._watermark
     if not wm then
         local g = screenGui("HollowoodzWatermark", 50)
-        local lbl = new("TextLabel", {
+        local bar = new("Frame", {
+            Name = "WatermarkBar",
             AutomaticSize = Enum.AutomaticSize.X,
             Size = UDim2.fromOffset(0, 26),
             Position = UDim2.fromOffset(12, 12),
+            BackgroundTransparency = 0.08,
             BorderSizePixel = 0,
-            Font = Library.FontMedium,
-            TextSize = 12,
             Parent = g,
         })
-        themed(lbl, "BackgroundColor3", "Card")
-        themed(lbl, "TextColor3", "Text")
-        corner(lbl, Radius.Tiny)
-        stroke(lbl, "Border", 1, 0.3)
-        pad(lbl, 10, 0, 10, 0)
-        wm = { Gui = g, Label = lbl, Template = "", Frames = 0, Elapsed = 0, Fps = 0 }
+        themed(bar, "BackgroundColor3", "Card")
+        corner(bar, Radius.Control)
+        local ws = stroke(bar, "Border", 1, 0.22)
+        ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        pad(bar, 10, 0, 10, 0)
+        new("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 10),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = bar,
+        })
+
+        local function divider(order)
+            local d = new("Frame", {
+                Size = UDim2.fromOffset(1, 12),
+                BackgroundTransparency = 0.35,
+                BorderSizePixel = 0,
+                LayoutOrder = order,
+                Parent = bar,
+            })
+            themed(d, "BackgroundColor3", "Border")
+        end
+        local function segment(order, width)
+            return new("Frame", {
+                Size = UDim2.fromOffset(width, 18),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                LayoutOrder = order,
+                Parent = bar,
+            })
+        end
+        local function miniIcon(host, kind, key)
+            local h = new("Frame", {
+                Size = UDim2.fromOffset(10, 10),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = host,
+            })
+            if kind == "fps" then
+                for i, ht in ipairs({ 4, 7, 10 }) do
+                    local b = new("Frame", {
+                        Size = UDim2.fromOffset(2, ht),
+                        Position = UDim2.fromOffset((i - 1) * 3, 10 - ht),
+                        BorderSizePixel = 0, Parent = h,
+                    })
+                    themed(b, "BackgroundColor3", key)
+                end
+            elseif kind == "ping" then
+                local d = new("Frame", {
+                    Size = UDim2.fromOffset(5, 5),
+                    Position = UDim2.fromOffset(2.5, 2.5),
+                    BorderSizePixel = 0, Parent = h,
+                })
+                corner(d, 3)
+                themed(d, "BackgroundColor3", key)
+            elseif kind == "time" then
+                local ring = new("Frame", {
+                    Size = UDim2.fromOffset(9, 9),
+                    Position = UDim2.fromOffset(0.5, 0.5),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0, Parent = h,
+                })
+                corner(ring, 999)
+                stroke(ring, key, 1, 0)
+            else
+                local head = new("Frame", {
+                    Size = UDim2.fromOffset(4, 4),
+                    Position = UDim2.fromOffset(3, 0),
+                    BorderSizePixel = 0, Parent = h,
+                })
+                corner(head, 2)
+                themed(head, "BackgroundColor3", key)
+                local body = new("Frame", {
+                    Size = UDim2.fromOffset(8, 4),
+                    Position = UDim2.fromOffset(1, 5),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0, Parent = h,
+                })
+                corner(body, 3)
+                stroke(body, key, 1, 0)
+            end
+            return h
+        end
+
+        local titleLbl = textLabel(bar, "", "Text", UDim2.new(0, 0, 0, 18), nil, 11, Library.FontBold)
+        titleLbl.AutomaticSize = Enum.AutomaticSize.X
+        titleLbl.LayoutOrder = 1
+        divider(2)
+
+        local fpsSeg = segment(3, 62)
+        miniIcon(fpsSeg, "fps", "Accent")
+        local fpsLbl = textLabel(fpsSeg, "60 fps", "Text",
+            UDim2.new(1, -14, 1, 0), UDim2.fromOffset(14, 0), 10, Library.FontMedium)
+        divider(4)
+
+        local pingSeg = segment(5, 58)
+        miniIcon(pingSeg, "ping", "Success")
+        local pingLbl = textLabel(pingSeg, "0 ms", "TextDim",
+            UDim2.new(1, -14, 1, 0), UDim2.fromOffset(14, 0), 10, Library.FontMedium)
+        divider(6)
+
+        local timeSeg = segment(7, 68)
+        miniIcon(timeSeg, "time", "TextMuted")
+        local timeLbl = textLabel(timeSeg, "00:00:00", "TextDim",
+            UDim2.new(1, -14, 1, 0), UDim2.fromOffset(14, 0), 10, Library.FontMedium)
+        divider(8)
+
+        local playerSeg = segment(9, 110)
+        miniIcon(playerSeg, "player", "TextMuted")
+        local playerLbl = textLabel(playerSeg, LocalPlayer and LocalPlayer.Name or "Player", "TextDim",
+            UDim2.new(1, -14, 1, 0), UDim2.fromOffset(14, 0), 10, Library.FontMedium)
+        playerLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+        wm = {
+            Gui = g, Bar = bar, Title = titleLbl, Fps = fpsLbl, Ping = pingLbl,
+            Time = timeLbl, Player = playerLbl,
+            Frames = 0, Elapsed = 0, FpsValue = 0, Start = os.clock(),
+        }
         self._watermark = wm
 
         connect(RunService.RenderStepped, function(dt)
-            if Library.Unloaded or not lbl.Parent then return end
+            if Library.Unloaded or not bar.Parent then return end
             wm.Frames = wm.Frames + 1
             wm.Elapsed = wm.Elapsed + dt
             if wm.Elapsed >= 0.5 then
-                wm.Fps = math.floor(wm.Frames / wm.Elapsed + 0.5)
+                wm.FpsValue = math.floor(wm.Frames / wm.Elapsed + 0.5)
                 wm.Frames = 0
                 wm.Elapsed = 0
-                lbl.Text = string.gsub(wm.Template, "{fps}", tostring(wm.Fps))
+                wm.Fps.Text = tostring(wm.FpsValue) .. " fps"
+                local ping = 0
+                pcall(function()
+                    local stats = game:GetService("Stats")
+                    ping = math.floor(stats.Network.ServerStatsItem["Data Ping"]:GetValue() + 0.5)
+                end)
+                wm.Ping.Text = tostring(ping) .. " ms"
+                local secs = math.floor(os.clock() - wm.Start)
+                wm.Time.Text = string.format("%02d:%02d:%02d",
+                    math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
+                wm.Player.Text = Library.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player")
             end
         end)
     end
-    wm.Template = tostring(text or "")
-    wm.Label.Text = string.gsub(wm.Template, "{fps}", tostring(wm.Fps))
+    wm.Title.Text = tostring(text or "Hollowoodz v2")
 end
 
 --------------------------------------------------------------------
