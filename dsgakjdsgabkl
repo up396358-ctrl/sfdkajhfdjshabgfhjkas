@@ -795,15 +795,13 @@ end
 --------------------------------------------------------------------
 -- 5. Global input dispatch
 --------------------------------------------------------------------
--- MouseButton1 is reserved for UI clicks. Roblox officially exposes MouseButton2/3,
--- while some executors add 4..8 — probe safely so missing members never error.
-local MouseButtonNames = {}
-for i = 2, 8 do
-    local ok, ut = pcall(function()
-        return Enum.UserInputType["MouseButton" .. i]
-    end)
-    if ok and ut then MouseButtonNames[ut] = "Mouse" .. i end
-end
+-- MouseButton1 is reserved for UI clicks. Only the official enum members
+-- MouseButton2/3 are indexed (extra buttons come through as KeyCode names
+-- containing "Mouse" on executors that expose them).
+local MouseButtonNames = {
+    [Enum.UserInputType.MouseButton2] = "Mouse2",
+    [Enum.UserInputType.MouseButton3] = "Mouse3",
+}
 
 local function bindInputName(input)
     if input.UserInputType == Enum.UserInputType.Keyboard then
