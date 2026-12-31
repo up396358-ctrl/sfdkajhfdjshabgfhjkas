@@ -929,8 +929,10 @@ function Icons.draw(parent, kind, size, key)
         dot(size * 0.22, size * 0.2, 0)
         dot(size * 0.22, -size * 0.06, size * 0.3)
     elseif kind == "chevron" then
-        line(size * 0.38, T, -size * 0.11, -size * 0.03, 45)
-        line(size * 0.38, T, size * 0.11, -size * 0.03, -45)
+        local t = math.max(1.2, size * 0.14)
+        local w = size * 0.52
+        line(w, t, -size * 0.17, -size * 0.05, 45)
+        line(w, t, size * 0.17, -size * 0.05, -45)
     elseif kind == "minus" then
         line(size * 0.72, T * 1.25, 0, 0)
     elseif kind == "close" then
