@@ -1819,7 +1819,7 @@ function Group:AddDropdown(idx, opts)
         Parent = r,
     })
     themed(box, "BackgroundColor3", "Field")
-    local dbc = corner(box, Radius.Control)
+    local dbc = corner(box, 1)
     local boxStroke = stroke(box, "FieldBorder", 1, 0.26)
     table.insert(Library._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
     local boxScale = new("UIScale", { Parent = box })
@@ -1872,13 +1872,13 @@ function Group:AddDropdown(idx, opts)
     -- Popup parts live on the overlay
     local popupShadow = new("Frame", {
         BackgroundColor3 = Theme.Shadow,
-        BackgroundTransparency = 0.72,
+        BackgroundTransparency = 0.88,
         BorderSizePixel = 0,
         Visible = false,
         ZIndex = 49,
         Parent = overlay(),
     })
-    corner(popupShadow, Radius.Popup + 2)
+    corner(popupShadow, 1)
 
     local popup = new("Frame", {
         BorderSizePixel = 0,
@@ -1890,16 +1890,16 @@ function Group:AddDropdown(idx, opts)
         Parent = overlay(),
     })
     themed(popup, "BackgroundColor3", "Card")
-    corner(popup, Radius.Popup + 1)
-    local popupStroke = stroke(popup, "Border", 1, 0.16)
+    corner(popup, 1)
+    local popupStroke = stroke(popup, "Border", 1, 0.22)
     popupStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 
     local headerLbl = new("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -20, 0, 17),
-        Position = UDim2.fromOffset(10, 6),
-        Font = Library.FontBold,
-        TextSize = 11,
+        Size = UDim2.new(1, -16, 0, 16),
+        Position = UDim2.fromOffset(8, 4),
+        Font = Library.FontMedium,
+        TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Text = tostring(opts.Text or tostring(idx)),
@@ -1909,7 +1909,7 @@ function Group:AddDropdown(idx, opts)
     themed(headerLbl, "TextColor3", "Text")
     local headerRule = new("Frame", {
         Size = UDim2.new(1, -12, 0, 1),
-        Position = UDim2.fromOffset(6, 26),
+        Position = UDim2.fromOffset(6, 24),
         BackgroundTransparency = 0.72,
         BorderSizePixel = 0,
         ZIndex = 52,
@@ -1919,8 +1919,8 @@ function Group:AddDropdown(idx, opts)
 
     local search = new("TextBox", {
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -20, 0, 26),
-        Position = UDim2.fromOffset(10, 32),
+        Size = UDim2.new(1, -12, 0, 24),
+        Position = UDim2.fromOffset(6, 28),
         Text = "",
         PlaceholderText = "Search...",
         ClearTextOnFocus = false,
@@ -1933,8 +1933,8 @@ function Group:AddDropdown(idx, opts)
     themed(search, "BackgroundColor3", "Field")
     themed(search, "TextColor3", "Text")
     themed(search, "PlaceholderColor3", "TextMuted")
-    corner(search, Radius.Control)
-    pad(search, 10, 0, 8, 0)
+    corner(search, 1)
+    pad(search, 8, 0, 8, 0)
     local searchStroke = stroke(search, "FieldBorder", 1, 0.35)
     search.Focused:Connect(function()
         themedTween(searchStroke, "Color", "Border", Anim.Quick)
@@ -1953,9 +1953,9 @@ function Group:AddDropdown(idx, opts)
         ZIndex = 51,
         Parent = popup,
     })
-    themed(scroll, "ScrollBarImageColor3", "Border")
+    themed(scroll, "ScrollBarImageColor3", "Accent")
     Library._scrolls[scroll] = true
-    pad(scroll, 6, 6, 6, 6)
+    pad(scroll, 4, 4, 4, 4)
     vlist(scroll, DROP_ROW_GAP)
 
     local emptyLbl = new("TextLabel", {
@@ -1983,7 +1983,7 @@ function Group:AddDropdown(idx, opts)
     local function paintRow(rw)
         local on = isSelected(rw.value)
         themedTween(rw.label, "TextColor3", on and "Text" or (rw.hover and "Text" or "TextDim"), Anim.Quick)
-        if rw.bar then rw.bar.Visible = on end
+        if rw.dot then rw.dot.Visible = on end
         if rw.checkFill then
             tween(rw.checkFill, { BackgroundTransparency = on and 0 or 1 }, Anim.Quick)
             themedTween(rw.checkStroke, "Color", on and "Accent" or "FieldBorder", Anim.Quick)
@@ -2016,28 +2016,16 @@ function Group:AddDropdown(idx, opts)
             Parent = scroll,
         })
         themed(row, "BackgroundColor3", "CardHover")
-        corner(row, Radius.Control)
+        corner(row, 1)
 
-        local bar = new("Frame", {
-            Size = UDim2.fromOffset(3, 14),
-            Position = UDim2.fromOffset(4, 6),
-            BackgroundTransparency = 0.15,
-            BorderSizePixel = 0,
-            Visible = false,
-            ZIndex = 53,
-            Parent = row,
-        })
-        corner(bar, 999)
-        themed(bar, "BackgroundColor3", "Accent")
-
-        local rightInset = multi and 36 or 16
+        local rightInset = multi and 36 or 18
         local lbl = new("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, -(14 + rightInset), 1, 0),
-            Position = UDim2.fromOffset(14, 0),
+            Size = UDim2.new(1, -(10 + rightInset), 1, 0),
+            Position = UDim2.fromOffset(10, 0),
             Text = v,
             Font = Library.FontMedium,
-            TextSize = 13,
+            TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             ZIndex = 53,
@@ -2045,10 +2033,10 @@ function Group:AddDropdown(idx, opts)
         })
         themed(lbl, "TextColor3", "Text")
         pcall(function()
-            fitLabel(lbl, lbl.Size.X.Offset, DROP_ROW_H, 13, lbl.Font)
+            fitLabel(lbl, lbl.Size.X.Offset, DROP_ROW_H, 12, lbl.Font)
         end)
 
-        local rw = { frame = row, value = v, label = lbl, bar = bar, hover = false }
+        local rw = { frame = row, value = v, label = lbl, hover = false }
 
         if multi then
             local cbox = new("Frame", {
@@ -2071,6 +2059,20 @@ function Group:AddDropdown(idx, opts)
             })
             corner(rw.checkFill, 4)
             themed(rw.checkFill, "BackgroundColor3", "Accent")
+        else
+            local dot = new("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -8, 0.5, 0),
+                Size = UDim2.fromOffset(4, 4),
+                BackgroundTransparency = 0,
+                BorderSizePixel = 0,
+                Visible = false,
+                ZIndex = 53,
+                Parent = row,
+            })
+            corner(dot, 999)
+            themed(dot, "BackgroundColor3", "Accent")
+            rw.dot = dot
         end
 
         row.MouseEnter:Connect(function()
@@ -2125,21 +2127,21 @@ function Group:AddDropdown(idx, opts)
         local hasSearch = #values > DROP_SEARCH_AT
         search.Visible = hasSearch
         headerRule.Visible = not hasSearch
-        local headerH = hasSearch and 64 or 30
+        local headerH = hasSearch and 58 or 26
 
         local count = #rows
         local shown = count > 0 and math.min(count, DROP_MAX_ROWS) or 1
-        local bodyH = 12 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
+        local bodyH = 8 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
 
         scroll.Visible = count > 0
         scroll.Position = UDim2.fromOffset(0, headerH)
         scroll.Size = UDim2.new(1, 0, 0, bodyH)
 
         emptyLbl.Visible = count == 0
-        emptyLbl.Position = UDim2.fromOffset(10, headerH + 8)
+        emptyLbl.Position = UDim2.fromOffset(8, headerH + 6)
 
-        local total = headerH + bodyH + 6
-        local width = math.max(box.AbsoluteSize.X, DROP_MIN_WIDTH)
+        local total = headerH + bodyH + 4
+        local width = box.AbsoluteSize.X > 8 and box.AbsoluteSize.X or DROP_MIN_WIDTH
         return width, total
     end
 
@@ -2148,11 +2150,11 @@ function Group:AddDropdown(idx, opts)
         local ap, as = box.AbsolutePosition, box.AbsoluteSize
         local vp = viewport()
         local x = math.clamp(ap.X, 8, math.max(8, vp.X - width - 8))
-        local y = ap.Y - total - 6
-        if y < 8 then y = ap.Y + as.Y + 6 end
+        -- Always opens directly beneath the dropdown button
+        local y = ap.Y + as.Y
         if y + total > vp.Y - 8 then y = math.max(8, vp.Y - total - 8) end
         popup.Position = UDim2.fromOffset(x, y)
-        popupShadow.Position = UDim2.fromOffset(x - 1, y + 3)
+        popupShadow.Position = UDim2.fromOffset(x, y + 2)
     end
 
     local isOpen = false
