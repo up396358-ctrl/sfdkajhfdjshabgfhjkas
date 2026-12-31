@@ -2690,7 +2690,7 @@ function Library:CreateWindow(config)
     themed(sideRule, "BackgroundColor3", "Border")
 
     local brand = new("Frame", {
-        Size = UDim2.new(0, sideW, 1, 0),
+        Size = isMobile and UDim2.new(1, -110, 1, 0) or UDim2.new(1, -110, 1, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2723,9 +2723,9 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local baseSize = isMobile and 10 or 12
-        local railW = isMobile and 52 or sideW
-        local avail = railW - (isMobile and 8 or 10)
+        local baseSize = isMobile and 11 or 14
+        local minSize = isMobile and 9 or 11
+        local avail = isMobile and (width - 110) or (width - 122)
         local longest = 0
         for _, w in ipairs(words) do if #w > longest then longest = #w end end
 
@@ -2737,16 +2737,16 @@ function Library:CreateWindow(config)
             return size * 0.62
         end
 
-        -- Scale both the font size and character spacing so long words fit
-        -- cleanly inside the sidebar without overlapping or clipping.
+        -- The banner spans the title bar, so phrases stay large and readable;
+        -- only extremely long words scale down, never below minSize.
         local brandSize = baseSize
         local charW = measureWidth(brandSize)
         if longest * charW > avail and longest > 0 then
-            brandSize = math.max(7, math.floor(brandSize * (avail / (longest * charW))))
+            brandSize = math.max(minSize, math.floor(brandSize * (avail / (longest * charW))))
             charW = measureWidth(brandSize)
             if longest * charW > avail then charW = avail / longest end
         end
-        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 8
+        local startX = 10
         local caretY = 9 + (24 - brandSize * 0.85) / 2
 
         local letters = {}
