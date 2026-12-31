@@ -3461,15 +3461,20 @@ function Library:CreateWindow(config)
     if not isMobile then
         self:SetWatermark(config.Title or "Hollowoodz v2")
     end
+    -- Standalone reactor widgets are built immediately and guarded, so a slow
+    -- network or executor quirk can never stop them from appearing.
+    if not config.NoAutoBuilder and not window._reactorBuilt then
+        window._reactorBuilt = true
+        local ok, err = pcall(function() self:BuildReactorWidgets() end)
+        if not ok then
+            self:Notify("Reactor widgets failed: " .. tostring(err), 4, "error")
+        end
+    end
     -- Let the caller add their tabs first, then append Settings at the bottom.
     task.defer(function()
         if not self.Unloaded and not config.NoAutoBuilder then
             if not window._settingsBuilt then
                 self:BuildSettingsSection(window)
-            end
-            if not window._reactorBuilt then
-                window._reactorBuilt = true
-                self:BuildReactorWidgets()
             end
             self:TryAutoLoad()
         end
@@ -6739,6 +6744,26 @@ local function reactorClock(secs)
     return string.format("%d:%02d", math.floor(s / 60), s % 60)
 end
 
+-- Runs a yielding loader in its own coroutine, resuming on RenderStepped so
+-- HTTP or Roblox async calls never block UI construction or the main thread.
+local function reactorAsync(fn)
+    local co = coroutine.create(function() pcall(fn) end)
+    local ok = coroutine.resume(co)
+    if not ok or coroutine.status(co) == "dead" then return end
+    local steps, conn = 0, nil
+    local okConn
+    okConn, conn = pcall(function()
+        return RunService.RenderStepped:Connect(function()
+            steps = steps + 1
+            local resumed = coroutine.resume(co)
+            if not resumed or coroutine.status(co) == "dead" or steps > 900 then
+                pcall(function() conn:Disconnect() end)
+            end
+        end)
+    end)
+    if okConn and conn then table.insert(Library._connections, conn) end
+end
+
 local function reactorMiniStrip(parent, order, defs)
     local strip = new("Frame", {
         Size = UDim2.new(1, 0, 0, 22),
@@ -7001,13 +7026,14 @@ function Library:BuildReactorWidgets()
         end },
         { Text = "Smallest", Func = function()
             sortSmallest = not sortSmallest
-            task.defer(function() pcall(refreshServers) end)
+            reactorAsync(function() pcall(refreshServers) end)
         end },
         { Text = "Copy ID", Func = function()
             copyJobId(selectedServer and selectedServer.id or tostring(game.JobId or ""))
         end },
     })
 
+    local savedJobs = {}
     local jobRow = new("Frame", {
         Size = UDim2.new(1, 0, 0, 24),
         BackgroundTransparency = 1,
@@ -7016,7 +7042,7 @@ function Library:BuildReactorWidgets()
         Parent = sb,
     })
     local jobInput = new("TextBox", {
-        Size = UDim2.new(1, -84, 0, 22),
+        Size = UDim2.new(1, -126, 0, 22),
         BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
         Text = "",
@@ -7054,11 +7080,21 @@ function Library:BuildReactorWidgets()
         b.MouseButton1Click:Connect(fn)
         return b
     end
-    smallBtn(jobRow, "Join", 38, -40, function() hopTo(tostring(jobInput.Text or "")) end)
-    smallBtn(jobRow, "Most", 40, -82, function()
+    smallBtn(jobRow, "Join", 36, -38, function() hopTo(tostring(jobInput.Text or "")) end)
+    smallBtn(jobRow, "Most", 36, -76, function()
         sortSmallest = false
-        task.defer(function() pcall(refreshServers) end)
+        reactorAsync(function() pcall(refreshServers) end)
     end, true)
+    smallBtn(jobRow, "Add", 36, -114, function()
+        local id = string.gsub(tostring(jobInput.Text or ""), "^%s*(.-)%s*$", "%1")
+        if id == "" then
+            self:Notify("Paste a Job ID first", 2, "error")
+            return
+        end
+        if not table.find(savedJobs, id) then table.insert(savedJobs, id) end
+        jobInput.Text = ""
+        reactorAsync(function() pcall(refreshServers) end)
+    end)
 
     local srvList = reactorScrollList(sb, sOrder(),
         math.max(80, serverH - 27 - (15 + 13 + 5) - (22 + 5) - (24 + 5) - 16))
@@ -7077,7 +7113,8 @@ function Library:BuildReactorWidgets()
         corner(row, Radius.Tiny)
         local rs = stroke(row, "Border", 1, 0.28)
         rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        local ratio = math.clamp((server.playing or 0) / math.max(1, server.maxPlayers or 1), 0.05, 1)
+        local ratio = (server.maxPlayers or 0) > 0
+            and math.clamp((server.playing or 0) / server.maxPlayers, 0.05, 1) or 0.12
         local barBg = new("Frame", {
             Size = UDim2.new(1, -12, 0, 2),
             Position = UDim2.fromOffset(6, 27),
@@ -7093,10 +7130,14 @@ function Library:BuildReactorWidgets()
             Parent = row,
         })
         themed(barFill, "BackgroundColor3", "Accent")
-        textLabel(row, tostring(server.playing or 0) .. "/" .. tostring(server.maxPlayers or 0) .. " players",
-            "Text", UDim2.new(0.56, -8, 0, 13), UDim2.fromOffset(6, 3), 10, Library.FontMedium)
-        textLabel(row, tostring(server.ping or 0) .. "ms", "TextMuted",
-            UDim2.new(0.2, -4, 0, 13), UDim2.new(0.56, 0, 0, 3), 9, Library.FontMedium)
+        local label = (server.maxPlayers or 0) > 0
+            and (tostring(server.playing or 0) .. "/" .. tostring(server.maxPlayers) .. " players")
+            or (server.Friend and ("Friend: " .. tostring(server.Friend))
+                or (server.Note or "Job ID"))
+        textLabel(row, label, "Text",
+            UDim2.new(0.56, -8, 0, 13), UDim2.fromOffset(6, 3), 10, Library.FontMedium)
+        textLabel(row, (server.ping or 0) > 0 and (tostring(server.ping) .. "ms") or "Ready",
+            "TextMuted", UDim2.new(0.2, -4, 0, 13), UDim2.new(0.56, 0, 0, 3), 9, Library.FontMedium)
         smallBtn(row, "Hop", 32, -36, function() hopTo(server.id) end, true)
         smallBtn(row, "Join", 32, -70, function() hopTo(server.id) end)
         row.MouseButton1Click:Connect(function()
@@ -7106,9 +7147,54 @@ function Library:BuildReactorWidgets()
         end)
     end
 
-    refreshServers = function()
+    -- Native friend-server discovery: uses Roblox APIs only, no external HTTP.
+    local function collectFriendServers()
+        local out = {}
+        local tp = reactorService("TeleportService")
+        if not playerSvc or not tp or not LocalPlayer or not LocalPlayer.UserId then return out end
+        local okCur, cursor = pcall(function()
+            return playerSvc:GetFriendsAsync(LocalPlayer.UserId)
+        end)
+        if not okCur or not cursor then return out end
+        for _ = 1, 3 do
+            local okPage, users = pcall(function() return cursor:GetCurrentPage() end)
+            if not okPage or type(users) ~= "table" then break end
+            for _, u in ipairs(users) do
+                local okT, succ, placeId, instanceId = pcall(function()
+                    return tp:GetPlayerPlaceInstanceAsync(u.Id)
+                end)
+                if okT and succ and placeId == game.PlaceId
+                    and type(instanceId) == "string" and instanceId ~= ""
+                    and instanceId ~= tostring(game.JobId or "") then
+                    out[instanceId] = {
+                        id = instanceId, playing = 0, maxPlayers = 0, ping = 0,
+                        Friend = u.Username or tostring(u.Id),
+                    }
+                end
+            end
+            local okNext, nextCursor = pcall(function() return cursor:AdvanceToNextPageAsync() end)
+            if not okNext or not nextCursor or nextCursor == "" then break end
+        end
+        local list = {}
+        for _, s in pairs(out) do table.insert(list, s) end
+        return list
+    end
+
+    local function renderServers(source)
+        if sortSmallest then
+            table.sort(serverData, function(a, b) return (a.playing or 0) < (b.playing or 0) end)
+        else
+            table.sort(serverData, function(a, b) return (a.playing or 0) > (b.playing or 0) end)
+        end
         reactorClearList(srvList)
-        srvSub.Text = "Loading servers..."
+        srvSub.Text = source
+        selectedServer = serverData[1]
+        for i, s in ipairs(serverData) do
+            addServerRow(s, i)
+        end
+    end
+
+    refreshServers = function()
         local count, max = 1, 1
         if playerSvc then
             local ok1, list = pcall(function() return playerSvc:GetPlayers() end)
@@ -7117,43 +7203,43 @@ function Library:BuildReactorWidgets()
             if ok2 and type(m) == "number" then max = m end
         end
         srvHead.Text = "This server · " .. count .. "/" .. max
+        serverData, selectedServer = {}, nil
+        local job = tostring(game.JobId or "")
+        local seen = {}
+        local function add(s)
+            if type(s) ~= "table" or not s.id or s.id == job or seen[s.id] then return end
+            seen[s.id] = true
+            table.insert(serverData, s)
+        end
+        for _, id in ipairs(savedJobs) do
+            add({ id = id, playing = 0, maxPlayers = 0, ping = 0, Note = "Saved" })
+        end
+        for _, s in ipairs(collectFriendServers()) do add(s) end
+        renderServers("Found " .. #serverData .. " · checking public servers...")
 
         local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
             .. "/servers/Public?sortOrder=" .. (sortSmallest and "Asc" or "Desc")
             .. "&limit=100"
         local body = reactorHttpGet(url)
-        if not body then
-            srvSub.Text = "HTTP unavailable · executor must allow requests"
-            return
-        end
-        local ok, decoded = pcall(function()
-            return reactorService("HttpService"):JSONDecode(body)
-        end)
-        if not ok or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
-            srvSub.Text = "Could not read server list"
-            return
-        end
-        serverData = {}
-        local job = tostring(game.JobId or "")
-        for _, s in ipairs(decoded.data) do
-            if type(s) == "table" and s.id and s.id ~= job then
-                table.insert(serverData, s)
+        local httpOk = false
+        if body then
+            local ok, decoded = pcall(function()
+                return reactorService("HttpService"):JSONDecode(body)
+            end)
+            if ok and type(decoded) == "table" and type(decoded.data) == "table" then
+                httpOk = true
+                for _, s in ipairs(decoded.data) do add(s) end
             end
         end
-        if sortSmallest then
-            table.sort(serverData, function(a, b) return (a.playing or 0) < (b.playing or 0) end)
-        else
-            table.sort(serverData, function(a, b) return (a.playing or 0) > (b.playing or 0) end)
-        end
-        srvSub.Text = "Roblox · " .. #serverData .. " servers found"
-        selectedServer = serverData[1]
-        for i, s in ipairs(serverData) do
-            addServerRow(s, i)
-        end
+        local source = httpOk
+            and ("Roblox · " .. #serverData .. " servers found")
+            or ("Native · " .. #serverData .. " server" .. (#serverData == 1 and "" or "s")
+                .. " (paste a Job ID or add friends)")
+        renderServers(source)
     end
     end) -- end Servers build
     if not okSrv then self:Notify("Servers panel: " .. tostring(errSrv), 4, "error") end
-    task.defer(function() if refreshServers then pcall(refreshServers) end end)
+    reactorAsync(function() if refreshServers then pcall(refreshServers) end end)
 
     ----------------------------------------------------------------
     -- Spotify widget
