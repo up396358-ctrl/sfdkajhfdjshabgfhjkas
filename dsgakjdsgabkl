@@ -1983,7 +1983,7 @@ function Group:AddDropdown(idx, opts)
     local function paintRow(rw)
         local on = isSelected(rw.value)
         themedTween(rw.label, "TextColor3", on and "Text" or (rw.hover and "Text" or "TextDim"), Anim.Quick)
-        if rw.dot then rw.dot.Visible = on end
+
         if rw.checkFill then
             tween(rw.checkFill, { BackgroundTransparency = on and 0 or 1 }, Anim.Quick)
             themedTween(rw.checkStroke, "Color", on and "Accent" or "FieldBorder", Anim.Quick)
@@ -2059,20 +2059,6 @@ function Group:AddDropdown(idx, opts)
             })
             corner(rw.checkFill, 4)
             themed(rw.checkFill, "BackgroundColor3", "Accent")
-        else
-            local dot = new("Frame", {
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -8, 0.5, 0),
-                Size = UDim2.fromOffset(4, 4),
-                BackgroundTransparency = 0,
-                BorderSizePixel = 0,
-                Visible = false,
-                ZIndex = 53,
-                Parent = row,
-            })
-            corner(dot, 999)
-            themed(dot, "BackgroundColor3", "Accent")
-            rw.dot = dot
         end
 
         row.MouseEnter:Connect(function()
@@ -2141,18 +2127,29 @@ function Group:AddDropdown(idx, opts)
         emptyLbl.Position = UDim2.fromOffset(8, headerH + 6)
 
         local total = headerH + bodyH + 4
-        local width = box.AbsoluteSize.X > 8 and box.AbsoluteSize.X or DROP_MIN_WIDTH
+        -- Never grow upward over the trigger: shrink the visible row count to
+        -- whatever fits below it and let the list scroll for the rest.
+        local ap, as = box.AbsolutePosition, box.AbsoluteSize
+        local available = viewport().Y - 8 - (ap.Y + as.Y)
+        if available < total then
+            local maxBody = math.max(DROP_ROW_H + 8, available - headerH - 4)
+            local maxShown = math.max(1, math.floor(
+                (maxBody - 8 + DROP_ROW_GAP) / (DROP_ROW_H + DROP_ROW_GAP)))
+            shown = math.min(shown, maxShown)
+            bodyH = 8 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
+            scroll.Size = UDim2.new(1, 0, 0, bodyH)
+            total = headerH + bodyH + 4
+        end
+        local width = as.X > 8 and as.X or DROP_MIN_WIDTH
         return width, total
     end
 
-    -- Places the popup under the box, or above it when there is no room
+    -- Always opens directly beneath the dropdown button; never covers it.
     local function placePopup(width, total)
         local ap, as = box.AbsolutePosition, box.AbsoluteSize
         local vp = viewport()
         local x = math.clamp(ap.X, 8, math.max(8, vp.X - width - 8))
-        -- Always opens directly beneath the dropdown button
         local y = ap.Y + as.Y
-        if y + total > vp.Y - 8 then y = math.max(8, vp.Y - total - 8) end
         popup.Position = UDim2.fromOffset(x, y)
         popupShadow.Position = UDim2.fromOffset(x, y + 2)
     end
