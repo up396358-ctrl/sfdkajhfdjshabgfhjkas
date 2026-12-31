@@ -6716,6 +6716,34 @@ end
 --------------------------------------------------------------------
 -- 20b. Reactor widgets: standalone floating Servers / Spotify / Players
 --------------------------------------------------------------------
+local function reactorTokenPath()
+    return tostring(Library.ConfigFolder or "HollowoodzConfigs") .. "/spotify_session.txt"
+end
+local function reactorLoadSpotifyToken()
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then return nil end
+    local ok, exists = pcall(isfile, reactorTokenPath())
+    if not ok or not exists then return nil end
+    local ok2, tok = pcall(readfile, reactorTokenPath())
+    if ok2 and type(tok) == "string" then
+        tok = string.gsub(tok, "^%s*(.-)%s*$", "%1")
+        if tok ~= "" then return tok end
+    end
+    return nil
+end
+local function reactorSaveSpotifyToken(token)
+    if type(writefile) ~= "function" then return false end
+    if type(makefolder) == "function" then
+        pcall(makefolder, tostring(Library.ConfigFolder or "HollowoodzConfigs"))
+    end
+    return pcall(writefile, reactorTokenPath(), token or "")
+end
+local function reactorDeleteSpotifyToken()
+    if type(isfile) ~= "function" or type(delfile) ~= "function" then return end
+    pcall(function()
+        if isfile(reactorTokenPath()) then delfile(reactorTokenPath()) end
+    end)
+end
+
 local function reactorService(name)
     local ok, svc = pcall(function() return game:GetService(name) end)
     return ok and svc or nil
@@ -6869,7 +6897,7 @@ end
 
 local function reactorMiniStrip(parent, order, defs)
     local strip = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 22),
+        Size = UDim2.new(1, 0, 0, 24),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         LayoutOrder = order,
@@ -6877,7 +6905,7 @@ local function reactorMiniStrip(parent, order, defs)
     })
     new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, 3),
+        Padding = UDim.new(0, 4),
         SortOrder = Enum.SortOrder.LayoutOrder,
         VerticalAlignment = Enum.VerticalAlignment.Center,
         Parent = strip,
@@ -6885,29 +6913,32 @@ local function reactorMiniStrip(parent, order, defs)
     local n = #defs
     local buttons = {}
     for i, d in ipairs(defs) do
+        local active = d.Active == true
         local b = new("TextButton", {
-            Size = UDim2.new(1 / n, -(3 * (n - 1) / n), 0, 22),
-            BackgroundTransparency = 0.08,
+            Size = UDim2.new(1 / n, -(4 * (n - 1) / n), 0, 24),
+            BackgroundTransparency = active and 0.02 or 0.08,
             BorderSizePixel = 0,
             Text = d.Text,
-            Font = Library.FontMedium,
-            TextSize = 9,
+            Font = active and Library.FontBold or Library.FontMedium,
+            TextSize = 10,
             AutoButtonColor = false,
             LayoutOrder = i,
             Parent = strip,
         })
-        themed(b, "BackgroundColor3", "Field")
-        themed(b, "TextColor3", d.Risky and "Accent" or "TextDim")
-        corner(b, Radius.Tiny)
-        local st = stroke(b, "FieldBorder", 1, 0.25)
+        themed(b, "BackgroundColor3", active and "AccentSoft" or "Field")
+        themed(b, "TextColor3", active and "Text" or (d.Risky and "Accent" or "TextDim"))
+        corner(b, Radius.Control)
+        local st = stroke(b, active and "Accent" or "FieldBorder", 1, active and 0.25 or 0.3)
         st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
         b.MouseEnter:Connect(function()
             themedTween(b, "TextColor3", "Text", Anim.Quick)
-            tween(st, { Transparency = 0.05 }, Anim.Quick)
+            themedTween(st, "Color", "Accent", Anim.Quick)
+            tween(st, { Transparency = 0.08 }, Anim.Quick)
         end)
         b.MouseLeave:Connect(function()
-            themedTween(b, "TextColor3", d.Risky and "Accent" or "TextDim", Anim.Quick)
-            tween(st, { Transparency = 0.25 }, Anim.Quick)
+            themedTween(b, "TextColor3", active and "Text" or (d.Risky and "Accent" or "TextDim"), Anim.Quick)
+            themedTween(st, "Color", active and "Accent" or "FieldBorder", Anim.Quick)
+            tween(st, { Transparency = active and 0.25 or 0.3 }, Anim.Quick)
         end)
         b.MouseButton1Click:Connect(d.Func)
         table.insert(buttons, b)
@@ -6950,34 +6981,61 @@ function Library:_makeReactorWidget(name, title, width, height, x, y)
         Name = name .. "Widget",
         Size = UDim2.fromOffset(width, height),
         Position = UDim2.fromOffset(x, y),
-        BackgroundTransparency = 0.04,
+        BackgroundTransparency = 0.02,
         BorderSizePixel = 0,
         Active = true,
         Parent = g,
     })
     themed(holder, "BackgroundColor3", "Card")
     corner(holder, Radius.Card)
-    local hs = stroke(holder, "Border", 1, 0.22)
+    local hs = stroke(holder, "Border", 1, 0.18)
     hs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    local sheen = new("Frame", {
+        Size = UDim2.new(1, -2, 0, 1),
+        Position = UDim2.fromOffset(1, 0),
+        BackgroundTransparency = 0.92,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Parent = holder,
+    })
+    themed(sheen, "BackgroundColor3", "Highlight")
 
     local header = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 26),
+        Size = UDim2.new(1, 0, 0, 28),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
         ZIndex = 2,
         Parent = holder,
     })
+    local dot = new("Frame", {
+        Size = UDim2.fromOffset(3, 11),
+        Position = UDim2.fromOffset(9, 8.5),
+        BackgroundTransparency = 0.12,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+        Parent = header,
+    })
+    corner(dot, 999)
+    themed(dot, "BackgroundColor3", "Accent")
     local hdrLbl = textLabel(header, title, "Text",
-        UDim2.new(1, -28, 1, 0), UDim2.fromOffset(8, 0), 12, Library.FontBold)
+        UDim2.new(1, -32, 1, 0), UDim2.fromOffset(20, 0), 12, Library.FontBold)
     hdrLbl.ZIndex = 3
     local chev = icon(header, "chevron", 9, "TextDim")
-    chev.Position = UDim2.new(1, -16, 0.5, -4.5)
+    chev.Position = UDim2.new(1, -17, 0.5, -4.5)
     chev.ZIndex = 3
+    header.MouseEnter:Connect(function()
+        retint(chev, "Text")
+        tween(hs, { Transparency = 0.08 }, Anim.Quick)
+    end)
+    header.MouseLeave:Connect(function()
+        retint(chev, "TextDim")
+        tween(hs, { Transparency = 0.18 }, Anim.Quick)
+    end)
     local rule = new("Frame", {
         Size = UDim2.new(1, -12, 0, 1),
-        Position = UDim2.fromOffset(6, 26),
-        BackgroundTransparency = 0.7,
+        Position = UDim2.fromOffset(6, 28),
+        BackgroundTransparency = 0.72,
         BorderSizePixel = 0,
         ZIndex = 2,
         Parent = holder,
@@ -6985,20 +7043,20 @@ function Library:_makeReactorWidget(name, title, width, height, x, y)
     themed(rule, "BackgroundColor3", "Border")
 
     local body = new("Frame", {
-        Size = UDim2.new(1, 0, 1, -27),
-        Position = UDim2.fromOffset(0, 27),
+        Size = UDim2.new(1, 0, 1, -29),
+        Position = UDim2.fromOffset(0, 29),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Parent = holder,
     })
-    pad(body, 6, 4, 6, 6)
-    vlist(body, 5)
+    pad(body, 8, 6, 8, 8)
+    vlist(body, 6)
 
     local collapsed, dragging, dragStart, origin, moved = false, false, nil, nil, false
     local function toggle()
         collapsed = not collapsed
         body.Visible = not collapsed
-        holder.Size = UDim2.fromOffset(width, collapsed and 26 or height)
+        holder.Size = UDim2.fromOffset(width, collapsed and 28 or height)
         chev.Rotation = collapsed and 180 or 0
     end
     header.InputBegan:Connect(function(input)
@@ -7203,23 +7261,31 @@ function Library:BuildReactorWidgets()
 
     local function addServerRow(server, order)
         local row = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 30),
-            BackgroundTransparency = 0.1,
+            Size = UDim2.new(1, 0, 0, 32),
+            BackgroundTransparency = 0.08,
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
             LayoutOrder = order,
             Parent = srvList,
         })
-        themed(row, "BackgroundColor3", "Field")
-        corner(row, Radius.Tiny)
-        local rs = stroke(row, "Border", 1, 0.28)
+        themed(row, "BackgroundColor3", "CardHover")
+        corner(row, Radius.Control)
+        local rs = stroke(row, "Border", 1, 0.24)
         rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        row.MouseEnter:Connect(function()
+            themedTween(rs, "Color", "Accent", Anim.Quick)
+            tween(rs, { Transparency = 0.12 }, Anim.Quick)
+        end)
+        row.MouseLeave:Connect(function()
+            themedTween(rs, "Color", "Border", Anim.Quick)
+            tween(rs, { Transparency = 0.24 }, Anim.Quick)
+        end)
         local ratio = (server.maxPlayers or 0) > 0
             and math.clamp((server.playing or 0) / server.maxPlayers, 0.05, 1) or 0.12
         local barBg = new("Frame", {
             Size = UDim2.new(1, -12, 0, 2),
-            Position = UDim2.fromOffset(6, 27),
+            Position = UDim2.fromOffset(6, 29),
             BackgroundTransparency = 0.75,
             BorderSizePixel = 0,
             Parent = row,
@@ -7237,11 +7303,14 @@ function Library:BuildReactorWidgets()
             or (server.Friend and ("Friend: " .. tostring(server.Friend))
                 or (server.Note or "Job ID"))
         textLabel(row, label, "Text",
-            UDim2.new(0.56, -8, 0, 13), UDim2.fromOffset(6, 3), 10, Library.FontMedium)
+            UDim2.new(0.56, -8, 0, 14), UDim2.fromOffset(8, 3), 11, Library.FontBold)
         textLabel(row, (server.ping or 0) > 0 and (tostring(server.ping) .. "ms") or "Ready",
-            "TextMuted", UDim2.new(0.2, -4, 0, 13), UDim2.new(0.56, 0, 0, 3), 9, Library.FontMedium)
+            "TextMuted", UDim2.new(0.2, -4, 0, 14), UDim2.new(0.56, 0, 0, 3), 9, Library.FontMedium)
         smallBtn(row, "Hop", 32, -36, function() hopTo(server.id) end, true)
         smallBtn(row, "Join", 32, -70, function() hopTo(server.id) end)
+        for _, c in ipairs(row:GetChildren()) do
+            if c._class == "TextButton" then c.Position = UDim2.new(1, c.Position.X.Offset, 0, 5) end
+        end
         row.MouseButton1Click:Connect(function()
             selectedServer = server
             themedTween(rs, "Color", "Accent", Anim.Quick)
@@ -7290,7 +7359,15 @@ function Library:BuildReactorWidgets()
         end
         reactorClearList(srvList)
         srvSub.Text = source
+        themedTween(srvSub, "TextColor3",
+            string.find(source, "blocked", 1, true) and "Risk" or "TextMuted", Anim.Quick)
         selectedServer = serverData[1]
+        if #serverData == 0 then
+            local empty = textLabel(srvList, "No public servers available.\nPaste a Job ID above to join one.",
+                "TextMuted", UDim2.new(1, -12, 0, 40), UDim2.fromOffset(6, 12), 10, Library.FontMedium)
+            empty.TextWrapped = true
+            empty.LayoutOrder = 1
+        end
         for i, s in ipairs(serverData) do
             addServerRow(s, i)
         end
@@ -7366,11 +7443,13 @@ function Library:BuildReactorWidgets()
     local po = 0
     local function pOrder() po = po + 1 return po end
 
+    local savedToken = reactorLoadSpotifyToken()
+    if savedToken then self.SpotifyToken = savedToken end
     local bridge = self.SpotifyBridge or reactorFindSpotifyBridge()
     if type(bridge) ~= "table" then bridge = nil else self.SpotifyBridge = bridge end
     self._setSpotifyBridge = function(b) bridge = type(b) == "table" and b or nil end
     local updateSpotify, setSpotifyTab, renderQueue, nextTrack, syncSpotifyPlayer
-    local art, spMode
+    local art, spMode, lyricsLbl
 
     local sp = {
         Title = "No track connected", Artist = "Add a token or audio ID",
@@ -7457,9 +7536,19 @@ function Library:BuildReactorWidgets()
         end)
     end
     self._syncSpotifyPlayer = syncSpotifyPlayer
+    if not self.SpotifyToken and not bridge and not self._spotifyPrompted then
+        self._spotifyPrompted = true
+        pcall(function()
+            task.defer(function()
+                if not self.Unloaded then
+                    self:Notify("Connect Spotify: paste your session token in the Spotify widget (saved locally)", 6, "info")
+                end
+            end)
+        end)
+    end
 
     local spCard = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 52),
+        Size = UDim2.new(1, 0, 0, 56),
         BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
         LayoutOrder = pOrder(),
@@ -7470,7 +7559,7 @@ function Library:BuildReactorWidgets()
     local spCardStroke = stroke(spCard, "Border", 1, 0.25)
     spCardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     art = new("ImageLabel", {
-        Size = UDim2.fromOffset(40, 40),
+        Size = UDim2.fromOffset(44, 44),
         Position = UDim2.fromOffset(6, 6),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
@@ -7484,7 +7573,7 @@ function Library:BuildReactorWidgets()
     for i, h in ipairs({ 10, 18, 13 }) do
         local eq = new("Frame", {
             Size = UDim2.fromOffset(3, h),
-            Position = UDim2.fromOffset(12 + (i - 1) * 6, 20 - h / 2),
+            Position = UDim2.fromOffset(14 + (i - 1) * 7, 22 - h / 2),
             BackgroundTransparency = 0.15,
             BorderSizePixel = 0,
             Parent = art,
@@ -7506,8 +7595,8 @@ function Library:BuildReactorWidgets()
         self:Notify(opened and "Opened in Spotify" or "Spotify link copied", 2, "info")
     end
     local openBtn = new("TextButton", {
-        Size = UDim2.fromOffset(32, 16),
-        Position = UDim2.new(1, -36, 0, 6),
+        Size = UDim2.fromOffset(34, 18),
+        Position = UDim2.new(1, -38, 0, 6),
         BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
         Text = "Open",
@@ -7525,17 +7614,22 @@ function Library:BuildReactorWidgets()
     openBtn.MouseButton1Click:Connect(handoffToSpotify)
 
     local spTitle = textLabel(spCard, sp.Title, "Text",
-        UDim2.new(1, -92, 0, 16), UDim2.fromOffset(52, 7), 11, Library.FontBold)
+        UDim2.new(1, -98, 0, 17), UDim2.fromOffset(56, 7), 12, Library.FontBold)
     spTitle.TextTruncate = Enum.TextTruncate.AtEnd
     local spArtist = textLabel(spCard, sp.Artist, "TextDim",
-        UDim2.new(1, -92, 0, 13), UDim2.fromOffset(52, 23), 9, Library.FontMedium)
+        UDim2.new(1, -98, 0, 14), UDim2.fromOffset(56, 24), 10, Library.FontMedium)
     spArtist.TextTruncate = Enum.TextTruncate.AtEnd
     spMode = textLabel(spCard,
-        bridge and "Spotify connected" or (self.SpotifyToken and "Spotify API" or "Preview + Spotify"),
-        "Accent", UDim2.new(1, -92, 0, 11), UDim2.fromOffset(52, 37), 8, Library.FontMedium)
+        bridge and "Spotify connected" or (self.SpotifyToken and "Spotify connected" or "Preview + Spotify"),
+        "Accent", UDim2.new(1, -98, 0, 12), UDim2.fromOffset(56, 40), 8, Library.FontMedium)
+    local function refreshLyricsHint()
+        lyricsLbl.Text = (self.SpotifyToken or bridge)
+            and "Connected to Spotify. Search a song or press Open to play in your app."
+            or "Connect once with a session token — saved only on this device, never in the script."
+    end
     self._refreshSpotifyMode = function()
-        spMode.Text = bridge and "Spotify connected"
-            or (self.SpotifyToken and "Spotify API" or "Preview + Spotify")
+        spMode.Text = (bridge or self.SpotifyToken) and "Spotify connected" or "Preview + Spotify"
+        if lyricsLbl then refreshLyricsHint() end
     end
 
     local progRow = new("Frame", {
@@ -7706,7 +7800,7 @@ function Library:BuildReactorWidgets()
     end)
 
     local tabDefs = {
-        { Text = "Lyrics", Func = function() sp.Tab = "Lyrics" setSpotifyTab() end },
+        { Text = "Lyrics", Active = true, Func = function() sp.Tab = "Lyrics" setSpotifyTab() end },
         { Text = "Queue", Func = function() sp.Tab = "Queue" setSpotifyTab() end },
         { Text = "Search", Func = function() sp.Tab = "Search" setSpotifyTab() end },
     }
@@ -7725,7 +7819,7 @@ function Library:BuildReactorWidgets()
     spContentStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     pad(spContent, 5, 5, 5, 5)
 
-    local lyricsLbl = textLabel(spContent, sp.Lyrics, "TextDim",
+    lyricsLbl = textLabel(spContent, sp.Lyrics, "TextDim",
         UDim2.new(1, 0, 1, 0), nil, 10, Library.FontMedium)
     lyricsLbl.TextWrapped = true
     lyricsLbl.TextYAlignment = Enum.TextYAlignment.Top
@@ -7761,9 +7855,10 @@ function Library:BuildReactorWidgets()
         pad(tb, 6, 0, 5, 0)
         return tb
     end
-    local tokenInput = searchField("Session token (optional, never saved)", 18, 0)
+    local tokenInput = searchField("Spotify session token (saved locally)", 18, 0)
     tokenInput.Size = UDim2.new(1, -78, 0, 18)
     tokenInput.Text = ""
+    if self.SpotifyToken then tokenInput.PlaceholderText = "Connected · saved locally" end
     local clearTokenBtn = new("TextButton", {
         Size = UDim2.fromOffset(34, 18),
         Position = UDim2.new(1, -36, 0, 0),
@@ -7780,8 +7875,9 @@ function Library:BuildReactorWidgets()
     corner(clearTokenBtn, Radius.Tiny)
     clearTokenBtn.MouseButton1Click:Connect(function()
         tokenInput.Text = ""
+        tokenInput.PlaceholderText = "Spotify session token (saved locally)"
         self:SetSpotifyToken(nil)
-        self:Notify("Session token cleared", 2, "info")
+        self:Notify("Spotify connection removed from this device", 2, "info")
     end)
     local trackInput = searchField("Search music or Artist - Title", 22, 22)
     local searchBtn = new("TextButton", {
@@ -8088,8 +8184,10 @@ function Library:BuildReactorWidgets()
         searchPane.Visible = sp.Tab == "Search"
         for _, d in ipairs(tabDefs) do
             if d.Button then
-                themedTween(d.Button, "TextColor3",
-                    sp.Tab == d.Text and "Accent" or "TextDim", Anim.Quick)
+                local on = sp.Tab == d.Text
+                themedTween(d.Button, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
+                themedTween(d.Button, "BackgroundColor3", on and "AccentSoft" or "Field", Anim.Quick)
+                tween(d.Button, { BackgroundTransparency = on and 0.05 or 0.1 }, Anim.Quick)
             end
         end
         if sp.Tab == "Queue" then renderQueue() end
@@ -8175,7 +8273,7 @@ function Library:BuildReactorWidgets()
     local refreshPlayers
     local spectating = false
     reactorMiniStrip(pb, lOrder(), {
-        { Text = "Spectate", Func = function()
+        { Text = "Spectate", Active = true, Func = function()
             local ch = characterOf(selectedPlayer)
             local hum = nil
             if ch then
@@ -8229,20 +8327,29 @@ function Library:BuildReactorWidgets()
         math.max(60, playersH - 27 - (15 + 13 + 5) - (22 + 5) - (22 + 5) - 14))
     local function addPlayerRow(p, order)
         local row = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 28),
-            BackgroundTransparency = 0.1,
+            Size = UDim2.new(1, 0, 0, 30),
+            BackgroundTransparency = 0.08,
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
             LayoutOrder = order,
             Parent = plList,
         })
-        themed(row, "BackgroundColor3", "Field")
-        corner(row, Radius.Tiny)
-        local rs = stroke(row, selectedPlayer == p and "Accent" or "Border", 1, 0.28)
+        themed(row, "BackgroundColor3", "CardHover")
+        corner(row, Radius.Control)
+        local rs = stroke(row, selectedPlayer == p and "Accent" or "Border", 1,
+            selectedPlayer == p and 0.15 or 0.24)
         rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        row.MouseEnter:Connect(function()
+            themedTween(rs, "Color", "Accent", Anim.Quick)
+            tween(rs, { Transparency = 0.1 }, Anim.Quick)
+        end)
+        row.MouseLeave:Connect(function()
+            themedTween(rs, "Color", selectedPlayer == p and "Accent" or "Border", Anim.Quick)
+            tween(rs, { Transparency = selectedPlayer == p and 0.15 or 0.24 }, Anim.Quick)
+        end)
         local av = new("ImageLabel", {
-            Size = UDim2.fromOffset(20, 20),
+            Size = UDim2.fromOffset(22, 22),
             Position = UDim2.fromOffset(5, 4),
             BackgroundTransparency = 0.1,
             BorderSizePixel = 0,
@@ -8258,7 +8365,7 @@ function Library:BuildReactorWidgets()
             end)
         end
         textLabel(row, tostring(p.Name), selectedPlayer == p and "Text" or "TextDim",
-            UDim2.new(1, -38, 1, 0), UDim2.fromOffset(30, 0), 10, Library.FontMedium)
+            UDim2.new(1, -38, 1, 0), UDim2.fromOffset(32, 0), 11, Library.FontMedium)
         row.MouseButton1Click:Connect(function()
             selectedPlayer = p
             refreshPlayers()
@@ -8295,13 +8402,19 @@ function Library:BuildReactorWidgets()
 end
 
 -- Sets the Spotify Web API Bearer token used by the reactor music search.
-function Library:SetSpotifyToken(token)
-    self.SpotifyToken = (type(token) == "string" and token ~= "") and token or nil
-    if self._refreshSpotifyMode then self._refreshSpotifyMode() end
-    if self.SpotifyToken and self._syncSpotifyPlayer then
-        self:_syncSpotifyPlayer()
+function Library:SetSpotifyToken(token, persist)
+    token = (type(token) == "string" and token ~= "")
+        and string.gsub(token, "^%s*(.-)%s*$", "%1") or nil
+    self.SpotifyToken = token
+    if token then
+        if persist ~= false then reactorSaveSpotifyToken(token) end
+        if self._refreshSpotifyMode then self._refreshSpotifyMode() end
+        if self._syncSpotifyPlayer then self:_syncSpotifyPlayer() end
+    else
+        reactorDeleteSpotifyToken()
+        if self._refreshSpotifyMode then self._refreshSpotifyMode() end
     end
-    return self.SpotifyToken ~= nil
+    return token ~= nil
 end
 
 -- Registers an optional executor Spotify bridge with Play/Pause/Next/Previous/
