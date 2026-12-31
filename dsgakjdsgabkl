@@ -1884,7 +1884,7 @@ function Group:AddDropdown(idx, opts)
         BorderSizePixel = 0,
         Visible = false,
         ClipsDescendants = true,
-        BackgroundTransparency = 0.02,
+        BackgroundTransparency = 0,
         Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
         ZIndex = 50,
         Parent = overlay(),
@@ -1916,6 +1916,15 @@ function Group:AddDropdown(idx, opts)
         Parent = popup,
     })
     themed(headerRule, "BackgroundColor3", "Border")
+    local popEdge = new("Frame", {
+        Size = UDim2.new(1, -2, 0, 1),
+        Position = UDim2.fromOffset(1, 0),
+        BackgroundTransparency = 0.82,
+        BorderSizePixel = 0,
+        ZIndex = 52,
+        Parent = popup,
+    })
+    themed(popEdge, "BackgroundColor3", "Accent")
 
     local search = new("TextBox", {
         BorderSizePixel = 0,
@@ -2149,7 +2158,8 @@ function Group:AddDropdown(idx, opts)
         local ap, as = box.AbsolutePosition, box.AbsoluteSize
         local vp = viewport()
         local x = math.clamp(ap.X, 8, math.max(8, vp.X - width - 8))
-        local y = ap.Y + as.Y
+        -- Hard floor: popup top can NEVER be above the trigger's bottom edge.
+        local y = ap.Y + as.Y + 4
         popup.Position = UDim2.fromOffset(x, y)
         popupShadow.Position = UDim2.fromOffset(x, y + 2)
     end
@@ -2234,6 +2244,17 @@ function Group:AddDropdown(idx, opts)
 
         Library._popup = { frame = popup, anchor = box, close = closeList }
         startFollow()
+        -- Re-measure once layout has settled so stale AbsolutePosition can
+        -- never place the popup over the trigger on the opening frame.
+        pcall(function()
+            task.defer(function()
+                if isOpen and popup.Parent then
+                    local w2, t2 = measure()
+                    placePopup(w2, t2)
+                    applySize(w2, t2)
+                end
+            end)
+        end)
     end
 
     search:GetPropertyChangedSignal("Text"):Connect(function()
