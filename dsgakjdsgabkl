@@ -2994,8 +2994,7 @@ function Library:CreateWindow(config)
     end
 
     local closeBtn = windowButton("close", -8, "Risk", "Unload")
-    local minBtn = windowButton("minus", -32, "CardHover", "Minimize")
-    local setBtn = windowButton("sliders", -56, "CardHover", "Settings")
+    local minBtn = windowButton("minus", -34, "CardHover", "Minimize")
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
@@ -3095,7 +3094,6 @@ function Library:CreateWindow(config)
     window._dockList = dockList
     window._closeBtn = closeBtn
     window._minBtn = minBtn
-    window._setBtn = setBtn
     window._statusDot = statusDot
     window._keyHint = self._keyHint
     window._navIcons = {}
@@ -3132,12 +3130,6 @@ function Library:CreateWindow(config)
     minBtn.MouseButton1Click:Connect(function()
         window:SetVisible(false)
         Library:Notify("Press " .. (Library.ToggleKeybind and Library.ToggleKeybind.Name or "your toggle key") .. " to show the menu", 3, "info")
-    end)
-    setBtn.MouseButton1Click:Connect(function()
-        if not window:SelectTab("Settings") then
-            Library:BuildSettingsSection(window)
-            window:SelectTab("Settings")
-        end
     end)
 
     if isMobile then
@@ -4122,7 +4114,7 @@ function Library:applyBuilderOptions(d)
     win._pagesHolder.Position = UDim2.fromOffset(18, contentY)
     win._pagesHolder.Size = UDim2.new(1, -36, 1, -(contentY + 10))
 
-    for _, b in ipairs({ win._closeBtn, win._minBtn, win._setBtn }) do
+    for _, b in ipairs({ win._closeBtn, win._minBtn }) do
         if b then b.Visible = d.ShowWinButtons ~= false end
     end
     if win._statusDot then win._statusDot.Visible = d.ShowStatus ~= false end
