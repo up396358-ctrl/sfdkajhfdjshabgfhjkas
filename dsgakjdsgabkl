@@ -6835,25 +6835,35 @@ local function reactorUrlEncode(s)
     end)
 end
 
-local function reactorHttp(method, url, headers, payload)
-    -- Try every common executor HTTP interface first, then HttpService (GET only).
+local function reactorHttp(method, url, headers, payload, cookies)
+    -- Potassium: httpget, HttpGet, request, http_request, http.request
+    -- Roblox: HttpService:GetAsync (GET only)
     method = method or "GET"
-    local reqs = {}
+    local reqs, getters = {}, {}
     if type(getgenv) == "function" then
         local okG, g = pcall(getgenv)
         if okG and type(g) == "table" then
             table.insert(reqs, g.request)
             table.insert(reqs, g.http_request)
+            table.insert(getters, g.httpget)
+            table.insert(getters, g.HttpGet)
             if type(g.syn) == "table" then table.insert(reqs, g.syn.request) end
-            if type(g.http) == "table" then table.insert(reqs, g.http.request) end
+            if type(g.http) == "table" then
+                table.insert(reqs, g.http.request)
+                table.insert(getters, g.http.get)
+            end
         end
     end
     table.insert(reqs, rawget(_G, "request"))
     table.insert(reqs, rawget(_G, "http_request"))
+    table.insert(getters, rawget(_G, "httpget"))
+    table.insert(getters, rawget(_G, "HttpGet"))
 
-    local hdrs = headers or {}
-    if not hdrs["Accept"] then hdrs["Accept"] = "application/json" end
+    local hdrs = {}
+    for k, v in pairs(headers or {}) do hdrs[k] = v end
+    if not hdrs["Accept"] and not cookies then hdrs["Accept"] = "application/json" end
     local opts = { Url = url, Method = method, Headers = hdrs }
+    if cookies then opts.Cookies = cookies end -- Potassium's documented cookie field
     if payload ~= nil then
         local enc = reactorService("HttpService")
         local okE, json = pcall(function() return enc:JSONEncode(payload) end)
@@ -6861,7 +6871,20 @@ local function reactorHttp(method, url, headers, payload)
     end
 
     local diag = ""
-    -- Roblox's own HttpService is allowlisted on most executors; try it first
+    -- Simple HTTP GET helpers avoid request's security filter on most executors
+    if method == "GET" and not cookies and not headers then
+        for _, fn in ipairs(getters) do
+            if type(fn) == "function" then
+                local ok, body = pcall(fn, url)
+                if ok and type(body) == "string" and body ~= "" then return true, body, nil end
+                if ok and type(body) == "table" and type(body.Body) == "string" then
+                    return true, body.Body, body.StatusCode
+                end
+                if not ok then diag = tostring(body) end
+            end
+        end
+    end
+    -- Roblox HttpService (GET only)
     if method == "GET" then
         local http = reactorService("HttpService")
         if http then
@@ -6870,12 +6893,14 @@ local function reactorHttp(method, url, headers, payload)
             if not ok then diag = tostring(body) end
         end
     end
+    -- Executor request interfaces (with Cookies table, never raw Cookie header)
     for _, req in ipairs(reqs) do
         if type(req) == "function" then
             local ok, res = pcall(req, opts)
             if ok and type(res) == "table" then
                 local code = res.StatusCode
-                local okCode = not code or (code >= 200 and code < 300)
+                local okCode = res.Success ~= false
+                    and (not code or (code >= 200 and code < 300))
                 if okCode then
                     if type(res.Body) == "string" and res.Body ~= "" then
                         return true, res.Body, code
@@ -6896,8 +6921,8 @@ local function reactorHttp(method, url, headers, payload)
     return false, nil, diag ~= "" and diag or "no HTTP interface"
 end
 
-local function reactorHttpGet(url, headers)
-    local ok, body, diag = reactorHttp("GET", url, headers)
+local function reactorHttpGet(url, headers, cookies)
+    local ok, body, diag = reactorHttp("GET", url, headers, nil, cookies)
     return ok and body or nil, not ok and diag or nil
 end
 
@@ -7558,7 +7583,7 @@ function Library:BuildReactorWidgets()
         if not self.SpotifyDc then return nil end
         local ok, body = reactorHttp("GET",
             "https://open.spotify.com/get_access_token?reason=transport&productType=web_player",
-            { ["Cookie"] = "sp_dc=" .. self.SpotifyDc })
+            nil, nil, { sp_dc = self.SpotifyDc })
         if ok and body then
             local p, d = pcall(function()
                 return reactorService("HttpService"):JSONDecode(body)
