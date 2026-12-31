@@ -1703,9 +1703,9 @@ end
 --------------------------------------------------------------------
 -- 11. Dropdown (single or multi, searchable)
 --------------------------------------------------------------------
-local DROP_ROW_H = 28
-local DROP_ROW_GAP = 3
-local DROP_MAX_ROWS = 7
+local DROP_ROW_H = 24
+local DROP_ROW_GAP = 2
+local DROP_MAX_ROWS = 8
 local DROP_SEARCH_AT = 6
 local DROP_MIN_WIDTH = 150
 
@@ -1830,10 +1830,23 @@ function Group:AddDropdown(idx, opts)
     local popupStroke = stroke(popup, "Border", 1, 0.20)
     popupStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 
+    local headerLbl = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -16, 0, 18),
+        Position = UDim2.fromOffset(8, 4),
+        Font = Library.FontMedium,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Text = tostring(opts.Text or tostring(idx)),
+        ZIndex = 52,
+        Parent = popup,
+    })
+    themed(headerLbl, "TextColor3", "TextMuted")
+
     local search = new("TextBox", {
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -12, 0, 28),
-        Position = UDim2.fromOffset(6, 7),
+        Size = UDim2.new(1, -16, 0, 26),
+        Position = UDim2.fromOffset(8, 26),
         Text = "",
         PlaceholderText = "Search...",
         ClearTextOnFocus = false,
@@ -1846,9 +1859,9 @@ function Group:AddDropdown(idx, opts)
     themed(search, "BackgroundColor3", "Field")
     themed(search, "TextColor3", "Text")
     themed(search, "PlaceholderColor3", "TextMuted")
-    corner(search, Radius.Control)
+    corner(search, Radius.Tiny)
     pad(search, 10, 0, 8, 0)
-    local searchStroke = stroke(search, "FieldBorder", 1, 0.3)
+    local searchStroke = stroke(search, "FieldBorder", 1, 0.35)
     search.Focused:Connect(function()
         themedTween(searchStroke, "Color", "Border", Anim.Quick)
     end)
@@ -1861,19 +1874,19 @@ function Group:AddDropdown(idx, opts)
         BorderSizePixel = 0,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 0,
-        ScrollBarImageTransparency = 1,
+        ScrollBarThickness = 3,
+        ScrollBarImageTransparency = 0.25,
         ZIndex = 51,
         Parent = popup,
     })
-    themed(scroll, "ScrollBarImageColor3", "Border")
+    themed(scroll, "ScrollBarImageColor3", "Accent")
     Library._scrolls[scroll] = true
-    pad(scroll, 6, 6, 6, 6)
+    pad(scroll, 4, 8, 4, 10)
     vlist(scroll, DROP_ROW_GAP)
 
     local emptyLbl = new("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -12, 0, DROP_ROW_H),
+        Size = UDim2.new(1, -16, 0, DROP_ROW_H),
         Font = Library.Font,
         TextSize = 12,
         Text = "No results",
@@ -1896,19 +1909,16 @@ function Group:AddDropdown(idx, opts)
     local function paintRow(rw)
         local on = isSelected(rw.value)
         themedTween(rw.label, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
-        tween(rw.bar, {
-            BackgroundTransparency = on and 0.35 or 1,
-            Size = UDim2.fromOffset(2, on and 14 or 4),
-        }, Anim.Quick)
+        if rw.dot then rw.dot.Visible = on end
         if rw.checkFill then
             tween(rw.checkFill, { BackgroundTransparency = on and 0 or 1 }, Anim.Quick)
             themedTween(rw.checkStroke, "Color", on and "Accent" or "FieldBorder", Anim.Quick)
         end
         local base = 1
-        if rw.hover then
-            base = 0.08
-        elseif on then
-            base = 0.22
+        if on then
+            base = 0.62
+        elseif rw.hover then
+            base = 0.82
         end
         tween(rw.frame, { BackgroundTransparency = base }, Anim.Quick)
     end
@@ -1927,26 +1937,14 @@ function Group:AddDropdown(idx, opts)
             ZIndex = 52,
             Parent = scroll,
         })
-        themed(row, "BackgroundColor3", "CardHover")
-        corner(row, Radius.Control)
+        themed(row, "BackgroundColor3", "AccentSoft")
+        corner(row, Radius.Tiny)
 
-        local bar = new("Frame", {
-            AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 6, 0.5, 0),
-            Size = UDim2.fromOffset(2, 4),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = 53,
-            Parent = row,
-        })
-        themed(bar, "BackgroundColor3", "Accent")
-        corner(bar, 1)
-
-        local rightInset = multi and 36 or 14
+        local rightInset = multi and 36 or 22
         local lbl = new("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, -(14 + rightInset), 1, 0),
-            Position = UDim2.fromOffset(14, 0),
+            Size = UDim2.new(1, -(8 + rightInset), 1, 0),
+            Position = UDim2.fromOffset(8, 0),
             Text = v,
             Font = Library.FontMedium,
             TextSize = 13,
@@ -1957,7 +1955,7 @@ function Group:AddDropdown(idx, opts)
         })
         themed(lbl, "TextColor3", "Text")
 
-        local rw = { frame = row, value = v, bar = bar, label = lbl, hover = false }
+        local rw = { frame = row, value = v, label = lbl, hover = false }
 
         if multi then
             local cbox = new("Frame", {
@@ -1980,6 +1978,19 @@ function Group:AddDropdown(idx, opts)
             })
             corner(rw.checkFill, 4)
             themed(rw.checkFill, "BackgroundColor3", "Accent")
+        else
+            local dot = new("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -8, 0.5, 0),
+                Size = UDim2.fromOffset(5, 5),
+                BackgroundTransparency = 0,
+                BorderSizePixel = 0,
+                ZIndex = 53,
+                Parent = row,
+            })
+            corner(dot, 999)
+            themed(dot, "BackgroundColor3", "Accent")
+            rw.dot = dot
         end
 
         row.MouseEnter:Connect(function()
@@ -2033,20 +2044,20 @@ function Group:AddDropdown(idx, opts)
     local function measure()
         local hasSearch = #values > DROP_SEARCH_AT
         search.Visible = hasSearch
-        local headerH = hasSearch and 42 or 4
+        local headerH = hasSearch and 58 or 28
 
         local count = #rows
         local shown = count > 0 and math.min(count, DROP_MAX_ROWS) or 1
-        local bodyH = 12 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
+        local bodyH = 8 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
 
         scroll.Visible = count > 0
         scroll.Position = UDim2.fromOffset(0, headerH)
         scroll.Size = UDim2.new(1, 0, 0, bodyH)
 
         emptyLbl.Visible = count == 0
-        emptyLbl.Position = UDim2.fromOffset(6, headerH + 6)
+        emptyLbl.Position = UDim2.fromOffset(8, headerH + 6)
 
-        local total = headerH + bodyH + 6
+        local total = headerH + bodyH + 4
         local width = math.max(box.AbsoluteSize.X, DROP_MIN_WIDTH)
         return width, total
     end
@@ -2055,13 +2066,12 @@ function Group:AddDropdown(idx, opts)
     local function placePopup(width, total)
         local ap, as = box.AbsolutePosition, box.AbsoluteSize
         local vp = viewport()
-        local x = math.clamp(ap.X, 8, vp.X - width - 8)
-        local y = ap.Y + as.Y + 4
-        if y + total > vp.Y - 8 and (ap.Y - total - 4) > 8 then
-            y = ap.Y - total - 4
-        end
+        local x = math.clamp(ap.X, 8, math.max(8, vp.X - width - 8))
+        local y = ap.Y - total
+        if y < 8 then y = ap.Y + as.Y end
+        if y + total > vp.Y - 8 then y = math.max(8, vp.Y - total - 8) end
         popup.Position = UDim2.fromOffset(x, y)
-        popupShadow.Position = UDim2.fromOffset(x - 2, y + 4)
+        popupShadow.Position = UDim2.fromOffset(x - 1, y + 3)
     end
 
     local isOpen = false
@@ -3452,8 +3462,14 @@ function Library:CreateWindow(config)
     end
     -- Let the caller add their tabs first, then append Settings at the bottom.
     task.defer(function()
-        if not self.Unloaded and not window._settingsBuilt and not config.NoAutoBuilder then
-            self:BuildSettingsSection(window)
+        if not self.Unloaded and not config.NoAutoBuilder then
+            if not window._settingsBuilt then
+                self:BuildSettingsSection(window)
+            end
+            if not window._reactorBuilt then
+                window._reactorBuilt = true
+                self:BuildReactorSection(window)
+            end
             self:TryAutoLoad()
         end
     end)
@@ -6670,6 +6686,895 @@ end
 
 function Library:AddCustomizeTab(window)
     return self:BuildCustomizeSection(window or self.Window)
+end
+
+--------------------------------------------------------------------
+-- 20b. Reactor: Spotify player, server browser, player tools
+--------------------------------------------------------------------
+local function reactorService(name)
+    local ok, svc = pcall(function() return game:GetService(name) end)
+    return ok and svc or nil
+end
+
+local function reactorHttpGet(url)
+    local http = reactorService("HttpService")
+    if http then
+        local ok, body = pcall(function() return http:GetAsync(url, false) end)
+        if ok and type(body) == "string" and body ~= "" then return body end
+    end
+    local req
+    if type(getgenv) == "function" then
+        local g = getgenv()
+        if type(g) == "table" then
+            req = g.request or (type(g.syn) == "table" and g.syn.request)
+        end
+    end
+    if type(req) ~= "function" and type(rawget(_G, "request")) == "function" then
+        req = rawget(_G, "request")
+    end
+    if type(req) == "function" then
+        local ok, res = pcall(req, { Url = url, Method = "GET" })
+        if ok and type(res) == "table" and type(res.Body) == "string" then
+            return res.Body
+        end
+    end
+    return nil
+end
+
+local function reactorClock(secs)
+    local s = math.max(0, math.floor(secs or 0))
+    return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+function Library:BuildReactorSection(target)
+    local tab
+    if target and target.AddLeftGroupbox then
+        tab = target
+    elseif target and target.AddTab then
+        for _, t in ipairs(target.Tabs) do
+            if t.Name == "Reactor" then tab = t break end
+        end
+        tab = tab or target:AddTab("Reactor", "bolt", "Spotify · Servers · Players")
+    elseif self.Window then
+        for _, t in ipairs(self.Window.Tabs) do
+            if t.Name == "Reactor" then tab = t break end
+        end
+        tab = tab or self.Window:AddTab("Reactor", "bolt", "Spotify · Servers · Players")
+    end
+    if not tab or tab._reactorBuilt then return tab end
+    tab._reactorBuilt = true
+
+    local function miniStrip(parent, order, defs)
+        local strip = new("Frame", {
+            Size = UDim2.new(1, 0, 0, 24),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            LayoutOrder = order,
+            Parent = parent,
+        })
+        new("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            Padding = UDim.new(0, 4),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Parent = strip,
+        })
+        local n = #defs
+        local buttons = {}
+        strip._buttons = buttons
+        for i, d in ipairs(defs) do
+            local b = new("TextButton", {
+                Size = UDim2.new(1 / n, -(4 * (n - 1) / n), 0, 24),
+                BackgroundTransparency = 0.08,
+                BorderSizePixel = 0,
+                Text = d.Text,
+                Font = Library.FontMedium,
+                TextSize = 10,
+                AutoButtonColor = false,
+                LayoutOrder = i,
+                Parent = strip,
+            })
+            themed(b, "BackgroundColor3", "Field")
+            themed(b, "TextColor3", d.Risky and "Risk" or "TextDim")
+            corner(b, Radius.Tiny)
+            local st = stroke(b, "FieldBorder", 1, 0.25)
+            st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+            b.MouseEnter:Connect(function()
+                themedTween(b, "TextColor3", "Text", Anim.Quick)
+                tween(st, { Transparency = 0.05 }, Anim.Quick)
+            end)
+            b.MouseLeave:Connect(function()
+                themedTween(b, "TextColor3", d.Risky and "Risk" or "TextDim", Anim.Quick)
+                tween(st, { Transparency = 0.25 }, Anim.Quick)
+            end)
+            b.MouseButton1Click:Connect(d.Func)
+            d.Button = b
+            table.insert(buttons, b)
+        end
+        return strip
+    end
+
+    local function scrollList(parent, order, height)
+        local sc = new("ScrollingFrame", {
+            Size = UDim2.new(1, 0, 0, height),
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollBarThickness = 3,
+            ScrollBarImageTransparency = 0.25,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            LayoutOrder = order,
+            Parent = parent,
+        })
+        themed(sc, "ScrollBarImageColor3", "Accent")
+        Library._scrolls[sc] = true
+        pad(sc, 0, 4, 0, 4)
+        vlist(sc, 3)
+        return sc
+    end
+
+    ----------------------------------------------------------------
+    -- Servers (left column)
+    ----------------------------------------------------------------
+    local serverBox = tab:AddLeftGroupbox("Servers", "people")
+    local so = 0
+    local function sOrder() so = so + 1 return so end
+
+    local srvHead = textLabel(serverBox.Body, "This server · 1/1", "Text",
+        UDim2.new(1, 0, 0, 16), nil, 12, Library.FontBold)
+    srvHead.LayoutOrder = sOrder()
+    local srvSub = textLabel(serverBox.Body, "Loading servers...", "TextMuted",
+        UDim2.new(1, 0, 0, 14), nil, 10, Library.FontMedium)
+    srvSub.LayoutOrder = sOrder()
+    srvSub.TextWrapped = true
+
+    local serverData, selectedServer, sortSmallest = {}, nil, true
+
+    local function hopTo(jobId)
+        if not jobId or jobId == "" then
+            self:Notify("No server selected", 2, "error")
+            return
+        end
+        local tp = reactorService("TeleportService")
+        local ok = pcall(function()
+            tp:TeleportToPlaceInstance(game.PlaceId, jobId, LocalPlayer)
+        end)
+        self:Notify(ok and "Joining server " .. string.sub(jobId, 1, 8) .. "..."
+            or "Teleport failed", ok and 2 or 3, ok and "success" or "error")
+    end
+
+    local function copyJobId(jobId)
+        if not jobId or jobId == "" then
+            self:Notify("No server ID to copy", 2, "error")
+            return
+        end
+        local clip = type(setclipboard) == "function" and setclipboard or nil
+        if not clip and type(getgenv) == "function" then
+            local ok, g = pcall(getgenv)
+            if ok and type(g) == "table" and type(g.setclipboard) == "function" then
+                clip = g.setclipboard
+            end
+        end
+        if type(clip) ~= "function" then
+            self:Notify("Clipboard unavailable", 2, "error")
+            return
+        end
+        pcall(clip, jobId)
+        self:Notify("Copied server ID", 2, "success")
+    end
+
+    local jobRow = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 28),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        LayoutOrder = sOrder(),
+        Parent = serverBox.Body,
+    })
+    local jobInput = new("TextBox", {
+        Size = UDim2.new(1, -44, 0, 24),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        PlaceholderText = "Paste a Job ID",
+        ClearTextOnFocus = false,
+        Font = Library.FontMedium,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = jobRow,
+    })
+    themed(jobInput, "BackgroundColor3", "Field")
+    themed(jobInput, "TextColor3", "Text")
+    themed(jobInput, "PlaceholderColor3", "TextMuted")
+    corner(jobInput, Radius.Tiny)
+    pad(jobInput, 8, 0, 6, 0)
+    local jobStroke = stroke(jobInput, "FieldBorder", 1, 0.3)
+    jobStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    local jobJoin = new("TextButton", {
+        Size = UDim2.fromOffset(40, 24),
+        Position = UDim2.new(1, -40, 0, 0),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Text = "Join",
+        Font = Library.FontMedium,
+        TextSize = 10,
+        AutoButtonColor = false,
+        Parent = jobRow,
+    })
+    themed(jobJoin, "BackgroundColor3", "Field")
+    themed(jobJoin, "TextColor3", "Text")
+    corner(jobJoin, Radius.Tiny)
+    local jobJoinStroke = stroke(jobJoin, "FieldBorder", 1, 0.25)
+    jobJoinStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    jobJoin.MouseButton1Click:Connect(function()
+        hopTo(tostring(jobInput.Text or ""))
+    end)
+
+    local srvList = scrollList(serverBox.Body, sOrder(), 226)
+    local function addServerRow(server, order)
+        local row = new("TextButton", {
+            Size = UDim2.new(1, 0, 0, 34),
+            BackgroundTransparency = 0.1,
+            BorderSizePixel = 0,
+            Text = "",
+            AutoButtonColor = false,
+            LayoutOrder = order,
+            Parent = srvList,
+        })
+        themed(row, "BackgroundColor3", "Field")
+        corner(row, Radius.Tiny)
+        local rs = stroke(row, "Border", 1, 0.28)
+        rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        local ratio = math.clamp((server.playing or 0) / math.max(1, server.maxPlayers or 1), 0.05, 1)
+        local barBg = new("Frame", {
+            Size = UDim2.new(1, -16, 0, 2),
+            Position = UDim2.fromOffset(8, 29),
+            BackgroundTransparency = 0.75,
+            BorderSizePixel = 0,
+            Parent = row,
+        })
+        themed(barBg, "BackgroundColor3", "Border")
+        local barFill = new("Frame", {
+            Size = UDim2.new(ratio, 0, 0, 2),
+            BackgroundTransparency = 0.25,
+            BorderSizePixel = 0,
+            Parent = barBg,
+        })
+        themed(barFill, "BackgroundColor3", "Accent")
+        textLabel(row, tostring(server.playing or 0) .. "/" .. tostring(server.maxPlayers or 0) .. " players",
+            "Text", UDim2.new(0.52, -8, 0, 14), UDim2.fromOffset(8, 3), 11, Library.FontMedium)
+        textLabel(row, tostring(server.ping or 0) .. "ms", "TextMuted",
+            UDim2.new(0.2, -4, 0, 14), UDim2.new(0.52, 0, 0, 3), 10, Library.FontMedium)
+        local function rowBtn(txt, x, fn, risky)
+            local b = new("TextButton", {
+                Size = UDim2.fromOffset(36, 20),
+                Position = UDim2.new(1, x, 0, 6),
+                BackgroundTransparency = 0.1,
+                BorderSizePixel = 0,
+                Text = txt,
+                Font = Library.FontMedium,
+                TextSize = 9,
+                AutoButtonColor = false,
+                ZIndex = 3,
+                Parent = row,
+            })
+            themed(b, "BackgroundColor3", "CardHover")
+            themed(b, "TextColor3", risky and "Accent" or "Text")
+            corner(b, Radius.Tiny)
+            local st = stroke(b, "FieldBorder", 1, 0.25)
+            st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+            b.MouseButton1Click:Connect(fn)
+        end
+        rowBtn("Hop", -44, function() hopTo(server.id) end, true)
+        rowBtn("Join", -84, function() hopTo(server.id) end)
+        row.MouseButton1Click:Connect(function()
+            selectedServer = server
+            themedTween(rs, "Color", "Accent", Anim.Quick)
+            tween(rs, { Transparency = 0.05 }, Anim.Quick)
+        end)
+        return row
+    end
+
+    local function clearList(sc)
+        for _, c in ipairs(sc:GetChildren()) do
+            if c:IsA("TextButton") or c:IsA("Frame") or c:IsA("ImageLabel") then
+                c:Destroy()
+            end
+        end
+    end
+
+    local function refreshServers()
+        clearList(srvList)
+        local playersSvc = reactorService("Players")
+        local count, max = 1, 1
+        if playersSvc then
+            local ok1, list = pcall(function() return playersSvc:GetPlayers() end)
+            if ok1 and type(list) == "table" then count = #list end
+            local ok2, m = pcall(function() return playersSvc.MaxPlayers end)
+            if ok2 and type(m) == "number" then max = m end
+        end
+        srvHead.Text = "This server · " .. count .. "/" .. max
+
+        local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
+            .. "/servers/Public?sortOrder=" .. (sortSmallest and "Asc" or "Desc")
+            .. "&limit=100"
+        local body = reactorHttpGet(url)
+        if not body then
+            srvSub.Text = "HTTP unavailable · executor must allow requests"
+            return
+        end
+        local ok, decoded = pcall(function()
+            return reactorService("HttpService"):JSONDecode(body)
+        end)
+        if not ok or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
+            srvSub.Text = "Could not read server list"
+            return
+        end
+        serverData = {}
+        local job = tostring(game.JobId or "")
+        for _, s in ipairs(decoded.data) do
+            if type(s) == "table" and s.id and s.id ~= job then
+                table.insert(serverData, s)
+            end
+        end
+        if sortSmallest then
+            table.sort(serverData, function(a, b) return (a.playing or 0) < (b.playing or 0) end)
+        else
+            table.sort(serverData, function(a, b) return (a.playing or 0) > (b.playing or 0) end)
+        end
+        srvSub.Text = "Roblox · " .. #serverData .. " servers found"
+        selectedServer = serverData[1]
+        for i, s in ipairs(serverData) do
+            addServerRow(s, i)
+        end
+    end
+
+    miniStrip(serverBox.Body, sOrder(), {
+        { Text = "Refresh", Func = function() task.spawn(refreshServers) end },
+        { Text = "Hop", Func = function()
+            hopTo(selectedServer and selectedServer.id or tostring(game.JobId or ""))
+        end },
+        { Text = "Smallest", Func = function()
+            sortSmallest = not sortSmallest
+            task.spawn(refreshServers)
+        end },
+        { Text = "Copy ID", Func = function()
+            copyJobId(selectedServer and selectedServer.id or tostring(game.JobId or ""))
+        end },
+    })
+
+    task.spawn(refreshServers)
+
+    ----------------------------------------------------------------
+    -- Spotify + Players (right column)
+    ----------------------------------------------------------------
+    local spBox = tab:AddRightGroupbox("Spotify", "bolt")
+    local po = 0
+    local function pOrder() po = po + 1 return po end
+
+    local bridge
+    if type(getgenv) == "function" then
+        local g = getgenv()
+        if type(g) == "table" then
+            bridge = g.SpotifyAPI or g.SpotifyBridge or rawget(_G, "SpotifyAPI")
+        end
+    else
+        bridge = rawget(_G, "SpotifyAPI")
+    end
+    if type(bridge) ~= "table" then bridge = nil end
+    local updateSpotify, setSpotifyTab, renderQueue
+
+    local sp = {
+        Title = "No track connected", Artist = "Connect Spotify",
+        Playing = false, Progress = 0, Duration = 161, Volume = 0.7,
+        Queue = {}, Index = 0, Lyrics = "No synced lyrics for this song",
+        Tab = "Lyrics",
+    }
+    local function currentTrack()
+        return sp.Queue[sp.Index]
+    end
+    local function bridgeCall(method, ...)
+        if not bridge or type(bridge[method]) ~= "function" then return false end
+        local fn = bridge[method]
+        local ok = pcall(fn, bridge, ...)
+        if not ok then ok = pcall(fn, ...) end
+        return ok
+    end
+
+    local spHead = textLabel(spBox.Body, "Spotify", "Text",
+        UDim2.new(1, 0, 0, 16), nil, 12, Library.FontBold)
+    spHead.LayoutOrder = pOrder()
+
+    local spCard = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 62),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        LayoutOrder = pOrder(),
+        Parent = spBox.Body,
+    })
+    themed(spCard, "BackgroundColor3", "Field")
+    corner(spCard, Radius.Control)
+    local spCardStroke = stroke(spCard, "Border", 1, 0.25)
+    spCardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    local art = new("Frame", {
+        Size = UDim2.fromOffset(50, 50),
+        Position = UDim2.fromOffset(6, 6),
+        BorderSizePixel = 0,
+        Parent = spCard,
+    })
+    themed(art, "BackgroundColor3", "AccentSoft")
+    corner(art, Radius.Control)
+    local artStroke = stroke(art, "Accent", 1, 0.35)
+    artStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    for i, h in ipairs({ 12, 22, 16 }) do
+        local eq = new("Frame", {
+            Size = UDim2.fromOffset(4, h),
+            Position = UDim2.fromOffset(15 + (i - 1) * 8, 25 - h / 2),
+            BackgroundTransparency = 0.15,
+            BorderSizePixel = 0,
+            Parent = art,
+        })
+        corner(eq, 2)
+        themed(eq, "BackgroundColor3", "Accent")
+    end
+    local spTitle = textLabel(spCard, sp.Title, "Text",
+        UDim2.new(1, -68, 0, 17), UDim2.fromOffset(64, 10), 13, Library.FontBold)
+    spTitle.TextTruncate = Enum.TextTruncate.AtEnd
+    local spArtist = textLabel(spCard, sp.Artist, "TextDim",
+        UDim2.new(1, -68, 0, 14), UDim2.fromOffset(64, 28), 11, Library.FontMedium)
+    spArtist.TextTruncate = Enum.TextTruncate.AtEnd
+    local spMode = textLabel(spCard, bridge and "Spotify connected" or "Local mode", "Accent",
+        UDim2.new(1, -68, 0, 12), UDim2.fromOffset(64, 43), 9, Library.FontMedium)
+    spMode.TextTruncate = Enum.TextTruncate.AtEnd
+
+    local progRow = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 24),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        LayoutOrder = pOrder(),
+        Parent = spBox.Body,
+    })
+    local progBg = new("Frame", {
+        Size = UDim2.new(1, -16, 0, 4),
+        Position = UDim2.fromOffset(8, 5),
+        BackgroundTransparency = 0.3,
+        BorderSizePixel = 0,
+        Parent = progRow,
+    })
+    themed(progBg, "BackgroundColor3", "Field")
+    corner(progBg, 999)
+    local progFill = new("Frame", {
+        Size = UDim2.new(0, 0, 0, 4),
+        BackgroundTransparency = 0.05,
+        BorderSizePixel = 0,
+        Parent = progBg,
+    })
+    corner(progFill, 999)
+    themed(progFill, "BackgroundColor3", "Accent")
+    local progHit = new("TextButton", {
+        Size = UDim2.new(1, -16, 0, 14),
+        Position = UDim2.fromOffset(8, 0),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 3,
+        Parent = progRow,
+    })
+    local spTime = textLabel(progRow, "0:00", "TextMuted",
+        UDim2.new(0.5, -8, 0, 12), UDim2.fromOffset(8, 13), 9, Library.FontMedium)
+    local spDur = textLabel(progRow, reactorClock(sp.Duration), "TextMuted",
+        UDim2.new(0.5, -8, 0, 12), UDim2.new(0.5, 0, 0, 13), 9, Library.FontMedium)
+    spDur.TextXAlignment = Enum.TextXAlignment.Right
+    progHit.InputBegan:Connect(function(input)
+        if not isPointer(input) then return end
+        local aw = math.max(1, progBg.AbsoluteSize.X)
+        sp.Progress = math.clamp((input.Position.X - progBg.AbsolutePosition.X) / aw, 0, 1) * sp.Duration
+        updateSpotify()
+    end)
+
+    local function nextTrack()
+        if #sp.Queue == 0 then return end
+        sp.Index = (sp.Index % #sp.Queue) + 1
+        sp.Progress = 0
+        sp.Lyrics = "No synced lyrics for this song"
+        local t = currentTrack()
+        sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
+        sp.Duration = t.Duration or 180
+        spDur.Text = reactorClock(sp.Duration)
+        bridgeCall("Next")
+        updateSpotify()
+        renderQueue()
+    end
+    local function prevTrack()
+        if #sp.Queue == 0 then return end
+        sp.Index = ((sp.Index - 2) % #sp.Queue) + 1
+        sp.Progress = 0
+        local t = currentTrack()
+        sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
+        sp.Duration = t.Duration or 180
+        spDur.Text = reactorClock(sp.Duration)
+        bridgeCall("Previous")
+        updateSpotify()
+        renderQueue()
+    end
+    local playBtn
+    local ctrlStrip = miniStrip(spBox.Body, pOrder(), {
+        { Text = "Prev", Func = prevTrack },
+        { Text = "Play", Func = function()
+            if #sp.Queue == 0 then
+                self:Notify("Add a track in the Search tab first", 2, "info")
+                return
+            end
+            sp.Playing = not sp.Playing
+            bridgeCall(sp.Playing and "Play" or "Pause")
+            updateSpotify()
+        end },
+        { Text = "Next", Func = nextTrack },
+    })
+    playBtn = ctrlStrip._buttons[2]
+
+    local volRow = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 20),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        LayoutOrder = pOrder(),
+        Parent = spBox.Body,
+    })
+    textLabel(volRow, "Volume", "TextMuted", UDim2.new(0, 34, 0, 12),
+        UDim2.fromOffset(2, 4), 10, Library.FontMedium)
+    local volBg = new("Frame", {
+        Size = UDim2.new(1, -46, 0, 4),
+        Position = UDim2.fromOffset(40, 8),
+        BackgroundTransparency = 0.3,
+        BorderSizePixel = 0,
+        Parent = volRow,
+    })
+    themed(volBg, "BackgroundColor3", "Field")
+    corner(volBg, 999)
+    local volFill = new("Frame", {
+        Size = UDim2.new(sp.Volume, 0, 0, 4),
+        BackgroundTransparency = 0.05,
+        BorderSizePixel = 0,
+        Parent = volBg,
+    })
+    corner(volFill, 999)
+    themed(volFill, "BackgroundColor3", "Accent")
+    local volHit = new("TextButton", {
+        Size = UDim2.new(1, -46, 0, 16),
+        Position = UDim2.fromOffset(40, 2),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 3,
+        Parent = volRow,
+    })
+    volHit.InputBegan:Connect(function(input)
+        if not isPointer(input) then return end
+        local aw = math.max(1, volBg.AbsoluteSize.X)
+        sp.Volume = math.clamp((input.Position.X - volBg.AbsolutePosition.X) / aw, 0, 1)
+        volFill.Size = UDim2.new(sp.Volume, 0, 0, 4)
+        bridgeCall("SetVolume", sp.Volume)
+    end)
+
+    local tabDefs = {
+        { Text = "Lyrics", Func = function() sp.Tab = "Lyrics" setSpotifyTab() end },
+        { Text = "Queue", Func = function() sp.Tab = "Queue" setSpotifyTab() end },
+        { Text = "Search", Func = function() sp.Tab = "Search" setSpotifyTab() end },
+    }
+    miniStrip(spBox.Body, pOrder(), tabDefs)
+
+    local spContent = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 88),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        LayoutOrder = pOrder(),
+        Parent = spBox.Body,
+    })
+    themed(spContent, "BackgroundColor3", "Field")
+    corner(spContent, Radius.Tiny)
+    local spContentStroke = stroke(spContent, "Border", 1, 0.25)
+    spContentStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    pad(spContent, 6, 6, 6, 6)
+
+    local lyricsLbl = textLabel(spContent, sp.Lyrics, "TextDim",
+        UDim2.new(1, 0, 1, 0), nil, 11, Library.FontMedium)
+    lyricsLbl.TextWrapped = true
+    lyricsLbl.TextYAlignment = Enum.TextYAlignment.Top
+
+    local queueList = scrollList(spContent, 1, 76)
+    queueList.Position = UDim2.new()
+    queueList.LayoutOrder = 0
+
+    local searchPane = new("Frame", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Visible = false,
+        Parent = spContent,
+    })
+    local trackInput = new("TextBox", {
+        Size = UDim2.new(1, -44, 0, 24),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        PlaceholderText = "Artist - Title",
+        ClearTextOnFocus = false,
+        Font = Library.FontMedium,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = searchPane,
+    })
+    themed(trackInput, "BackgroundColor3", "CardHover")
+    themed(trackInput, "TextColor3", "Text")
+    themed(trackInput, "PlaceholderColor3", "TextMuted")
+    corner(trackInput, Radius.Tiny)
+    pad(trackInput, 8, 0, 6, 0)
+    local addBtn = new("TextButton", {
+        Size = UDim2.fromOffset(40, 24),
+        Position = UDim2.new(1, -40, 0, 0),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Text = "Add",
+        Font = Library.FontMedium,
+        TextSize = 10,
+        AutoButtonColor = false,
+        Parent = searchPane,
+    })
+    themed(addBtn, "BackgroundColor3", "CardHover")
+    themed(addBtn, "TextColor3", "Accent")
+    corner(addBtn, Radius.Tiny)
+    textLabel(searchPane, "Adds to queue and starts local playback.", "TextMuted",
+        UDim2.new(1, 0, 0, 26), UDim2.fromOffset(2, 30), 10, Library.FontMedium).TextWrapped = true
+    addBtn.MouseButton1Click:Connect(function()
+        local raw = tostring(trackInput.Text or "")
+        local artist, title = string.match(raw, "^%s*(.-)%s*-%s*(.+)$")
+        if not title then
+            title, artist = raw, "Local"
+        end
+        title = string.gsub(tostring(title or ""), "^%s*(.-)%s*$", "%1")
+        artist = string.gsub(tostring(artist or ""), "^%s*(.-)%s*$", "%1")
+        if title == "" then return end
+        table.insert(sp.Queue, { Title = title, Artist = artist, Duration = 180 })
+        if sp.Index == 0 then sp.Index = 1 end
+        sp.Title, sp.Artist = sp.Queue[sp.Index].Title, sp.Queue[sp.Index].Artist
+        sp.Duration = sp.Queue[sp.Index].Duration
+        sp.Progress = 0
+        trackInput.Text = ""
+        updateSpotify()
+        renderQueue()
+    end)
+
+    renderQueue = function()
+        clearList(queueList)
+        if #sp.Queue == 0 then
+            textLabel(queueList, "Queue is empty", "TextMuted",
+                UDim2.new(1, -8, 0, 22), UDim2.fromOffset(4, 4), 11, Library.FontMedium).LayoutOrder = 1
+            return
+        end
+        for i, t in ipairs(sp.Queue) do
+            local row = new("TextButton", {
+                Size = UDim2.new(1, 0, 0, 22),
+                BackgroundTransparency = i == sp.Index and 0.65 or 1,
+                BorderSizePixel = 0,
+                Text = "",
+                AutoButtonColor = false,
+                LayoutOrder = i,
+                Parent = queueList,
+            })
+            themed(row, "BackgroundColor3", "AccentSoft")
+            corner(row, Radius.Tiny)
+            textLabel(row, i .. ".  " .. t.Title .. "  ·  " .. (t.Artist or "Local"),
+                i == sp.Index and "Text" or "TextDim",
+                UDim2.new(1, -10, 1, 0), UDim2.fromOffset(5, 0), 10, Library.FontMedium)
+            row.MouseButton1Click:Connect(function()
+                sp.Index = i
+                sp.Progress = 0
+                sp.Title, sp.Artist = t.Title, t.Artist or "Local"
+                sp.Duration = t.Duration or 180
+                sp.Playing = true
+                updateSpotify()
+                renderQueue()
+            end)
+        end
+    end
+
+    setSpotifyTab = function()
+        lyricsLbl.Visible = sp.Tab == "Lyrics"
+        queueList.Visible = sp.Tab == "Queue"
+        searchPane.Visible = sp.Tab == "Search"
+        for _, d in ipairs(tabDefs) do
+            if d.Button then
+                themedTween(d.Button, "TextColor3", sp.Tab == d.Text and "Accent" or "TextDim", Anim.Quick)
+            end
+        end
+        if sp.Tab == "Queue" then renderQueue() end
+    end
+
+    updateSpotify = function()
+        spTitle.Text = sp.Title
+        spArtist.Text = sp.Artist
+        local t = currentTrack()
+        if t then sp.Title, sp.Artist = t.Title, t.Artist or "Unknown" end
+        local ratio = sp.Duration > 0 and math.clamp(sp.Progress / sp.Duration, 0, 1) or 0
+        progFill.Size = UDim2.new(ratio, 0, 0, 4)
+        spTime.Text = reactorClock(sp.Progress)
+        spDur.Text = reactorClock(sp.Duration)
+        if playBtn then playBtn.Text = sp.Playing and "Pause" or "Play" end
+        lyricsLbl.Text = sp.Lyrics
+    end
+    renderQueue()
+    setSpotifyTab()
+    updateSpotify()
+
+    local tickAccum = 0
+    connect(RunService.RenderStepped, function(dt)
+        if Library.Unloaded or not spCard.Parent then return end
+        if not sp.Playing or #sp.Queue == 0 then return end
+        sp.Progress = sp.Progress + dt
+        if sp.Progress >= sp.Duration then nextTrack() return end
+        tickAccum = tickAccum + dt
+        if tickAccum >= 0.25 then
+            tickAccum = 0
+            updateSpotify()
+        end
+    end)
+
+    ----------------------------------------------------------------
+    -- Players (right column, below Spotify)
+    ----------------------------------------------------------------
+    local plBox = tab:AddRightGroupbox("Players", "people")
+    local lo = 0
+    local function lOrder() lo = lo + 1 return lo end
+
+    local plHead = textLabel(plBox.Body, "1 other player", "Text",
+        UDim2.new(1, 0, 0, 16), nil, 12, Library.FontBold)
+    plHead.LayoutOrder = lOrder()
+    local plSub = textLabel(plBox.Body, "A player to spectate or teleport", "TextMuted",
+        UDim2.new(1, 0, 0, 14), nil, 10, Library.FontMedium)
+    plSub.LayoutOrder = lOrder()
+
+    local selectedPlayer = LocalPlayer
+    local playerSvc = reactorService("Players")
+    local function getPlayersSafe()
+        if not playerSvc then return {} end
+        local ok, list = pcall(function() return playerSvc:GetPlayers() end)
+        return ok and type(list) == "table" and list or {}
+    end
+    local function characterOf(p)
+        local ok, ch = pcall(function() return p and p.Character end)
+        return ok and ch or nil
+    end
+    miniStrip(plBox.Body, lOrder(), {
+        { Text = "Spectate", Func = function()
+            local ch = characterOf(selectedPlayer)
+            local hum = ch and pcall(function() return ch:FindFirstChildOfClass("Humanoid") end)
+                and ch:FindFirstChildOfClass("Humanoid") or nil
+            local ok = pcall(function() workspace.CurrentCamera.CameraSubject = hum end)
+            self:Notify(ok and ("Spectating " .. tostring(selectedPlayer.Name))
+                or "Could not spectate", ok and 2 or 3, ok and "success" or "error")
+        end },
+        { Text = "Teleport", Func = function()
+            local ch = characterOf(selectedPlayer)
+            local mine = characterOf(LocalPlayer)
+            local ok = pcall(function()
+                mine:PivotTo(ch:GetPivot() + Vector3.new(2, 3, 2))
+            end)
+            self:Notify(ok and ("Teleported to " .. tostring(selectedPlayer.Name))
+                or "Could not teleport", ok and 2 or 3, ok and "success" or "error")
+        end },
+        { Text = "Friends", Func = function()
+            local ok, status = pcall(function() return playerSvc:GetFriendStatus(selectedPlayer) end)
+            self:Notify(ok and ("Friend status: " .. tostring(status))
+                or "Friends unavailable", 2, "info")
+        end },
+        { Text = "Target", Func = function()
+            self.SelectedTarget = selectedPlayer
+            self:Notify("Target: " .. tostring(selectedPlayer.Name), 2, "success")
+        end },
+    })
+
+    local plSearch = new("TextBox", {
+        Size = UDim2.new(1, 0, 0, 24),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        PlaceholderText = "Search players",
+        ClearTextOnFocus = false,
+        Font = Library.FontMedium,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        LayoutOrder = lOrder(),
+        Parent = plBox.Body,
+    })
+    themed(plSearch, "BackgroundColor3", "Field")
+    themed(plSearch, "TextColor3", "Text")
+    themed(plSearch, "PlaceholderColor3", "TextMuted")
+    corner(plSearch, Radius.Tiny)
+    pad(plSearch, 8, 0, 6, 0)
+    local plSearchStroke = stroke(plSearch, "FieldBorder", 1, 0.3)
+    plSearchStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+
+    local plList = scrollList(plBox.Body, lOrder(), 132)
+    local refreshPlayers
+    local function addPlayerRow(p, order)
+        local row = new("TextButton", {
+            Size = UDim2.new(1, 0, 0, 30),
+            BackgroundTransparency = 0.1,
+            BorderSizePixel = 0,
+            Text = "",
+            AutoButtonColor = false,
+            LayoutOrder = order,
+            Parent = plList,
+        })
+        themed(row, "BackgroundColor3", "Field")
+        corner(row, Radius.Tiny)
+        local rs = stroke(row, selectedPlayer == p and "Accent" or "Border", 1, 0.28)
+        rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        local av = new("ImageLabel", {
+            Size = UDim2.fromOffset(22, 22),
+            Position = UDim2.fromOffset(5, 4),
+            BackgroundTransparency = 0.1,
+            BorderSizePixel = 0,
+            Parent = row,
+        })
+        corner(av, 3)
+        themed(av, "BackgroundColor3", "AccentSoft")
+        if playerSvc and p.UserId then
+            pcall(function()
+                local url = playerSvc:GetUserThumbnailAsync(
+                    p.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+                if type(url) == "string" and url ~= "" and av.Parent then av.Image = url end
+            end)
+        end
+        textLabel(row, tostring(p.Name), selectedPlayer == p and "Text" or "TextDim",
+            UDim2.new(1, -72, 1, 0), UDim2.fromOffset(33, 0), 11, Library.FontMedium)
+        local targetBtn = new("TextButton", {
+            Size = UDim2.fromOffset(22, 20),
+            Position = UDim2.new(1, -26, 0.5, -10),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Text = "-",
+            Font = Library.FontMedium,
+            TextSize = 12,
+            AutoButtonColor = false,
+            ZIndex = 3,
+            Parent = row,
+        })
+        themed(targetBtn, "TextColor3", "TextMuted")
+        targetBtn.MouseButton1Click:Connect(function()
+            self.SelectedTarget = p
+            themedTween(rs, "Color", "Accent", Anim.Quick)
+            tween(rs, { Transparency = 0.05 }, Anim.Quick)
+            self:Notify("Target: " .. tostring(p.Name), 2, "success")
+        end)
+        row.MouseButton1Click:Connect(function()
+            selectedPlayer = p
+            refreshPlayers()
+        end)
+    end
+
+    refreshPlayers = function()
+        clearList(plList)
+        local list = getPlayersSafe()
+        local filter = string.lower(tostring(plSearch.Text or ""))
+        local others = {}
+        for _, p in ipairs(list) do
+            if p ~= LocalPlayer and (filter == "" or string.find(string.lower(p.Name), filter, 1, true)) then
+                table.insert(others, p)
+            end
+        end
+        plHead.Text = #others .. " other player" .. (#others == 1 and "" or "s")
+        for i, p in ipairs(others) do
+            addPlayerRow(p, i)
+        end
+    end
+    plSearch:GetPropertyChangedSignal("Text"):Connect(refreshPlayers)
+    if playerSvc then
+        pcall(function()
+            connect(playerSvc.PlayerAdded, refreshPlayers)
+            connect(playerSvc.PlayerRemoving, refreshPlayers)
+        end)
+    end
+    refreshPlayers()
+
+    return tab
 end
 
 --------------------------------------------------------------------
