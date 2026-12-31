@@ -1,4 +1,4 @@
----[[
+--[[
     Hollowoodz UI Library v13 — FINAL
     ======================================================================
     Clean, engineered workspace UI with a Linoria-compatible API.
@@ -3790,11 +3790,10 @@ end
 function Library:SetWatermark(text)
     local wm = self._watermark
     if not wm then
-        local g = screenGui("HollowoodzWatermark", 50)
+        local g = screenGui("HollowoodzWatermark", 210)
         local bar = new("Frame", {
             Name = "WatermarkBar",
-            AutomaticSize = Enum.AutomaticSize.X,
-            Size = UDim2.fromOffset(0, 26),
+            Size = UDim2.fromOffset(500, 26),
             Position = UDim2.fromOffset(12, 12),
             BackgroundTransparency = 0.08,
             BorderSizePixel = 0,
@@ -3885,8 +3884,7 @@ function Library:SetWatermark(text)
             return h
         end
 
-        local titleLbl = textLabel(bar, "", "Text", UDim2.new(0, 0, 0, 18), nil, 11, Library.FontBold)
-        titleLbl.AutomaticSize = Enum.AutomaticSize.X
+        local titleLbl = textLabel(bar, "", "Text", UDim2.fromOffset(110, 18), nil, 11, Library.FontBold)
         titleLbl.LayoutOrder = 1
         divider(2)
 
@@ -3943,7 +3941,12 @@ function Library:SetWatermark(text)
             end
         end)
     end
-    wm.Title.Text = tostring(text or "Hollowoodz v2")
+    local name = tostring(text or "Hollowoodz v2")
+    wm.Title.Text = name
+    local titleW = math.max(80, #name * 7 + 18)
+    wm.Title.Size = UDim2.fromOffset(titleW, 18)
+    wm.Bar.Size = UDim2.fromOffset(
+        math.min(titleW + 402, math.max(200, viewport().X - 24)), 26)
 end
 
 --------------------------------------------------------------------
