@@ -803,6 +803,7 @@ function Library:_quickBindState(qb)
     elseif o and o.Type == "Option" and qb.ControlType == "Slider" then
         return o.Value >= (((qb.Min or 0) + (qb.Max or 100)) / 2)
     end
+    if qb.State == nil then qb.State = false end
     return qb.State and true or false
 end
 
@@ -3438,15 +3439,13 @@ refreshKeyList = function()
         nameL.ZIndex = 2
         if entry.tip then attachTooltip(nameL, entry.tip) end
         local keyL = textLabel(rowFrame, string.format("[%s]", tostring(entry.key)), "AccentGlow",
-            UDim2.new(0, 78, 1, 0), UDim2.new(1, -104, 0, 0), 11, Library.FontBold)
+            UDim2.new(0, 76, 1, 0), UDim2.new(1, -108, 0, 0), 11, Library.FontBold)
         keyL.TextXAlignment = Enum.TextXAlignment.Right
         keyL.ZIndex = 2
-        if entry.state then
-            local stateL = textLabel(rowFrame, entry.state, entry.stateKey or "TextMuted",
-                UDim2.new(0, 26, 1, 0), UDim2.new(1, -26, 0, 0), 9, Library.FontBold)
-            stateL.TextXAlignment = Enum.TextXAlignment.Right
-            stateL.ZIndex = 2
-        end
+        local stateL = textLabel(rowFrame, entry.state or "OFF", entry.stateKey or "TextMuted",
+            UDim2.new(0, 30, 1, 0), UDim2.new(1, -34, 0, 0), 9, Library.FontBold)
+        stateL.TextXAlignment = Enum.TextXAlignment.Right
+        stateL.ZIndex = 2
         if not isLast then
             local sep = new("Frame", {
                 Size = UDim2.new(1, -16, 0, 1),
