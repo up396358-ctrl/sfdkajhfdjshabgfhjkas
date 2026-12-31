@@ -1526,28 +1526,6 @@ function Group:AddToggle(idx, opts)
     local bc = corner(box, 2)
     local bs = stroke(box, "FieldBorder", 1, 0)
     table.insert(Library._edges.controls, { role = "Toggle", corner = bc, stroke = bs, track = box })
-    local checkA = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.fromOffset(5, 2),
-        Position = UDim2.fromOffset(4.5, 9.5),
-        Rotation = 45,
-        BorderSizePixel = 0,
-        Visible = false,
-        ZIndex = 3,
-        Parent = box,
-    })
-    local checkB = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.fromOffset(10, 2),
-        Position = UDim2.fromOffset(9.5, 7.5),
-        Rotation = -45,
-        BorderSizePixel = 0,
-        Visible = false,
-        ZIndex = 3,
-        Parent = box,
-    })
-    themed(checkA, "BackgroundColor3", "Background")
-    themed(checkB, "BackgroundColor3", "Background")
 
     local tgrad = new("UIGradient", {
         Color = ColorSequence.new({
@@ -1566,8 +1544,6 @@ function Group:AddToggle(idx, opts)
         themedTween(box, "BackgroundColor3", on and "Accent" or "Field", Anim.Quick)
         themedTween(bs, "Color", on and "AccentGlow" or "FieldBorder", Anim.Quick)
         bs.Transparency = on and 0.15 or 0
-        checkA.Visible = on
-        checkB.Visible = on
         themedTween(label, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
         Library:_refreshToggleGradient(tgrad, on)
     end
@@ -1921,7 +1897,7 @@ function Group:AddDropdown(idx, opts)
             BackgroundTransparency = on and 0 or 1,
             Size = UDim2.fromOffset(3, on and 14 or 4),
         }, Anim.Spring)
-        rw.mark.Visible = on
+        if rw.mark then rw.mark.Visible = on end
         if rw.checkFill then
             tween(rw.checkFill, { BackgroundTransparency = on and 0 or 1 }, Anim.Quick)
             themedTween(rw.checkStroke, "Color", on and "Accent" or "FieldBorder", Anim.Quick)
@@ -2002,7 +1978,6 @@ function Group:AddDropdown(idx, opts)
             })
             corner(rw.checkFill, 4)
             themed(rw.checkFill, "BackgroundColor3", "Accent")
-            rw.mark = icon(cbox, "check", 10, "Knob")
         else
             rw.mark = icon(row, "check", 12, "Accent")
             rw.mark.Position = UDim2.new(1, -20, 0.5, -6)
@@ -3826,16 +3801,6 @@ function Library:SetWatermark(text)
         })
         themed(sheen, "BackgroundColor3", "Highlight")
 
-        local accentDot = new("Frame", {
-            Size = UDim2.fromOffset(3, 12),
-            Position = UDim2.fromOffset(9, 8),
-            BackgroundTransparency = 0.12,
-            BorderSizePixel = 0,
-            Parent = bar,
-        })
-        corner(accentDot, 999)
-        themed(accentDot, "BackgroundColor3", "Accent")
-
         local function divider()
             local d = new("Frame", {
                 Size = UDim2.fromOffset(1, 12),
@@ -3898,7 +3863,7 @@ function Library:_layoutWatermark()
     local wm = self._watermark
     if not wm then return end
     local titleW = math.max(92, #wm.Title.Text * 7 + 18)
-    local x = 18
+    local x = 16
     wm.Title.Size = UDim2.fromOffset(titleW, 18)
     wm.Title.Position = UDim2.fromOffset(x, 5)
     x = x + titleW + 14
@@ -6395,74 +6360,6 @@ function Library:BuildSettingsSection(target)
         end,
     })
 
-    -- Themes: pre-made looks (including multicolor) + custom colour builder
-    local themeBox = tab:AddRightGroupbox("Themes", "diamond")
-    local themeOptions = self:GetPresets()
-    table.insert(themeOptions, "Custom")
-    local themeDropdown = themeBox:AddDropdown("ThemePreset", {
-        Text = "Preset", Values = themeOptions, Default = self.CurrentPreset or "Violet",
-        Callback = function(name)
-            if name == "Custom" then return end
-            self:SetPreset(name)
-            if self._syncThemeControls then self._syncThemeControls() end
-        end,
-    })
-    local multiToggle = themeBox:AddToggle("Multicolor", {
-        Text = "Multicolor gradients", Default = Theme.Multicolor == true,
-        Callback = function(v)
-            Theme.Multicolor = v and true or false
-            self:_refreshMulticolor()
-            if self.AutoSaveConfig then self:_queueAutoSave() end
-        end,
-    })
-    local customKeys = { "Background", "Sidebar", "Card", "Border", "Accent", "Accent2", "Accent3", "Text", "Field" }
-    local customLabels = {
-        Background = "Background", Sidebar = "Sidebar", Card = "Card",
-        Border = "Border", Accent = "Accent 1", Accent2 = "Accent 2",
-        Accent3 = "Accent 3", Text = "Text", Field = "Field",
-    }
-    local customPickers = {}
-    for _, key in ipairs(customKeys) do
-        customPickers[key] = themeBox:AddColorPicker("Theme" .. key, {
-            Text = customLabels[key], Default = Theme[key],
-            Callback = function(c)
-                Theme[key] = c
-                self.CurrentPreset = "Custom"
-                self:_recomputeDerived()
-                self:_applyTheme()
-                if themeDropdown then themeDropdown:SetValue("Custom", true) end
-                if self.AutoSaveConfig then self:_queueAutoSave() end
-            end,
-        })
-    end
-    themeBox:AddButton({
-        Text = "Apply custom theme",
-        Func = function()
-            for _, key in ipairs(customKeys) do
-                if customPickers[key] then Theme[key] = customPickers[key].Value end
-            end
-            self.CurrentPreset = "Custom"
-            self:_recomputeDerived()
-            self:_applyTheme()
-            themeDropdown:SetValue("Custom", true)
-            self:Notify("Custom theme applied", 2, "success")
-        end,
-    })
-    themeBox:AddButton({
-        Text = "Reset to Violet",
-        Func = function()
-            self:SetPreset("Violet")
-            if self._syncThemeControls then self._syncThemeControls() end
-        end,
-    })
-    self._syncThemeControls = function()
-        if themeDropdown then themeDropdown:SetValue(self.CurrentPreset or "Custom", true) end
-        if multiToggle then multiToggle:SetValue(Theme.Multicolor == true, true) end
-        for _, key in ipairs(customKeys) do
-            if customPickers[key] and Theme[key] then customPickers[key]:SetValue(Theme[key], true) end
-        end
-    end
-
     local auto = tab:AddLeftGroupbox("Auto config", "bolt")
     auto:AddToggle("AutoLoad", {
         Text = "Auto load on start", Default = self.AutoLoadConfig,
@@ -6614,6 +6511,74 @@ function Library:BuildSettingsSection(target)
             self:_refreshWatermark()
         end,
     })
+
+    -- Theme: pre-made looks (including multicolor) + custom colour builder, at the bottom
+    local themeBox = tab:AddRightGroupbox("Theme", "diamond")
+    local themeOptions = self:GetPresets()
+    table.insert(themeOptions, "Custom")
+    local themeDropdown = themeBox:AddDropdown("ThemePreset", {
+        Text = "Preset", Values = themeOptions, Default = self.CurrentPreset or "Violet",
+        Callback = function(name)
+            if name == "Custom" then return end
+            self:SetPreset(name)
+            if self._syncThemeControls then self._syncThemeControls() end
+        end,
+    })
+    local multiToggle = themeBox:AddToggle("Multicolor", {
+        Text = "Multicolor gradients", Default = Theme.Multicolor == true,
+        Callback = function(v)
+            Theme.Multicolor = v and true or false
+            self:_refreshMulticolor()
+            if self.AutoSaveConfig then self:_queueAutoSave() end
+        end,
+    })
+    local customKeys = { "Background", "Sidebar", "Card", "Border", "Accent", "Accent2", "Accent3", "Text", "Field" }
+    local customLabels = {
+        Background = "Background", Sidebar = "Sidebar", Card = "Card",
+        Border = "Border", Accent = "Accent 1", Accent2 = "Accent 2",
+        Accent3 = "Accent 3", Text = "Text", Field = "Field",
+    }
+    local customPickers = {}
+    for _, key in ipairs(customKeys) do
+        customPickers[key] = themeBox:AddColorPicker("Theme" .. key, {
+            Text = customLabels[key], Default = Theme[key],
+            Callback = function(c)
+                Theme[key] = c
+                self.CurrentPreset = "Custom"
+                self:_recomputeDerived()
+                self:_applyTheme()
+                if themeDropdown then themeDropdown:SetValue("Custom", true) end
+                if self.AutoSaveConfig then self:_queueAutoSave() end
+            end,
+        })
+    end
+    themeBox:AddButton({
+        Text = "Apply custom theme",
+        Func = function()
+            for _, key in ipairs(customKeys) do
+                if customPickers[key] then Theme[key] = customPickers[key].Value end
+            end
+            self.CurrentPreset = "Custom"
+            self:_recomputeDerived()
+            self:_applyTheme()
+            themeDropdown:SetValue("Custom", true)
+            self:Notify("Custom theme applied", 2, "success")
+        end,
+    })
+    themeBox:AddButton({
+        Text = "Reset to Violet",
+        Func = function()
+            self:SetPreset("Violet")
+            if self._syncThemeControls then self._syncThemeControls() end
+        end,
+    })
+    self._syncThemeControls = function()
+        if themeDropdown then themeDropdown:SetValue(self.CurrentPreset or "Custom", true) end
+        if multiToggle then multiToggle:SetValue(Theme.Multicolor == true, true) end
+        for _, key in ipairs(customKeys) do
+            if customPickers[key] and Theme[key] then customPickers[key]:SetValue(Theme[key], true) end
+        end
+    end
 
     return tab
 end
