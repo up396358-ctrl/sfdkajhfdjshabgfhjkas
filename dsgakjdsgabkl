@@ -2824,14 +2824,15 @@ function Library:CreateWindow(config)
     local navLayout = vlist(navList, 2)
     self._navLayout = navLayout
 
-    -- Player profile block below the tabs
+    -- Player profile block below the tabs (bottom-anchored)
     local profile = new("Frame", {
         Name = "Profile",
+        AnchorPoint = Vector2.new(0, 1),
         Size = UDim2.new(1, -12, 0, 52),
-        Position = UDim2.fromOffset(6, -126),
+        Position = UDim2.new(0, 6, 1, -62),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
-        ZIndex = 5,
+        ZIndex = 6,
         Parent = sidebar,
     })
     themed(profile, "BackgroundColor3", "Card")
@@ -2841,11 +2842,6 @@ function Library:CreateWindow(config)
     local avatarUrl = ""
     if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
         avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150"
-        pcall(function()
-            local url = Players:GetUserThumbnailAsync(
-                LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-            if typeof(url) == "string" and url ~= "" then avatarUrl = url end
-        end)
     end
     local avatar = new("ImageLabel", {
         Size = UDim2.fromOffset(36, 36),
@@ -2858,10 +2854,24 @@ function Library:CreateWindow(config)
     })
     corner(avatar, 2)
     themed(avatar, "BackgroundColor3", "AccentSoft")
+    if avatarUrl ~= "" then
+        task.defer(function()
+            local ok, url = pcall(function()
+                return Players:GetUserThumbnailAsync(
+                    LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+            end)
+            if ok and typeof(url) == "string" and url ~= "" and avatar.Parent then
+                avatar.Image = url
+            end
+        end)
+    end
     local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
         "Text", UDim2.new(1, -54, 0, 22), UDim2.fromOffset(50, 15), 13, Library.FontBold)
+    profileName.TextColor3 = Theme.Text
+    themed(profileName, "TextColor3", "Text")
+    profileName.TextTransparency = 0
     profileName.TextTruncate = Enum.TextTruncate.AtEnd
-    profileName.ZIndex = 2
+    profileName.ZIndex = 6
 
     local footRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
