@@ -138,6 +138,7 @@ local Library = {
     _scrolls      = setmetatable({}, { __mode = "k" }),
     _edges        = { cards = {}, tabs = {}, controls = {}, headers = {} },
     _gradients    = setmetatable({}, { __mode = "k" }),
+    _toggleGrads  = setmetatable({}, { __mode = "k" }),
     TooltipsEnabled = true,
     RowHoverEnabled = true,
     NotifyCorner  = "Top Right",
@@ -156,15 +157,15 @@ end
 -- 3. Theme, radii, animation presets
 --------------------------------------------------------------------
 local Theme = {
-    Background  = Color3.fromRGB(10, 11, 15),
+    Background  = Color3.fromRGB(9, 10, 14),
     Sidebar     = Color3.fromRGB(14, 15, 20),
-    Card        = Color3.fromRGB(19, 20, 26),
-    CardHover   = Color3.fromRGB(26, 27, 35),
-    Border      = Color3.fromRGB(38, 40, 50),
+    Card        = Color3.fromRGB(21, 22, 29),
+    CardHover   = Color3.fromRGB(28, 29, 38),
+    Border      = Color3.fromRGB(40, 42, 53),
     Accent      = Color3.fromRGB(156, 136, 238),
-    Accent2     = Color3.fromRGB(156, 136, 238),
-    Accent3     = Color3.fromRGB(156, 136, 238),
-    Multicolor  = false,
+    Accent2     = Color3.fromRGB(112, 168, 244),
+    Accent3     = Color3.fromRGB(214, 132, 220),
+    Multicolor  = true,
     AccentSoft  = Color3.fromRGB(38, 33, 59),
     AccentGlow  = Color3.fromRGB(198, 186, 250),
     Text        = Color3.fromRGB(242, 244, 249),
@@ -226,11 +227,11 @@ local LightText = {
 
 local Presets = {
     Violet = makePreset(
-        Color3.fromRGB(10, 11, 15), Color3.fromRGB(14, 15, 20),
-        Color3.fromRGB(19, 20, 26), Color3.fromRGB(26, 27, 35),
-        Color3.fromRGB(38, 40, 50), Color3.fromRGB(156, 136, 238),
-        Color3.fromRGB(13, 14, 19), Color3.fromRGB(46, 48, 59),
-        Color3.fromRGB(41, 43, 53)),
+        Color3.fromRGB(9, 10, 14), Color3.fromRGB(14, 15, 20),
+        Color3.fromRGB(21, 22, 29), Color3.fromRGB(28, 29, 38),
+        Color3.fromRGB(40, 42, 53), Color3.fromRGB(156, 136, 238),
+        Color3.fromRGB(13, 14, 19), Color3.fromRGB(48, 50, 62),
+        Color3.fromRGB(43, 45, 56)),
     Blue = makePreset(
         Color3.fromRGB(8, 14, 28), Color3.fromRGB(12, 21, 40),
         Color3.fromRGB(16, 27, 50), Color3.fromRGB(23, 37, 66),
@@ -362,6 +363,34 @@ local Presets = {
         }),
 }
 
+-- Every preset uses a curated, harmonious three-colour gradient triad.
+-- Closely related hues keep the multicolor look clean instead of chaotic.
+local PresetTriads = {
+    Violet        = { Color3.fromRGB(156, 136, 238), Color3.fromRGB(112, 168, 244), Color3.fromRGB(214, 132, 220) },
+    Blue          = { Color3.fromRGB(82, 148, 255),  Color3.fromRGB(72, 214, 232),  Color3.fromRGB(142, 124, 255) },
+    Cyan          = { Color3.fromRGB(64, 224, 214),  Color3.fromRGB(72, 168, 240),  Color3.fromRGB(132, 236, 196) },
+    Green         = { Color3.fromRGB(86, 232, 136),  Color3.fromRGB(64, 208, 196),  Color3.fromRGB(162, 232, 108) },
+    Amber         = { Color3.fromRGB(250, 178, 68),  Color3.fromRGB(240, 122, 92),  Color3.fromRGB(226, 204, 96) },
+    Rose          = { Color3.fromRGB(252, 106, 172), Color3.fromRGB(198, 112, 246), Color3.fromRGB(255, 154, 124) },
+    Crimson       = { Color3.fromRGB(238, 76, 92),   Color3.fromRGB(246, 138, 96),  Color3.fromRGB(206, 94, 178) },
+    Nord          = { Color3.fromRGB(74, 126, 180),  Color3.fromRGB(88, 176, 188),  Color3.fromRGB(126, 148, 204) },
+    ["Tokyo Night"] = { Color3.fromRGB(126, 166, 250), Color3.fromRGB(108, 216, 226), Color3.fromRGB(186, 144, 246) },
+    Monochrome    = { Color3.fromRGB(236, 236, 242), Color3.fromRGB(182, 188, 204), Color3.fromRGB(210, 214, 226) },
+    Glass         = { Color3.fromRGB(108, 224, 240), Color3.fromRGB(146, 178, 252), Color3.fromRGB(206, 142, 240) },
+    ["Aurora Light"] = { Color3.fromRGB(130, 104, 224), Color3.fromRGB(224, 118, 172), Color3.fromRGB(88, 196, 178) },
+    ["Aurora Multi"] = { Color3.fromRGB(132, 96, 255), Color3.fromRGB(62, 220, 230), Color3.fromRGB(248, 106, 190) },
+    ["Sunset Multi"] = { Color3.fromRGB(255, 142, 84), Color3.fromRGB(255, 92, 158), Color3.fromRGB(164, 108, 255) },
+    ["Neon Multi"] = { Color3.fromRGB(72, 236, 196), Color3.fromRGB(96, 156, 255), Color3.fromRGB(240, 88, 220) },
+    ["Pastel Multi"] = { Color3.fromRGB(128, 108, 232), Color3.fromRGB(236, 118, 172), Color3.fromRGB(88, 196, 178) },
+}
+for name, triad in pairs(PresetTriads) do
+    local p = Presets[name]
+    if p then
+        p.Accent, p.Accent2, p.Accent3 = triad[1], triad[2], triad[3]
+        p.Multicolor = true
+    end
+end
+
 -- Each preset carries a complete shell/component style, so switching presets
 -- changes the whole UI rather than just the accent colour.
 local function extendStyle(base, overrides)
@@ -383,7 +412,7 @@ local BaseStyle = {
     ShowBreadcrumb = true, ShowWinButtons = true, ShowIcons = true,
     ShowStatus = true, ShowHint = true,
     BackdropStyle = "Subtle tint", BackdropStrength = 0.08,
-    Multicolor = false, Accent2 = Theme.Accent, Accent3 = Theme.Accent,
+    Multicolor = true, Accent2 = Theme.Accent2, Accent3 = Theme.Accent3,
     BackgroundImage = "", BackgroundImageTransparency = 0.15,
     BackgroundScale = "Cover",
 }
@@ -1156,8 +1185,8 @@ local function makeColumn(page, side)
     })
     themed(sc, "ScrollBarImageColor3", "Accent")
     Library._scrolls[sc] = true
-    pad(sc, 6, 7, 6, 20)
-    vlist(sc, 10)
+    pad(sc, 7, 8, 7, 22)
+    vlist(sc, 12)
     return sc
 end
 
@@ -1271,14 +1300,14 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = false,
         Parent = card,
     })
-    pad(body, 14, 10, 14, 0)
-    vlist(body, 9)
+    pad(body, 16, 12, 16, 0)
+    vlist(body, 10)
     -- Explicit trailing spacer: Roblox's AutomaticSize often ignores bottom
     -- UIPadding, so a real child guarantees space above the outlined border.
     new("Frame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 20),
+        Size = UDim2.new(1, 0, 0, 22),
         LayoutOrder = 100000,
         Parent = body,
     })
@@ -1438,6 +1467,16 @@ function Group:AddToggle(idx, opts)
     local trackStroke = stroke(track, "AccentGlow", 1, 1)
     table.insert(Library._edges.controls, { role = "Toggle", corner = tc, stroke = trackStroke, track = track })
 
+    local tgrad = new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Theme.Accent),
+            ColorSequenceKeypoint.new(1, Theme.Accent2),
+        }),
+        Parent = nil,
+    })
+    Library._gradients[tgrad] = "toggle"
+    Library._toggleGrads[tgrad] = { Obj = obj, Track = track }
+
     local knob = new("Frame", {
         Size = UDim2.fromOffset(15, 15),
         BorderSizePixel = 0,
@@ -1445,12 +1484,14 @@ function Group:AddToggle(idx, opts)
         Parent = track,
     })
     corner(knob, 7.5)
+    stroke(knob, "Border", 1, 0.18)
 
     local function paint(on)
         themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Quick)
         themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Quick)
         trackStroke.Transparency = on and 0.5 or 1
         knob.Position = on and UDim2.new(1, -18, 0.5, -7.5) or UDim2.fromOffset(3, 3)
+        Library:_refreshToggleGradient(tgrad, on)
     end
 
     obj._visual = function(v) paint(v) end
@@ -3588,11 +3629,23 @@ local function colorSeq(c1, c2, c3)
     })
 end
 
--- Updates accent gradients on sliders and the window backdrop
+-- Applies or removes the multicolor gradient on an active toggle track
+function Library:_refreshToggleGradient(grad, on)
+    if not grad then return end
+    local info = self._toggleGrads[grad]
+    if Theme.Multicolor == true and on and info and info.Track then
+        grad.Color = colorSeq(Theme.Accent, Theme.Accent2, Theme.Accent3)
+        grad.Parent = info.Track
+    else
+        grad.Parent = nil
+    end
+end
+
+-- Updates accent gradients on sliders, active toggles and the window backdrop
 function Library:_refreshMulticolor()
     local multiTrans = NumberSequence.new({
-        NumberSequenceKeypoint.new(0.00, 0.78),
-        NumberSequenceKeypoint.new(0.50, 0.88),
+        NumberSequenceKeypoint.new(0.00, 0.72),
+        NumberSequenceKeypoint.new(0.50, 0.86),
         NumberSequenceKeypoint.new(1.00, 0.96),
     })
     local subtleTrans = NumberSequence.new({
@@ -3603,7 +3656,10 @@ function Library:_refreshMulticolor()
     if Theme.Multicolor == true then
         local c = colorSeq(Theme.Accent, Theme.Accent2, Theme.Accent3)
         for grad, role in pairs(self._gradients) do
-            if grad.Parent then
+            if role == "toggle" then
+                local info = self._toggleGrads[grad]
+                self:_refreshToggleGradient(grad, info and info.Obj and info.Obj.Value)
+            elseif grad.Parent then
                 pcall(function()
                     grad.Color = c
                     if role == "backdrop" then
@@ -3621,7 +3677,9 @@ function Library:_refreshMulticolor()
     local aurora = colorSeq(Theme.Accent, Theme.Success, Theme.Success)
     local sunset = colorSeq(Theme.Accent, Theme.Warning, Theme.Risk)
     for grad, role in pairs(self._gradients) do
-        if grad.Parent then
+        if role == "toggle" then
+            self:_refreshToggleGradient(grad, false)
+        elseif grad.Parent then
             local target = plain
             if role == "backdrop" then
                 target = (style == "Aurora" and aurora) or (style == "Sunset" and sunset) or plain
@@ -6265,6 +6323,7 @@ function Library:Unload()
     self._syncThemeControls = nil
     self._backdropStyle = nil
     table.clear(self._gradients)
+    table.clear(self._toggleGrads)
     self._launchedWindow = nil
     table.clear(self._corners)
     table.clear(self._panels)
