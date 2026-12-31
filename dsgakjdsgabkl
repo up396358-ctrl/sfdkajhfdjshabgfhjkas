@@ -3788,6 +3788,8 @@ function Library:ShowKeybindList(enabled)
 end
 
 -- Segmented HUD watermark; the leading segment is set by Title / SetWatermark.
+-- Children are positioned explicitly (no UIListLayout) so decorative frames can
+-- never push labels out of the bar on any executor.
 function Library:SetWatermark(text)
     local wm = self._watermark
     if not wm then
@@ -3795,61 +3797,72 @@ function Library:SetWatermark(text)
         local bar = new("Frame", {
             Name = "WatermarkBar",
             AnchorPoint = Vector2.new(0.5, 0),
-            Size = UDim2.fromOffset(360, 26),
+            Size = UDim2.fromOffset(420, 28),
             Position = UDim2.new(0.5, 0, 0, 56),
-            BackgroundTransparency = 0.06,
+            BackgroundTransparency = 0.05,
             BorderSizePixel = 0,
+            Active = true,
             Parent = g,
         })
         themed(bar, "BackgroundColor3", "Card")
-        corner(bar, Radius.Control)
-        local ws = stroke(bar, "Border", 1, 0.28)
+        corner(bar, 14)
+        local ws = stroke(bar, "Border", 1, 0.24)
         ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        local topEdge = new("Frame", {
-            Size = UDim2.new(1, -2, 0, 1),
-            Position = UDim2.fromOffset(1, 0),
-            BackgroundTransparency = 0.88,
+        connect(bar.MouseEnter, function()
+            themedTween(ws, "Color", "Accent", Anim.Quick)
+            tween(ws, { Transparency = 0.10 }, Anim.Quick)
+        end)
+        connect(bar.MouseLeave, function()
+            themedTween(ws, "Color", "Border", Anim.Quick)
+            tween(ws, { Transparency = 0.24 }, Anim.Quick)
+        end)
+
+        local sheen = new("Frame", {
+            Size = UDim2.new(1, -24, 0, 1),
+            Position = UDim2.fromOffset(12, 0),
+            BackgroundTransparency = 0.90,
             BorderSizePixel = 0,
             Parent = bar,
         })
-        themed(topEdge, "BackgroundColor3", "Highlight")
-        pad(bar, 12, 0, 12, 0)
-        new("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            VerticalAlignment = Enum.VerticalAlignment.Center,
-            Padding = UDim.new(0, 12),
-            SortOrder = Enum.SortOrder.LayoutOrder,
+        themed(sheen, "BackgroundColor3", "Highlight")
+
+        local accentDot = new("Frame", {
+            Size = UDim2.fromOffset(3, 12),
+            Position = UDim2.fromOffset(9, 8),
+            BackgroundTransparency = 0.12,
+            BorderSizePixel = 0,
             Parent = bar,
         })
+        corner(accentDot, 999)
+        themed(accentDot, "BackgroundColor3", "Accent")
 
-        local function divider(order)
+        local function divider()
             local d = new("Frame", {
                 Size = UDim2.fromOffset(1, 12),
                 BackgroundTransparency = 0.35,
                 BorderSizePixel = 0,
-                LayoutOrder = order,
                 Parent = bar,
             })
             themed(d, "BackgroundColor3", "Border")
+            return d
         end
-        local function stat(order, width, str, key, size, font)
-            local l = textLabel(bar, str, key,
-                UDim2.fromOffset(width, 18), nil, size or 10, font or Library.FontMedium)
-            l.LayoutOrder = order
-            return l
+        local function stat(str, key, size, font)
+            return textLabel(bar, str, key, UDim2.fromOffset(60, 18), nil,
+                size or 10, font or Library.FontMedium)
         end
 
-        local titleLbl = stat(1, 110, "", "Text", 11, Library.FontBold)
-        divider(2)
-        local fpsLbl = stat(3, 58, "60 fps", "AccentGlow", 10, Library.FontBold)
-        divider(4)
-        local pingLbl = stat(5, 52, "0 ms", "TextDim")
-        divider(6)
-        local timeLbl = stat(7, 70, "00:00:00", "TextDim")
+        local titleLbl = stat("", "Text", 11, Library.FontBold)
+        local d1 = divider()
+        local fpsLbl = stat("60 fps", "AccentGlow", 10, Library.FontBold)
+        local d2 = divider()
+        local pingLbl = stat("0 ms", "TextDim")
+        local d3 = divider()
+        local timeLbl = stat("00:00:00", "TextDim")
 
         wm = {
             Gui = g, Bar = bar, Title = titleLbl, Fps = fpsLbl, Ping = pingLbl,
-            Time = timeLbl, Frames = 0, Elapsed = 0, FpsValue = 0, Start = os.clock(),
+            Time = timeLbl, Dividers = { d1, d2, d3 },
+            Frames = 0, Elapsed = 0, FpsValue = 0, Start = os.clock(),
         }
         self._watermark = wm
         makeDraggable(bar, bar)
@@ -3877,11 +3890,42 @@ function Library:SetWatermark(text)
     end
     local name = tostring(text or "Hollowoodz v2")
     wm.Title.Text = name
-    local titleW = math.max(80, #name * 7 + 18)
-    wm.Title.Size = UDim2.fromOffset(titleW, 18)
-    wm.Bar.Size = UDim2.fromOffset(
-        math.min(titleW + 304, math.max(200, viewport().X - 24)), 26)
+    self:_layoutWatermark()
     self:_refreshWatermark()
+end
+
+function Library:_layoutWatermark()
+    local wm = self._watermark
+    if not wm then return end
+    local titleW = math.max(92, #wm.Title.Text * 7 + 18)
+    local x = 18
+    wm.Title.Size = UDim2.fromOffset(titleW, 18)
+    wm.Title.Position = UDim2.fromOffset(x, 5)
+    x = x + titleW + 14
+
+    local function placeDivider(div)
+        div.Position = UDim2.fromOffset(x, 8)
+        div.Size = UDim2.fromOffset(1, 12)
+        x = x + 15
+    end
+    local divs = wm.Dividers
+
+    placeDivider(divs[1])
+    wm.Fps.Size = UDim2.fromOffset(64, 18)
+    wm.Fps.Position = UDim2.fromOffset(x, 5)
+    x = x + 64 + 14
+
+    placeDivider(divs[2])
+    wm.Ping.Size = UDim2.fromOffset(58, 18)
+    wm.Ping.Position = UDim2.fromOffset(x, 5)
+    x = x + 58 + 14
+
+    placeDivider(divs[3])
+    wm.Time.Size = UDim2.fromOffset(76, 18)
+    wm.Time.Position = UDim2.fromOffset(x, 5)
+    x = x + 76 + 16
+
+    wm.Bar.Size = UDim2.fromOffset(math.min(x, math.max(200, viewport().X - 24)), 28)
 end
 
 function Library:_refreshWatermark()
