@@ -787,11 +787,23 @@ function Library:_tryCaptureControl(label, activate, meta)
     table.insert(self.QuickBinds, {
         Key = key, Label = label, Activate = activate,
         Target = meta.Idx, ControlType = meta.Type,
+        Obj = meta.Obj, Min = meta.Min, Max = meta.Max, State = false,
     })
     if self._refreshQuickBinds then self._refreshQuickBinds() end
     if refreshKeyList then refreshKeyList() end
     self:Notify("Bound [" .. key .. "] to " .. label, 2.5, "success")
     return true
+end
+
+-- Derives live ON/OFF state for a Quick Bind from the control it activates
+function Library:_quickBindState(qb)
+    local o = qb.Obj
+    if o and o.Type == "Toggle" then
+        return o.Value and true or false
+    elseif o and o.Type == "Option" and qb.ControlType == "Slider" then
+        return o.Value >= (((qb.Min or 0) + (qb.Max or 100)) / 2)
+    end
+    return qb.State and true or false
 end
 
 connect(UserInputService.InputBegan, function(input, gp)
@@ -848,6 +860,9 @@ connect(UserInputService.InputBegan, function(input, gp)
     for _, qb in ipairs(Library.QuickBinds) do
         if qb.Key == key then
             Library:_safe(qb.Activate)
+            qb.State = Library:_quickBindState(qb)
+            if not qb.Obj then qb.State = not qb.State end
+            if refreshKeyList then refreshKeyList() end
             break
         end
     end
@@ -1072,6 +1087,7 @@ function ValueMT:SetValue(v, silent)
     self.Value = v
     Library.Flags[self.Idx] = v
     if self._visual then self._visual(v) end
+    if Library._keyListEnabled and refreshKeyList then refreshKeyList() end
     if not silent then
         for _, fn in ipairs(self._listeners) do
             Library:_safe(fn, v)
@@ -1458,7 +1474,7 @@ function Group:AddToggle(idx, opts)
     hit.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             obj:SetValue(not obj.Value)
-        end, { Type = "Toggle", Idx = idx }) then return end
+        end, { Type = "Toggle", Idx = idx, Obj = obj }) then return end
         obj:SetValue(not obj.Value)
     end)
 
@@ -1586,7 +1602,7 @@ function Group:AddSlider(idx, opts)
         if Library:_tryCaptureControl(labelStr, function()
             local mid = (minV + maxV) * 0.5
             obj:SetValue(obj.Value > mid and minV or maxV)
-        end, { Type = "Slider", Idx = idx }) then return end
+        end, { Type = "Slider", Idx = idx, Obj = obj, Min = minV, Max = maxV }) then return end
         dragging = true
         growThumb(true)
         setFromX(input.Position.X)
@@ -2067,7 +2083,7 @@ function Group:AddDropdown(idx, opts)
     box.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             if isOpen then closeList() else openList() end
-        end, { Type = "Dropdown", Idx = idx }) then return end
+        end, { Type = "Dropdown", Idx = idx, Obj = obj }) then return end
         if isOpen then
             closeList()
         else
@@ -2378,7 +2394,7 @@ function Group:AddColorPicker(idx, opts)
     swatch.MouseButton1Click:Connect(function()
         if Library:_tryCaptureControl(tostring(opts.Text or tostring(idx)), function()
             if isOpen then closePop() else openPop() end
-        end, { Type = "ColorPicker", Idx = idx }) then return end
+        end, { Type = "ColorPicker", Idx = idx, Obj = obj }) then return end
         if isOpen then
             closePop()
         else
@@ -3396,12 +3412,13 @@ refreshKeyList = function()
         end
     end
     for _, qb in ipairs(Library.QuickBinds) do
+        local on = Library:_quickBindState(qb)
         table.insert(entries, {
             name = qb.Label or qb.Target or "Quick bind",
             key = qb.Key,
-            textKey = "Text",
-            state = "—",
-            stateKey = "TextMuted",
+            textKey = on and "Text" or "TextDim",
+            state = on and "ON" or "OFF",
+            stateKey = on and "Success" or "TextMuted",
             tip = "Quick bind [" .. tostring(qb.Key) .. "] → " .. tostring(qb.ControlType or "Control") .. " · " .. tostring(qb.Target or qb.Label),
         })
     end
