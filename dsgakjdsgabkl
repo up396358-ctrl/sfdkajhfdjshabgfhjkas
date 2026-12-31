@@ -1202,7 +1202,7 @@ local function makeColumn(page, side)
     })
     themed(sc, "ScrollBarImageColor3", "Accent")
     Library._scrolls[sc] = true
-    pad(sc, 5, 6, 5, 16)
+    pad(sc, 5, 6, 5, 14)
     vlist(sc, 8)
     return sc
 end
@@ -1296,7 +1296,7 @@ local function makeGroup(col, title, iconName, tab)
     local headerBg = new("Frame", {
         Size = UDim2.new(1, -2, 1, -1),
         Position = UDim2.fromOffset(1, 0),
-        BackgroundTransparency = 0.48,
+        BackgroundTransparency = 0.42,
         BorderSizePixel = 0,
         ZIndex = 1,
         Parent = header,
@@ -1327,14 +1327,14 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = false,
         Parent = card,
     })
-    pad(body, 12, 9, 12, 0)
+    pad(body, 10, 9, 10, 0)
     vlist(body, 7)
     -- Explicit trailing spacer: Roblox's AutomaticSize often ignores bottom
     -- UIPadding, so a real child guarantees space above the outlined border.
     new("Frame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 16),
+        Size = UDim2.new(1, 0, 0, 14),
         LayoutOrder = 100000,
         Parent = body,
     })
@@ -1404,7 +1404,7 @@ function Group:AddButton(opts)
     if type(opts) == "string" then opts = { Text = opts } end
     opts = opts or {}
 
-    local r = newRow(self, 30)
+    local r = newRow(self, 28)
     attachTooltip(r, opts.Tooltip)
 
     local accentKey = opts.Risky and "Risk" or "Accent"
@@ -1505,7 +1505,7 @@ function Group:AddToggle(idx, opts)
     Library._toggleGrads[tgrad] = { Obj = obj, Track = box }
 
     local label = textLabel(r, opts.Text or tostring(idx), "TextDim",
-        UDim2.new(1, -26, 1, 0), UDim2.fromOffset(22, 0), 12, Library.FontMedium)
+        UDim2.new(1, -24, 1, 0), UDim2.fromOffset(20, 0), 12, Library.FontMedium)
 
     local function paint(on)
         themedTween(box, "BackgroundColor3", on and "Accent" or "Field", Anim.Quick)
@@ -1555,7 +1555,7 @@ function Group:AddSlider(idx, opts)
 
     local obj = newValue("Option", idx, default, opts.Callback)
 
-    local r = newRow(self, 38)
+    local r = newRow(self, 36)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local labelStr = tostring(opts.Text or tostring(idx))
@@ -1563,8 +1563,8 @@ function Group:AddSlider(idx, opts)
 
     -- Inline bar with the live value printed inside it
     local bar = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 18),
-        Position = UDim2.fromOffset(0, 18),
+        Size = UDim2.new(1, 0, 0, 16),
+        Position = UDim2.fromOffset(0, 17),
         BorderSizePixel = 0,
         Parent = r,
     })
@@ -1590,7 +1590,7 @@ function Group:AddSlider(idx, opts)
     Library._gradients[fillGrad] = "slider"
 
     local marker = new("Frame", {
-        Size = UDim2.fromOffset(2, 18),
+        Size = UDim2.fromOffset(2, 16),
         BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -1602,7 +1602,7 @@ function Group:AddSlider(idx, opts)
         UDim2.new(0.6, 0, 1, 0), UDim2.fromOffset(8, 0), 11, Library.FontMedium)
     valueLbl.ZIndex = 3
     local maxLbl = textLabel(bar, Util.format(maxV, rounding, suffix), "TextMuted",
-        UDim2.fromOffset(70, 12), UDim2.new(1, -76, 0, 3), 10, Library.FontMedium)
+        UDim2.fromOffset(62, 10), UDim2.new(1, -68, 0, 3), 10, Library.FontMedium)
     maxLbl.TextXAlignment = Enum.TextXAlignment.Right
     maxLbl.ZIndex = 3
 
@@ -1712,14 +1712,14 @@ function Group:AddDropdown(idx, opts)
     local obj = newValue("Option", idx, resolveDefault(opts.Default), opts.Callback)
     obj.Multi = multi
 
-    local r = newRow(self, 44)
+    local r = newRow(self, 42)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
 
     local box = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 26),
-        Position = UDim2.fromOffset(0, 18),
+        Size = UDim2.new(1, 0, 0, 24),
+        Position = UDim2.fromOffset(0, 16),
         Text = "",
         AutoButtonColor = false,
         BorderSizePixel = 0,
@@ -1733,8 +1733,8 @@ function Group:AddDropdown(idx, opts)
 
     local valueLbl = new("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -34, 1, 0),
-        Position = UDim2.fromOffset(9, 0),
+        Size = UDim2.new(1, -30, 1, 0),
+        Position = UDim2.fromOffset(8, 0),
         Font = Library.FontMedium,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -1743,7 +1743,7 @@ function Group:AddDropdown(idx, opts)
     })
 
     local arrow = icon(box, "chevron", 9, "TextDim")
-    arrow.Position = UDim2.new(1, -18, 0.5, -4.5)
+    arrow.Position = UDim2.new(1, -16, 0.5, -4.5)
 
     local function selectedList()
         local out = {}
@@ -2186,14 +2186,14 @@ function Group:AddInput(idx, opts)
     if default == nil then default = "" end
     local obj = newValue("Option", idx, default, opts.Callback)
 
-    local r = newRow(self, 46)
+    local r = newRow(self, 42)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 16), nil, 12, Library.FontMedium)
+    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), nil, 12, Library.FontMedium)
 
     local box = new("TextBox", {
-        Size = UDim2.new(1, 0, 0, 26),
-        Position = UDim2.fromOffset(0, 18),
+        Size = UDim2.new(1, 0, 0, 24),
+        Position = UDim2.fromOffset(0, 16),
         BorderSizePixel = 0,
         Text = tostring(default),
         PlaceholderText = opts.Placeholder or "",
@@ -2605,9 +2605,9 @@ function Library:CreateWindow(config)
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 290 or 650), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 360 or 440), vp.Y - 24)
-    local sideW = isMobile and 58 or 138
+    local width = math.min(config.Width or (isMobile and 260 or 590), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 340 or 410), vp.Y - 24)
+    local sideW = isMobile and 52 or 112
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2636,7 +2636,7 @@ function Library:CreateWindow(config)
     -- ----------------------------------------------------------------
     local titleBar = new("Frame", {
         Name = "TitleBar",
-        Size = UDim2.new(1, 0, 0, 44),
+        Size = UDim2.new(1, 0, 0, 40),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         ZIndex = 7,
@@ -2645,7 +2645,7 @@ function Library:CreateWindow(config)
     themed(titleBar, "BackgroundColor3", "Sidebar")
     local titleRule = new("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.fromOffset(0, 43),
+        Position = UDim2.fromOffset(0, 39),
         BackgroundTransparency = 0.15,
         BorderSizePixel = 0,
         Parent = titleBar,
@@ -2657,8 +2657,8 @@ function Library:CreateWindow(config)
     -- ----------------------------------------------------------------
     local sidebar = new("Frame", {
         Name = "Navigation",
-        Size = UDim2.new(0, sideW, 1, -44),
-        Position = UDim2.fromOffset(0, 44),
+        Size = UDim2.new(0, sideW, 1, -40),
+        Position = UDim2.fromOffset(0, 40),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         ZIndex = 3,
@@ -2710,9 +2710,9 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local baseSize = isMobile and 9 or 13
-        local railW = isMobile and 58 or sideW
-        local avail = railW - (isMobile and 8 or 14)
+        local baseSize = isMobile and 9 or 11
+        local railW = isMobile and 52 or sideW
+        local avail = railW - (isMobile and 8 or 10)
         local longest = 0
         for _, w in ipairs(words) do if #w > longest then longest = #w end end
 
@@ -2733,7 +2733,7 @@ function Library:CreateWindow(config)
             charW = measureWidth(brandSize)
             if longest * charW > avail then charW = avail / longest end
         end
-        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 10
+        local startX = isMobile and math.max(4, math.floor((railW - longest * charW) / 2)) or 8
         local caretY = 9 + (24 - brandSize * 0.85) / 2
 
         local letters = {}
@@ -2805,12 +2805,12 @@ function Library:CreateWindow(config)
     self._brandRefresh = buildBrandTypewriter
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
-        UDim2.new(1, -20, 0, 10), UDim2.fromOffset(10, 16), 8, Library.FontBold)
+        UDim2.new(1, -16, 0, 10), UDim2.fromOffset(8, 14), 8, Library.FontBold)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -12, 1, -104),
-        Position = UDim2.fromOffset(6, 34),
+        Size = UDim2.new(1, -10, 1, -96),
+        Position = UDim2.fromOffset(5, 30),
         BackgroundTransparency = 1,
         ZIndex = 2,
         Parent = sidebar,
@@ -2860,8 +2860,8 @@ function Library:CreateWindow(config)
     -- ----------------------------------------------------------------
     local main = new("Frame", {
         Name = "MainPane",
-        Size = UDim2.new(1, -sideW, 1, -44),
-        Position = UDim2.fromOffset(sideW, 44),
+        Size = UDim2.new(1, -sideW, 1, -40),
+        Position = UDim2.fromOffset(sideW, 40),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = outer,
@@ -2869,7 +2869,7 @@ function Library:CreateWindow(config)
 
     local topBar = new("Frame", {
         Name = "Header",
-        Size = UDim2.new(1, 0, 0, 36),
+        Size = UDim2.new(1, 0, 0, 34),
         BackgroundTransparency = 1,
         ZIndex = 5,
         Parent = main,
@@ -2885,7 +2885,7 @@ function Library:CreateWindow(config)
 
     local topRule = new("Frame", {
         Size = UDim2.new(1, -28, 0, 1),
-        Position = UDim2.fromOffset(14, 35),
+        Position = UDim2.fromOffset(14, 33),
         BackgroundTransparency = 0.20,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2897,7 +2897,7 @@ function Library:CreateWindow(config)
         local btn = new("TextButton", {
             Size = UDim2.fromOffset(22, 22),
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, offset, 0, 10),
+            Position = UDim2.new(1, offset, 0, 9),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
@@ -2934,8 +2934,8 @@ function Library:CreateWindow(config)
 
     local pagesHolder = new("Frame", {
         Name = "PageCanvas",
-        Size = UDim2.new(1, -28, 1, -46),
-        Position = UDim2.fromOffset(14, 44),
+        Size = UDim2.new(1, -28, 1, -44),
+        Position = UDim2.fromOffset(14, 42),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         Parent = main,
@@ -3165,8 +3165,8 @@ function Library:CreateWindow(config)
         tab._navBar = bar
 
         local tabText = textLabel(btn, name, "TextMuted",
-            isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -24, 1, 0),
-            isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(12, 0),
+            isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -20, 1, 0),
+            isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(10, 0),
             isMobile and 10 or 13, Library.FontMedium)
         if isMobile then
             tabText.TextXAlignment = Enum.TextXAlignment.Center
@@ -3870,8 +3870,8 @@ function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
     local vp = viewport()
-    w = math.clamp(math.floor(tonumber(w) or 650), 320, math.max(320, math.floor(vp.X - 24)))
-    h = math.clamp(math.floor(tonumber(h) or 440), 260, math.max(260, math.floor(vp.Y - 24)))
+    w = math.clamp(math.floor(tonumber(w) or 590), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 410), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3881,7 +3881,7 @@ end
 function Library:SetSidebarWidth(sw)
     local win = self.Window
     if not win then return end
-    sw = math.clamp(math.floor(tonumber(sw) or 138), 100, 320)
+    sw = math.clamp(math.floor(tonumber(sw) or 112), 90, 320)
     win._sidebar.Size = UDim2.new(0, sw, 1, 0)
     win._main.Size = UDim2.new(1, -sw, 1, 0)
     win._main.Position = UDim2.fromOffset(sw, 0)
@@ -3893,8 +3893,8 @@ function Library:ResetCustomization()
     self:SetTextScale(1)
     self:SetSpacingScale(1)
     self:SetPanelTransparency(0)
-    self:SetWindowSize(650, 440)
-    self:SetSidebarWidth(138)
+    self:SetWindowSize(590, 410)
+    self:SetSidebarWidth(112)
     self:applyBuilderOptions({
         Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
