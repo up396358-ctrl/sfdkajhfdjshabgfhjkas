@@ -2750,6 +2750,8 @@ function Library:CreateWindow(config)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextYAlignment = Enum.TextYAlignment.Center,
                 TextTransparency = 1,
+                TextColor3 = Theme.Text,
+                ZIndex = 4,
                 Visible = false,
                 Parent = brand,
             })
@@ -2780,6 +2782,7 @@ function Library:CreateWindow(config)
                     if not alive or Library.Unloaded or not brand.Parent then break end
                     local l = letters[i]
                     l.Text = word:sub(i, i)
+                    l.TextColor3 = Theme.Text
                     l.Visible = true
                     l.TextTransparency = 0
                     caret.Position = UDim2.fromOffset(startX + i * charW + 1, caretY)
@@ -2811,7 +2814,7 @@ function Library:CreateWindow(config)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -10, 1, -154),
+        Size = UDim2.new(1, -10, 1, -166),
         Position = UDim2.fromOffset(5, 30),
         BackgroundTransparency = 1,
         ZIndex = 2,
@@ -2824,16 +2827,16 @@ function Library:CreateWindow(config)
     -- Player profile block below the tabs
     local profile = new("Frame", {
         Name = "Profile",
-        Size = UDim2.new(1, -12, 0, 48),
-        Position = UDim2.fromOffset(6, -114),
-        BackgroundTransparency = 0.25,
+        Size = UDim2.new(1, -12, 0, 52),
+        Position = UDim2.fromOffset(6, -126),
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
-        ZIndex = 3,
+        ZIndex = 5,
         Parent = sidebar,
     })
     themed(profile, "BackgroundColor3", "Card")
     corner(profile, 2)
-    local profileStroke = stroke(profile, "Border", 1, 0.14)
+    local profileStroke = stroke(profile, "Border", 1, 0.10)
     profileStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     local avatarUrl = ""
     if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
@@ -2845,7 +2848,7 @@ function Library:CreateWindow(config)
         end)
     end
     local avatar = new("ImageLabel", {
-        Size = UDim2.fromOffset(32, 32),
+        Size = UDim2.fromOffset(36, 36),
         Position = UDim2.fromOffset(8, 8),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
@@ -2856,7 +2859,7 @@ function Library:CreateWindow(config)
     corner(avatar, 2)
     themed(avatar, "BackgroundColor3", "AccentSoft")
     local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
-        "Text", UDim2.new(1, -50, 0, 20), UDim2.fromOffset(46, 14), 12, Library.FontBold)
+        "Text", UDim2.new(1, -54, 0, 22), UDim2.fromOffset(50, 15), 13, Library.FontBold)
     profileName.TextTruncate = Enum.TextTruncate.AtEnd
     profileName.ZIndex = 2
 
@@ -3500,8 +3503,8 @@ function Library:_refreshProfile()
         if w._profileAvatar then w._profileAvatar.Visible = show end
         if w._profileName then
             w._profileName.Text = name
-            w._profileName.Position = show and UDim2.fromOffset(46, 14) or UDim2.fromOffset(8, 14)
-            w._profileName.Size = show and UDim2.new(1, -50, 0, 20) or UDim2.new(1, -12, 0, 20)
+            w._profileName.Position = show and UDim2.fromOffset(50, 15) or UDim2.fromOffset(8, 15)
+            w._profileName.Size = show and UDim2.new(1, -54, 0, 22) or UDim2.new(1, -12, 0, 22)
             w._profileName.TextXAlignment = show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
         end
     end
