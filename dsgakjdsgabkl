@@ -143,6 +143,7 @@ local Library = {
     _status       = nil,
     _corners      = {},
     _textObjects  = setmetatable({}, { __mode = "k" }),
+    _textFit      = setmetatable({}, { __mode = "k" }),
     _layouts      = setmetatable({}, { __mode = "k" }),
     _panels       = setmetatable({}, { __mode = "k" }),
     _scrolls      = setmetatable({}, { __mode = "k" }),
@@ -1197,19 +1198,73 @@ end
 --------------------------------------------------------------------
 -- 9. Layout building blocks
 --------------------------------------------------------------------
+-- Shrinks a label's font just enough so the full sentence fits its width,
+-- falling back to end-truncation only when it cannot fit at the minimum size.
+local function fitLabel(l, width, height, baseSize, font)
+    if not width or width <= 8 then return end
+    local okSvc, svc = pcall(function() return game:GetService("TextService") end)
+    if not okSvc or not svc or type(svc.GetTextSize) ~= "function" then return end
+    local txt = tostring(l.Text or "")
+    if txt == "" then return end
+    local f = font or l.Font
+    local base = baseSize or (Library._textObjects[l] or l.TextSize)
+    local bound = Vector2.new(width, height or 1000)
+    local ok, m = pcall(function() return svc:GetTextSize(txt, base, f, bound) end)
+    if not ok then return end
+    if m.X <= width + 1 then
+        l.TextSize = base
+        return
+    end
+    for s = base - 1, 8, -1 do
+        local ok2, m2 = pcall(function() return svc:GetTextSize(txt, s, f, bound) end)
+        if ok2 and m2.X <= width + 1 then
+            l.TextSize = s
+            return
+        end
+    end
+    l.TextTruncate = Enum.TextTruncate.AtEnd
+end
+
 local function textLabel(parent, text, key, size, pos, textSize, font)
+    local base = textSize or 14
     local l = new("TextLabel", {
         BackgroundTransparency = 1,
         Size = size or UDim2.new(1, 0, 1, 0),
         Position = pos or UDim2.new(),
         Font = font or Library.FontMedium,
-        TextSize = textSize or 14,
+        TextSize = base,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Center,
+        TextTruncate = Enum.TextTruncate.AtEnd,
         Text = tostring(text),
         Parent = parent,
     })
     themed(l, "TextColor3", key or "Text")
+    local info
+    if size and size.X.Scale == 0 and size.X.Offset > 8 then
+        info = { width = size.X.Offset - 2, height = size.Y.Scale == 0
+            and size.Y.Offset or nil, base = base, font = l.Font }
+        pcall(function()
+            fitLabel(l, info.width, info.height, info.base, info.font)
+        end)
+    else
+        info = { width = nil, height = size and size.Y.Scale == 0 and size.Y.Offset or nil,
+            base = base, font = l.Font }
+        pcall(function()
+            task.defer(function()
+                if l.Parent and not l.TextWrapped and l.AbsoluteSize.X > 8 then
+                    fitLabel(l, l.AbsoluteSize.X - 2, info.height, info.base, info.font)
+                end
+            end)
+        end)
+    end
+    Library._textFit[l] = info
+    connect(l:GetPropertyChangedSignal("Text"), function()
+        pcall(function()
+            local w = info.width or (not l.TextWrapped and l.AbsoluteSize.X - 2 or nil)
+            if w and w > 8 then fitLabel(l, w, info.height, info.base, info.font) end
+        end)
+    end)
     return l
 end
 
@@ -1707,10 +1762,10 @@ end
 --------------------------------------------------------------------
 -- 11. Dropdown (single or multi, searchable)
 --------------------------------------------------------------------
-local DROP_ROW_H = 24
+local DROP_ROW_H = 26
 local DROP_ROW_GAP = 2
 local DROP_MAX_ROWS = 8
-local DROP_SEARCH_AT = 6
+local DROP_SEARCH_AT = 8
 local DROP_MIN_WIDTH = 150
 
 -- opts: Text, Values, Default, Multi, Callback, Tooltip, Depends
@@ -1808,6 +1863,10 @@ function Group:AddDropdown(idx, opts)
                 valueLbl.Text = table.concat(sel, ", ")
             end
         end
+        pcall(function()
+            local aw = valueLbl.AbsoluteSize.X
+            if aw > 8 then fitLabel(valueLbl, aw - 2, 26, 13, valueLbl.Font) end
+        end)
     end
 
     -- Popup parts live on the overlay
@@ -1825,32 +1884,43 @@ function Group:AddDropdown(idx, opts)
         BorderSizePixel = 0,
         Visible = false,
         ClipsDescendants = true,
+        BackgroundTransparency = 0.02,
         Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
         ZIndex = 50,
         Parent = overlay(),
     })
     themed(popup, "BackgroundColor3", "Card")
-    corner(popup, Radius.Popup)
-    local popupStroke = stroke(popup, "Border", 1, 0.20)
+    corner(popup, Radius.Popup + 1)
+    local popupStroke = stroke(popup, "Border", 1, 0.16)
     popupStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 
     local headerLbl = new("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -16, 0, 18),
-        Position = UDim2.fromOffset(8, 4),
-        Font = Library.FontMedium,
+        Size = UDim2.new(1, -20, 0, 17),
+        Position = UDim2.fromOffset(10, 6),
+        Font = Library.FontBold,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
         Text = tostring(opts.Text or tostring(idx)),
         ZIndex = 52,
         Parent = popup,
     })
-    themed(headerLbl, "TextColor3", "TextMuted")
+    themed(headerLbl, "TextColor3", "Text")
+    local headerRule = new("Frame", {
+        Size = UDim2.new(1, -12, 0, 1),
+        Position = UDim2.fromOffset(6, 26),
+        BackgroundTransparency = 0.72,
+        BorderSizePixel = 0,
+        ZIndex = 52,
+        Parent = popup,
+    })
+    themed(headerRule, "BackgroundColor3", "Border")
 
     local search = new("TextBox", {
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -16, 0, 26),
-        Position = UDim2.fromOffset(8, 26),
+        Size = UDim2.new(1, -20, 0, 26),
+        Position = UDim2.fromOffset(10, 32),
         Text = "",
         PlaceholderText = "Search...",
         ClearTextOnFocus = false,
@@ -1863,7 +1933,7 @@ function Group:AddDropdown(idx, opts)
     themed(search, "BackgroundColor3", "Field")
     themed(search, "TextColor3", "Text")
     themed(search, "PlaceholderColor3", "TextMuted")
-    corner(search, Radius.Tiny)
+    corner(search, Radius.Control)
     pad(search, 10, 0, 8, 0)
     local searchStroke = stroke(search, "FieldBorder", 1, 0.35)
     search.Focused:Connect(function()
@@ -1883,9 +1953,9 @@ function Group:AddDropdown(idx, opts)
         ZIndex = 51,
         Parent = popup,
     })
-    themed(scroll, "ScrollBarImageColor3", "Accent")
+    themed(scroll, "ScrollBarImageColor3", "Border")
     Library._scrolls[scroll] = true
-    pad(scroll, 4, 8, 4, 10)
+    pad(scroll, 6, 6, 6, 6)
     vlist(scroll, DROP_ROW_GAP)
 
     local emptyLbl = new("TextLabel", {
@@ -1912,17 +1982,21 @@ function Group:AddDropdown(idx, opts)
 
     local function paintRow(rw)
         local on = isSelected(rw.value)
-        themedTween(rw.label, "TextColor3", on and "Text" or "TextDim", Anim.Quick)
-        if rw.dot then rw.dot.Visible = on end
+        themedTween(rw.label, "TextColor3", on and "Text" or (rw.hover and "Text" or "TextDim"), Anim.Quick)
+        if rw.bar then rw.bar.Visible = on end
         if rw.checkFill then
             tween(rw.checkFill, { BackgroundTransparency = on and 0 or 1 }, Anim.Quick)
             themedTween(rw.checkStroke, "Color", on and "Accent" or "FieldBorder", Anim.Quick)
         end
         local base = 1
         if on then
-            base = 0.62
+            base = 0.72
+            themedTween(rw.frame, "BackgroundColor3", "AccentSoft", Anim.Quick)
         elseif rw.hover then
-            base = 0.82
+            base = 0.35
+            themedTween(rw.frame, "BackgroundColor3", "CardHover", Anim.Quick)
+        else
+            themedTween(rw.frame, "BackgroundColor3", "CardHover", Anim.Quick)
         end
         tween(rw.frame, { BackgroundTransparency = base }, Anim.Quick)
     end
@@ -1941,14 +2015,26 @@ function Group:AddDropdown(idx, opts)
             ZIndex = 52,
             Parent = scroll,
         })
-        themed(row, "BackgroundColor3", "AccentSoft")
-        corner(row, Radius.Tiny)
+        themed(row, "BackgroundColor3", "CardHover")
+        corner(row, Radius.Control)
 
-        local rightInset = multi and 36 or 22
+        local bar = new("Frame", {
+            Size = UDim2.fromOffset(3, 14),
+            Position = UDim2.fromOffset(4, 6),
+            BackgroundTransparency = 0.15,
+            BorderSizePixel = 0,
+            Visible = false,
+            ZIndex = 53,
+            Parent = row,
+        })
+        corner(bar, 999)
+        themed(bar, "BackgroundColor3", "Accent")
+
+        local rightInset = multi and 36 or 16
         local lbl = new("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, -(8 + rightInset), 1, 0),
-            Position = UDim2.fromOffset(8, 0),
+            Size = UDim2.new(1, -(14 + rightInset), 1, 0),
+            Position = UDim2.fromOffset(14, 0),
             Text = v,
             Font = Library.FontMedium,
             TextSize = 13,
@@ -1958,8 +2044,11 @@ function Group:AddDropdown(idx, opts)
             Parent = row,
         })
         themed(lbl, "TextColor3", "Text")
+        pcall(function()
+            fitLabel(lbl, lbl.Size.X.Offset, DROP_ROW_H, 13, lbl.Font)
+        end)
 
-        local rw = { frame = row, value = v, label = lbl, hover = false }
+        local rw = { frame = row, value = v, label = lbl, bar = bar, hover = false }
 
         if multi then
             local cbox = new("Frame", {
@@ -1982,19 +2071,6 @@ function Group:AddDropdown(idx, opts)
             })
             corner(rw.checkFill, 4)
             themed(rw.checkFill, "BackgroundColor3", "Accent")
-        else
-            local dot = new("Frame", {
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -8, 0.5, 0),
-                Size = UDim2.fromOffset(5, 5),
-                BackgroundTransparency = 0,
-                BorderSizePixel = 0,
-                ZIndex = 53,
-                Parent = row,
-            })
-            corner(dot, 999)
-            themed(dot, "BackgroundColor3", "Accent")
-            rw.dot = dot
         end
 
         row.MouseEnter:Connect(function()
@@ -2048,20 +2124,21 @@ function Group:AddDropdown(idx, opts)
     local function measure()
         local hasSearch = #values > DROP_SEARCH_AT
         search.Visible = hasSearch
-        local headerH = hasSearch and 58 or 28
+        headerRule.Visible = not hasSearch
+        local headerH = hasSearch and 64 or 30
 
         local count = #rows
         local shown = count > 0 and math.min(count, DROP_MAX_ROWS) or 1
-        local bodyH = 8 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
+        local bodyH = 12 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
 
         scroll.Visible = count > 0
         scroll.Position = UDim2.fromOffset(0, headerH)
         scroll.Size = UDim2.new(1, 0, 0, bodyH)
 
         emptyLbl.Visible = count == 0
-        emptyLbl.Position = UDim2.fromOffset(8, headerH + 6)
+        emptyLbl.Position = UDim2.fromOffset(10, headerH + 8)
 
-        local total = headerH + bodyH + 4
+        local total = headerH + bodyH + 6
         local width = math.max(box.AbsoluteSize.X, DROP_MIN_WIDTH)
         return width, total
     end
@@ -2071,8 +2148,8 @@ function Group:AddDropdown(idx, opts)
         local ap, as = box.AbsolutePosition, box.AbsoluteSize
         local vp = viewport()
         local x = math.clamp(ap.X, 8, math.max(8, vp.X - width - 8))
-        local y = ap.Y - total
-        if y < 8 then y = ap.Y + as.Y end
+        local y = ap.Y - total - 6
+        if y < 8 then y = ap.Y + as.Y + 6 end
         if y + total > vp.Y - 8 then y = math.max(8, vp.Y - total - 8) end
         popup.Position = UDim2.fromOffset(x, y)
         popupShadow.Position = UDim2.fromOffset(x - 1, y + 3)
@@ -2153,8 +2230,8 @@ function Group:AddDropdown(idx, opts)
         popupShadow.Visible = true
 
         arrow.Rotation = 180
-        themedTween(boxStroke, "Color", "Border", Anim.Quick)
-        tween(boxStroke, { Transparency = 0.05 }, Anim.Quick)
+        themedTween(boxStroke, "Color", "Accent", Anim.Quick)
+        tween(boxStroke, { Transparency = 0.12 }, Anim.Quick)
 
         Library._popup = { frame = popup, anchor = box, close = closeList }
         startFollow()
@@ -4142,6 +4219,17 @@ function Library:SetTextScale(v)
     self.TextScale = v
     for obj, base in pairs(self._textObjects) do
         if obj.Parent then obj.TextSize = math.max(6, math.floor(base * v + 0.5)) end
+    end
+    for obj, info in pairs(self._textFit) do
+        if obj.Parent then
+            pcall(function()
+                local w = info.width or (not obj.TextWrapped and obj.AbsoluteSize.X - 2 or nil)
+                if w and w > 8 then
+                    fitLabel(obj, w, info.height,
+                        math.max(6, math.floor(info.base * v + 0.5)), info.font)
+                end
+            end)
+        end
     end
 end
 
