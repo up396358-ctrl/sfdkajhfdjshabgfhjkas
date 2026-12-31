@@ -4473,7 +4473,13 @@ end
 function Library:GetFlags()
     local out = {}
     for k, v in pairs(self.Flags) do
-        out[k] = encodeValue(v)
+        -- Never persist credentials or Spotify tokens into config files
+        local lk = string.lower(tostring(k))
+        if not string.find(lk, "token", 1, true)
+            and not string.find(lk, "secret", 1, true)
+            and not string.find(lk, "spotify", 1, true) then
+            out[k] = encodeValue(v)
+        end
     end
     out["__Theme"] = encodeValue({
         Preset = self.CurrentPreset, Multicolor = Theme.Multicolor,
@@ -7348,7 +7354,7 @@ function Library:BuildReactorWidgets()
         Uri = nil,
         Playing = false, Progress = 0, Duration = 161, Volume = 0.7,
         Queue = {}, Index = 0,
-        Lyrics = "Search any song for real playback (30s previews), or paste an audio URL.",
+        Lyrics = "Search songs for real previews; press Open to play in Spotify. No credentials stored.",
         Tab = "Lyrics",
     }
     local sound
@@ -7440,10 +7446,12 @@ function Library:BuildReactorWidgets()
     corner(spCard, Radius.Control)
     local spCardStroke = stroke(spCard, "Border", 1, 0.25)
     spCardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-    art = new("Frame", {
+    art = new("ImageLabel", {
         Size = UDim2.fromOffset(40, 40),
         Position = UDim2.fromOffset(6, 6),
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
+        Image = "",
         Parent = spCard,
     })
     themed(art, "BackgroundColor3", "AccentSoft")
@@ -7461,18 +7469,50 @@ function Library:BuildReactorWidgets()
         corner(eq, 2)
         themed(eq, "BackgroundColor3", "Accent")
     end
+    local function handoffToSpotify()
+        local url = sp.SpotifyUrl
+        if not url and sp.Title ~= "No track connected" then
+            url = "https://open.spotify.com/search/"
+                .. reactorUrlEncode(sp.Title .. " " .. (sp.Artist or ""))
+        end
+        if not url then
+            self:Notify("Search a song first", 2, "info")
+            return
+        end
+        local opened = reactorOpenUrl(url)
+        self:Notify(opened and "Opened in Spotify" or "Spotify link copied", 2, "info")
+    end
+    local openBtn = new("TextButton", {
+        Size = UDim2.fromOffset(32, 16),
+        Position = UDim2.new(1, -36, 0, 6),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Text = "Open",
+        Font = Library.FontMedium,
+        TextSize = 8,
+        AutoButtonColor = false,
+        ZIndex = 3,
+        Parent = spCard,
+    })
+    themed(openBtn, "BackgroundColor3", "CardHover")
+    themed(openBtn, "TextColor3", "Accent")
+    corner(openBtn, Radius.Tiny)
+    local openStroke = stroke(openBtn, "FieldBorder", 1, 0.25)
+    openStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    openBtn.MouseButton1Click:Connect(handoffToSpotify)
+
     local spTitle = textLabel(spCard, sp.Title, "Text",
-        UDim2.new(1, -54, 0, 16), UDim2.fromOffset(52, 7), 11, Library.FontBold)
+        UDim2.new(1, -92, 0, 16), UDim2.fromOffset(52, 7), 11, Library.FontBold)
     spTitle.TextTruncate = Enum.TextTruncate.AtEnd
     local spArtist = textLabel(spCard, sp.Artist, "TextDim",
-        UDim2.new(1, -54, 0, 13), UDim2.fromOffset(52, 23), 9, Library.FontMedium)
+        UDim2.new(1, -92, 0, 13), UDim2.fromOffset(52, 23), 9, Library.FontMedium)
     spArtist.TextTruncate = Enum.TextTruncate.AtEnd
     spMode = textLabel(spCard,
-        bridge and "Spotify connected" or (Library.SpotifyToken and "Spotify API" or "Audio ready"),
-        "Accent", UDim2.new(1, -54, 0, 11), UDim2.fromOffset(52, 37), 8, Library.FontMedium)
+        bridge and "Spotify connected" or (self.SpotifyToken and "Spotify API" or "Preview + Spotify"),
+        "Accent", UDim2.new(1, -92, 0, 11), UDim2.fromOffset(52, 37), 8, Library.FontMedium)
     self._refreshSpotifyMode = function()
         spMode.Text = bridge and "Spotify connected"
-            or (self.SpotifyToken and "Spotify API" or "Audio ready")
+            or (self.SpotifyToken and "Spotify API" or "Preview + Spotify")
     end
 
     local progRow = new("Frame", {
@@ -7698,8 +7738,28 @@ function Library:BuildReactorWidgets()
         pad(tb, 6, 0, 5, 0)
         return tb
     end
-    local tokenInput = searchField("Spotify Bearer token (optional)", 18, 0)
-    tokenInput.Text = Library.SpotifyToken or ""
+    local tokenInput = searchField("Session token (optional, never saved)", 18, 0)
+    tokenInput.Size = UDim2.new(1, -78, 0, 18)
+    tokenInput.Text = ""
+    local clearTokenBtn = new("TextButton", {
+        Size = UDim2.fromOffset(34, 18),
+        Position = UDim2.new(1, -36, 0, 0),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Text = "Clear",
+        Font = Library.FontMedium,
+        TextSize = 8,
+        AutoButtonColor = false,
+        Parent = searchPane,
+    })
+    themed(clearTokenBtn, "BackgroundColor3", "CardHover")
+    themed(clearTokenBtn, "TextColor3", "TextMuted")
+    corner(clearTokenBtn, Radius.Tiny)
+    clearTokenBtn.MouseButton1Click:Connect(function()
+        tokenInput.Text = ""
+        self:SetSpotifyToken(nil)
+        self:Notify("Session token cleared", 2, "info")
+    end)
     local trackInput = searchField("Search music or Artist - Title", 22, 22)
     local searchBtn = new("TextButton", {
         Size = UDim2.fromOffset(38, 22),
@@ -7725,6 +7785,10 @@ function Library:BuildReactorWidgets()
         sp.Progress = 0
         sp.Title, sp.Artist = t.Title, t.Artist or "Unknown"
         sp.Duration = t.Duration or 180
+        sp.Uri = t.Uri
+        sp.SpotifyUrl = t.SpotifyUrl
+            or ("https://open.spotify.com/search/"
+                .. reactorUrlEncode(t.Title .. " " .. (t.Artist or "")))
         pcall(function() art.Image = t.Image or "" end)
         if t.Uri and self.SpotifyToken then
             sp.Uri = t.Uri
@@ -7735,6 +7799,7 @@ function Library:BuildReactorWidgets()
             return
         end
         if t.SpotifyUrl and not bridge then
+            loadSound(t)
             local opened = reactorOpenUrl(t.SpotifyUrl)
             self:Notify(opened and ("Opened in Spotify: " .. t.Title)
                 or ("Spotify link copied: " .. t.Title), 3, "info")
@@ -8268,6 +8333,9 @@ function Library:Unload()
         pcall(function() g:Destroy() end)
     end
     self._reactorWidgets = nil
+    -- Clear session-only credentials on unload
+    self.SpotifyToken = nil
+    self.SpotifyBridge = nil
 
     table.clear(self.Keybinds)
     table.clear(self.QuickBinds)
