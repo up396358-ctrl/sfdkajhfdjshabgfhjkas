@@ -1272,7 +1272,7 @@ local function makeGroup(col, title, iconName, tab)
     themed(card, "BackgroundColor3", "Card")
     panel(card)
     local cardCorner = corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1, 0.10)
+    local cardStroke = stroke(card, "Border", 1, 0.06)
     -- Contextual draws the stroke inside the card so no edge gets clipped
     cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     vlist(card, 0)
@@ -1296,7 +1296,7 @@ local function makeGroup(col, title, iconName, tab)
     local headerBg = new("Frame", {
         Size = UDim2.new(1, -2, 1, -1),
         Position = UDim2.fromOffset(1, 0),
-        BackgroundTransparency = 0.68,
+        BackgroundTransparency = 0.48,
         BorderSizePixel = 0,
         ZIndex = 1,
         Parent = header,
@@ -1310,7 +1310,7 @@ local function makeGroup(col, title, iconName, tab)
     chevron.Position = UDim2.new(1, -20, 0.5, -4)
 
     local divider = new("Frame", {
-        BackgroundTransparency = 0.18,
+        BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 1),
         LayoutOrder = 2,
@@ -1516,7 +1516,8 @@ function Group:AddToggle(idx, opts)
     local function paint(on)
         themedTween(track, "BackgroundColor3", on and "Accent" or "ToggleOff", Anim.Quick)
         themedTween(knob, "BackgroundColor3", on and "Knob" or "KnobOff", Anim.Quick)
-        trackStroke.Transparency = on and 0.5 or 1
+        themedTween(trackStroke, "Color", on and "AccentGlow" or "FieldBorder", Anim.Quick)
+        trackStroke.Transparency = on and 0.35 or 0.12
         knob.Position = on and UDim2.new(1, -16, 0.5, -6.5) or UDim2.fromOffset(2.5, 2.5)
         Library:_refreshToggleGradient(tgrad, on)
     end
@@ -1585,7 +1586,7 @@ function Group:AddSlider(idx, opts)
     themed(chip, "BackgroundColor3", "Field")
     themed(chip, "TextColor3", "Text")
     corner(chip, Radius.Tiny)
-    stroke(chip, "FieldBorder", 1, 0.32)
+    stroke(chip, "FieldBorder", 1, 0.22)
 
     local track = new("Frame", {
         Size = UDim2.new(1, 0, 0, 4),
@@ -1749,7 +1750,7 @@ function Group:AddDropdown(idx, opts)
     })
     themed(box, "BackgroundColor3", "Field")
     local dbc = corner(box, Radius.Control)
-    local boxStroke = stroke(box, "FieldBorder", 1, 0.25)
+    local boxStroke = stroke(box, "FieldBorder", 1, 0.18)
     table.insert(Library._edges.controls, { role = "Dropdown", corner = dbc, stroke = boxStroke })
     local boxScale = new("UIScale", { Parent = box })
 
@@ -2230,7 +2231,7 @@ function Group:AddInput(idx, opts)
     themed(box, "PlaceholderColor3", "TextMuted")
     local ibc = corner(box, Radius.Control)
     pad(box, 10, 0, 10, 0)
-    local s = stroke(box, "FieldBorder", 1, 0.32)
+    local s = stroke(box, "FieldBorder", 1, 0.22)
     table.insert(Library._edges.controls, { role = "Input", corner = ibc, stroke = s })
 
     box.Focused:Connect(function()
@@ -2627,9 +2628,9 @@ function Library:CreateWindow(config)
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 300 or 680), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 380 or 460), vp.Y - 24)
-    local sideW = isMobile and 60 or 144
+    local width = math.min(config.Width or (isMobile and 290 or 650), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 360 or 440), vp.Y - 24)
+    local sideW = isMobile and 58 or 138
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2649,7 +2650,7 @@ function Library:CreateWindow(config)
     themed(outer, "BackgroundColor3", "Background")
     local outerCorner = corner(outer, Radius.Window)
     Library._edges.windowCorner = outerCorner
-    local outerStroke = stroke(outer, "Border", 1, 0.08)
+    local outerStroke = stroke(outer, "Border", 1, 0.04)
     Library._edges.window = outerStroke
     local backdrop = buildBackdrop(outer)
 
@@ -2670,7 +2671,7 @@ function Library:CreateWindow(config)
     local sideRule = new("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, -1, 0, 0),
-        BackgroundTransparency = 0.25,
+        BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         Parent = sidebar,
     })
@@ -3877,8 +3878,8 @@ function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
     local vp = viewport()
-    w = math.clamp(math.floor(tonumber(w) or 680), 320, math.max(320, math.floor(vp.X - 24)))
-    h = math.clamp(math.floor(tonumber(h) or 460), 260, math.max(260, math.floor(vp.Y - 24)))
+    w = math.clamp(math.floor(tonumber(w) or 650), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 440), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3888,7 +3889,7 @@ end
 function Library:SetSidebarWidth(sw)
     local win = self.Window
     if not win then return end
-    sw = math.clamp(math.floor(tonumber(sw) or 144), 100, 320)
+    sw = math.clamp(math.floor(tonumber(sw) or 138), 100, 320)
     win._sidebar.Size = UDim2.new(0, sw, 1, 0)
     win._main.Size = UDim2.new(1, -sw, 1, 0)
     win._main.Position = UDim2.fromOffset(sw, 0)
@@ -3900,8 +3901,8 @@ function Library:ResetCustomization()
     self:SetTextScale(1)
     self:SetSpacingScale(1)
     self:SetPanelTransparency(0)
-    self:SetWindowSize(680, 460)
-    self:SetSidebarWidth(144)
+    self:SetWindowSize(650, 440)
+    self:SetSidebarWidth(138)
     self:applyBuilderOptions({
         Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
