@@ -1272,7 +1272,7 @@ local function makeGroup(col, title, iconName, tab)
     themed(card, "BackgroundColor3", "Card")
     panel(card)
     local cardCorner = corner(card, Radius.Card)
-    local cardStroke = stroke(card, "Border", 1, 0.14)
+    local cardStroke = stroke(card, "Border", 1, 0.12)
     -- Contextual draws the stroke inside the card so no edge gets clipped
     cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     vlist(card, 0)
@@ -1292,6 +1292,16 @@ local function makeGroup(col, title, iconName, tab)
         Parent = card,
     })
     table.insert(Library._edges.headers, header)
+    -- Soft raised header band gives each card panel real depth
+    local headerBg = new("Frame", {
+        Size = UDim2.new(1, -2, 1, -1),
+        Position = UDim2.fromOffset(1, 0),
+        BackgroundTransparency = 0.68,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+        Parent = header,
+    })
+    themed(headerBg, "BackgroundColor3", "CardHover")
 
     local textX = 14
     local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 40), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
@@ -1472,7 +1482,7 @@ function Group:AddToggle(idx, opts)
     local r = newRow(self, 26)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -60, 1, 0), nil, 13, Library.FontMedium)
+    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -60, 1, 0), nil, 13, Library.FontMedium)
 
     local track = new("Frame", {
         Size = UDim2.fromOffset(40, 21),
@@ -1562,7 +1572,7 @@ function Group:AddSlider(idx, opts)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local labelStr = tostring(opts.Text or tostring(idx))
-    textLabel(r, labelStr, "Text", UDim2.new(1, -76, 0, 21), nil, 13, Library.FontMedium)
+    textLabel(r, labelStr, "TextDim", UDim2.new(1, -76, 0, 21), nil, 13, Library.FontMedium)
 
     local chip = new("TextLabel", {
         Size = UDim2.fromOffset(64, 20),
@@ -1575,7 +1585,7 @@ function Group:AddSlider(idx, opts)
     themed(chip, "BackgroundColor3", "Field")
     themed(chip, "TextColor3", "Text")
     corner(chip, Radius.Tiny)
-    stroke(chip, "FieldBorder", 1, 0.4)
+    stroke(chip, "FieldBorder", 1, 0.32)
 
     local track = new("Frame", {
         Size = UDim2.new(1, 0, 0, 5),
@@ -1727,7 +1737,7 @@ function Group:AddDropdown(idx, opts)
     local r = newRow(self, 36)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(0.4, 0, 1, 0), nil, 13, Library.FontMedium)
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(0.4, 0, 1, 0), nil, 13, Library.FontMedium)
 
     local box = new("TextButton", {
         Size = UDim2.new(0.6, 0, 0, 36),
@@ -2201,7 +2211,7 @@ function Group:AddInput(idx, opts)
     local r = newRow(self, 54)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    local label = textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, 0, 0, 18), nil, 13, Library.FontMedium)
+    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 18), nil, 13, Library.FontMedium)
 
     local box = new("TextBox", {
         Size = UDim2.new(1, 0, 0, 30),
@@ -2220,7 +2230,7 @@ function Group:AddInput(idx, opts)
     themed(box, "PlaceholderColor3", "TextMuted")
     local ibc = corner(box, Radius.Control)
     pad(box, 10, 0, 10, 0)
-    local s = stroke(box, "FieldBorder", 1, 0.4)
+    local s = stroke(box, "FieldBorder", 1, 0.32)
     table.insert(Library._edges.controls, { role = "Input", corner = ibc, stroke = s })
 
     box.Focused:Connect(function()
@@ -2270,7 +2280,7 @@ function Group:AddColorPicker(idx, opts)
 
     local r = newRow(self, 26)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -38, 1, 0), nil, 13, Library.FontMedium)
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -38, 1, 0), nil, 13, Library.FontMedium)
 
     local swatch = new("TextButton", {
         Size = UDim2.fromOffset(24, 24),
@@ -2513,7 +2523,7 @@ function Group:AddKeyPicker(idx, opts)
     local r = newRow(self, 28)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "Text", UDim2.new(1, -80, 1, 0))
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -80, 1, 0))
 
     local btn = new("TextButton", {
         Size = UDim2.fromOffset(70, 24),
