@@ -2607,9 +2607,9 @@ function Library:CreateWindow(config)
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 270 or 610), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 350 or 425), vp.Y - 24)
-    local sideW = isMobile and 54 or 124
+    local width = math.min(config.Width or (isMobile and 265 or 600), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 345 or 415), vp.Y - 24)
+    local sideW = isMobile and 52 or 116
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2814,7 +2814,7 @@ function Library:CreateWindow(config)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -12, 1, -166),
+        Size = UDim2.new(1, -12, 1, -134),
         Position = UDim2.fromOffset(6, 30),
         BackgroundTransparency = 1,
         ZIndex = 2,
@@ -2828,8 +2828,8 @@ function Library:CreateWindow(config)
     local profile = new("Frame", {
         Name = "Profile",
         AnchorPoint = Vector2.new(0, 1),
-        Size = UDim2.new(1, -14, 0, 52),
-        Position = UDim2.new(0, 7, 1, -64),
+        Size = UDim2.new(1, -14, 0, 36),
+        Position = UDim2.new(0, 7, 1, -6),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         ZIndex = 6,
@@ -2844,8 +2844,8 @@ function Library:CreateWindow(config)
         avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150"
     end
     local avatar = new("ImageLabel", {
-        Size = UDim2.fromOffset(36, 36),
-        Position = UDim2.fromOffset(9, 8),
+        Size = UDim2.fromOffset(26, 26),
+        Position = UDim2.fromOffset(5, 5),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Image = avatarUrl,
@@ -2866,7 +2866,7 @@ function Library:CreateWindow(config)
         end)
     end
     local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
-        "Text", UDim2.new(1, -58, 0, 22), UDim2.fromOffset(52, 15), 13, Library.FontBold)
+        "Text", UDim2.new(1, -42, 0, 18), UDim2.fromOffset(36, 9), 12, Library.FontBold)
     profileName.TextColor3 = Theme.Text
     themed(profileName, "TextColor3", "Text")
     profileName.TextTransparency = 0
@@ -2875,7 +2875,7 @@ function Library:CreateWindow(config)
 
     local footRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
-        Position = UDim2.fromOffset(12, -56),
+        Position = UDim2.fromOffset(12, -78),
         BackgroundTransparency = 0.35,
         BorderSizePixel = 0,
         ZIndex = 2,
@@ -2885,7 +2885,7 @@ function Library:CreateWindow(config)
 
     local statusDot = new("Frame", {
         Size = UDim2.fromOffset(6, 6),
-        Position = UDim2.fromOffset(14, -34),
+        Position = UDim2.fromOffset(14, -64),
         BorderSizePixel = 0,
         ZIndex = 3,
         Parent = sidebar,
@@ -2894,19 +2894,19 @@ function Library:CreateWindow(config)
     themed(statusDot, "BackgroundColor3", "Success")
 
     local statusLbl = textLabel(sidebar, "ONLINE", "TextMuted",
-        UDim2.new(1, -40, 0, 12), UDim2.fromOffset(26, -37), 10, Library.FontBold)
+        UDim2.new(1, -40, 0, 12), UDim2.fromOffset(26, -67), 10, Library.FontBold)
     statusLbl.Visible = not isMobile
     Library._status = { dot = statusDot, label = statusLbl }
 
     if not isMobile then
         local keyHint = textLabel(sidebar, "RSHIFT  ·  TOGGLE", "TextMuted",
-            UDim2.new(1, -24, 0, 10), UDim2.fromOffset(14, -18), 9, Library.FontMedium)
+            UDim2.new(1, -24, 0, 10), UDim2.fromOffset(14, -98), 9, Library.FontMedium)
         keyHint.Text = (self.ToggleKeybind and self.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
         self._keyHint = keyHint
     end
 
     if isMobile then
-        statusDot.Position = UDim2.fromOffset(29, -30)
+        statusDot.Position = UDim2.fromOffset(29, -60)
     end
 
     -- ----------------------------------------------------------------
@@ -3513,8 +3513,8 @@ function Library:_refreshProfile()
         if w._profileAvatar then w._profileAvatar.Visible = show end
         if w._profileName then
             w._profileName.Text = name
-            w._profileName.Position = show and UDim2.fromOffset(52, 15) or UDim2.fromOffset(8, 15)
-            w._profileName.Size = show and UDim2.new(1, -58, 0, 22) or UDim2.new(1, -14, 0, 22)
+            w._profileName.Position = show and UDim2.fromOffset(36, 9) or UDim2.fromOffset(8, 9)
+            w._profileName.Size = show and UDim2.new(1, -42, 0, 18) or UDim2.new(1, -14, 0, 18)
             w._profileName.TextXAlignment = show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
         end
     end
@@ -3942,8 +3942,8 @@ function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
     local vp = viewport()
-    w = math.clamp(math.floor(tonumber(w) or 610), 320, math.max(320, math.floor(vp.X - 24)))
-    h = math.clamp(math.floor(tonumber(h) or 425), 260, math.max(260, math.floor(vp.Y - 24)))
+    w = math.clamp(math.floor(tonumber(w) or 600), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 415), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3953,7 +3953,7 @@ end
 function Library:SetSidebarWidth(sw)
     local win = self.Window
     if not win then return end
-    sw = math.clamp(math.floor(tonumber(sw) or 124), 90, 320)
+    sw = math.clamp(math.floor(tonumber(sw) or 116), 90, 320)
     win._sidebar.Size = UDim2.new(0, sw, 1, 0)
     win._main.Size = UDim2.new(1, -sw, 1, 0)
     win._main.Position = UDim2.fromOffset(sw, 0)
@@ -3965,8 +3965,8 @@ function Library:ResetCustomization()
     self:SetTextScale(1)
     self:SetSpacingScale(1)
     self:SetPanelTransparency(0)
-    self:SetWindowSize(610, 425)
-    self:SetSidebarWidth(124)
+    self:SetWindowSize(600, 415)
+    self:SetSidebarWidth(116)
     self:applyBuilderOptions({
         Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
