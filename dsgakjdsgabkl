@@ -3794,17 +3794,25 @@ function Library:SetWatermark(text)
         local g = screenGui("HollowoodzWatermark", 210)
         local bar = new("Frame", {
             Name = "WatermarkBar",
-            AnchorPoint = Vector2.new(0, 1),
-            Size = UDim2.fromOffset(430, 26),
-            Position = UDim2.new(0, 12, 1, -12),
-            BackgroundTransparency = 0.08,
+            AnchorPoint = Vector2.new(0.5, 0),
+            Size = UDim2.fromOffset(360, 26),
+            Position = UDim2.new(0.5, 0, 0, 56),
+            BackgroundTransparency = 0.06,
             BorderSizePixel = 0,
             Parent = g,
         })
         themed(bar, "BackgroundColor3", "Card")
         corner(bar, Radius.Control)
-        local ws = stroke(bar, "Border", 1, 0.22)
+        local ws = stroke(bar, "Border", 1, 0.28)
         ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        local topEdge = new("Frame", {
+            Size = UDim2.new(1, -2, 0, 1),
+            Position = UDim2.fromOffset(1, 0),
+            BackgroundTransparency = 0.88,
+            BorderSizePixel = 0,
+            Parent = bar,
+        })
+        themed(topEdge, "BackgroundColor3", "Highlight")
         pad(bar, 12, 0, 12, 0)
         new("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
@@ -3833,32 +3841,18 @@ function Library:SetWatermark(text)
 
         local titleLbl = stat(1, 110, "", "Text", 11, Library.FontBold)
         divider(2)
-        local fpsLbl = stat(3, 58, "60 fps", "Accent")
+        local fpsLbl = stat(3, 58, "60 fps", "AccentGlow", 10, Library.FontBold)
         divider(4)
         local pingLbl = stat(5, 52, "0 ms", "TextDim")
         divider(6)
         local timeLbl = stat(7, 70, "00:00:00", "TextDim")
-        divider(8)
-        local locLbl = stat(9, 90, "N/A", "TextMuted")
 
         wm = {
             Gui = g, Bar = bar, Title = titleLbl, Fps = fpsLbl, Ping = pingLbl,
-            Time = timeLbl, Location = locLbl, Region = "N/A",
-            Frames = 0, Elapsed = 0, FpsValue = 0, Start = os.clock(),
+            Time = timeLbl, Frames = 0, Elapsed = 0, FpsValue = 0, Start = os.clock(),
         }
         self._watermark = wm
         makeDraggable(bar, bar)
-
-        task.defer(function()
-            local ok, region = pcall(function()
-                return game:GetService("LocalizationService")
-                    :GetCountryRegionForPlayerAsync(LocalPlayer)
-            end)
-            if ok and typeof(region) == "string" and region ~= "" then
-                wm.Region = region
-                locLbl.Text = region
-            end
-        end)
 
         connect(RunService.RenderStepped, function(dt)
             if Library.Unloaded or not bar.Parent then return end
@@ -3878,7 +3872,6 @@ function Library:SetWatermark(text)
                 local secs = math.floor(os.clock() - wm.Start)
                 wm.Time.Text = string.format("%02d:%02d:%02d",
                     math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
-                locLbl.Text = wm.Region
             end
         end)
     end
@@ -3887,7 +3880,7 @@ function Library:SetWatermark(text)
     local titleW = math.max(80, #name * 7 + 18)
     wm.Title.Size = UDim2.fromOffset(titleW, 18)
     wm.Bar.Size = UDim2.fromOffset(
-        math.min(titleW + 394, math.max(200, viewport().X - 24)), 26)
+        math.min(titleW + 304, math.max(200, viewport().X - 24)), 26)
     self:_refreshWatermark()
 end
 
