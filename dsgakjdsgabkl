@@ -211,6 +211,23 @@ local function makePreset(bg, sidebar, card, cardHover, border, accent, field, f
         SliderTrack = slider or border,
         ToggleOff   = mix(border, white, 0.10),
     }
+    -- Every preset carries a complete text set matched to its surface
+    -- luminance, so switching from a light theme never leaves white-on-white
+    -- or dark-on-dark text.
+    local lum = 0.2126 * bg.R + 0.7152 * bg.G + 0.0722 * bg.B
+    if lum > 0.6 then
+        p.Text      = Color3.fromRGB(34, 42, 54)
+        p.TextDim   = Color3.fromRGB(72, 84, 100)
+        p.TextMuted = Color3.fromRGB(118, 130, 148)
+        p.Knob      = Color3.new(1, 1, 1)
+        p.KnobOff   = Color3.fromRGB(160, 172, 188)
+    else
+        p.Text      = Color3.fromRGB(242, 244, 249)
+        p.TextDim   = Color3.fromRGB(170, 174, 188)
+        p.TextMuted = Color3.fromRGB(108, 113, 128)
+        p.Knob      = Color3.fromRGB(250, 250, 253)
+        p.KnobOff   = Color3.fromRGB(190, 193, 202)
+    end
     if extra then
         for k, v in pairs(extra) do p[k] = v end
     end
