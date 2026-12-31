@@ -89,6 +89,8 @@ local Env = {
 --------------------------------------------------------------------
 local Library = {
     Version       = "13.0.0",
+    DisplayName   = LocalPlayer and LocalPlayer.Name or "Player",
+    ShowAvatar    = true,
     Brand         = { "Hollowoodz", "UI Studio" },
     Unloaded      = false,
     Open          = true,
@@ -1485,8 +1487,8 @@ function Group:AddToggle(idx, opts)
 
     -- Square checkbox on the left, matching classic compact dev menus
     local box = new("Frame", {
-        Size = UDim2.fromOffset(13, 13),
-        Position = UDim2.fromOffset(2, 4.5),
+        Size = UDim2.fromOffset(16, 16),
+        Position = UDim2.fromOffset(2, 3),
         BorderSizePixel = 0,
         Parent = r,
     })
@@ -1505,7 +1507,7 @@ function Group:AddToggle(idx, opts)
     Library._toggleGrads[tgrad] = { Obj = obj, Track = box }
 
     local label = textLabel(r, opts.Text or tostring(idx), "TextDim",
-        UDim2.new(1, -24, 1, 0), UDim2.fromOffset(20, 0), 12, Library.FontMedium)
+        UDim2.new(1, -28, 1, 0), UDim2.fromOffset(24, 0), 12, Library.FontMedium)
 
     local function paint(on)
         themedTween(box, "BackgroundColor3", on and "Accent" or "Field", Anim.Quick)
@@ -1519,8 +1521,8 @@ function Group:AddToggle(idx, opts)
     paint(obj.Value)
 
     local hit = new("TextButton", {
-        Size = UDim2.fromOffset(18, 18),
-        Position = UDim2.fromOffset(0, 2),
+        Size = UDim2.fromOffset(20, 20),
+        Position = UDim2.fromOffset(0, 1),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
@@ -2809,7 +2811,7 @@ function Library:CreateWindow(config)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -10, 1, -96),
+        Size = UDim2.new(1, -10, 1, -140),
         Position = UDim2.fromOffset(5, 30),
         BackgroundTransparency = 1,
         ZIndex = 2,
@@ -2818,6 +2820,40 @@ function Library:CreateWindow(config)
     pad(navList, 0, 2, 0, 0)
     local navLayout = vlist(navList, 2)
     self._navLayout = navLayout
+
+    -- Player profile block below the tabs
+    local profile = new("Frame", {
+        Name = "Profile",
+        Size = UDim2.new(1, -12, 0, 40),
+        Position = UDim2.fromOffset(6, -102),
+        BackgroundTransparency = 0.55,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+        Parent = sidebar,
+    })
+    themed(profile, "BackgroundColor3", "CardHover")
+    corner(profile, 2)
+    local profileStroke = stroke(profile, "Border", 1, 0.22)
+    profileStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    local avatarUrl = ""
+    if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
+        avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150"
+    end
+    local avatar = new("ImageLabel", {
+        Size = UDim2.fromOffset(26, 26),
+        Position = UDim2.fromOffset(7, 7),
+        BackgroundTransparency = 0,
+        BorderSizePixel = 0,
+        Image = avatarUrl,
+        ZIndex = 2,
+        Parent = profile,
+    })
+    corner(avatar, 2)
+    themed(avatar, "BackgroundColor3", "AccentSoft")
+    local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
+        "Text", UDim2.new(1, -44, 0, 18), UDim2.fromOffset(38, 11), 10, Library.FontMedium)
+    profileName.TextTruncate = Enum.TextTruncate.AtEnd
+    profileName.ZIndex = 2
 
     local footRule = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
@@ -3009,6 +3045,9 @@ function Library:CreateWindow(config)
     }
 
     window._backdrop = backdrop
+    window._profileAvatar = avatar
+    window._profileName = profileName
+    self:_refreshProfile()
     window._sidebar = sidebar
     window._main = main
     window._outer = outer
@@ -3446,6 +3485,21 @@ function Library:SetStatus(text, kind)
         key = "Risk"
     end
     themedTween(st.dot, "BackgroundColor3", key, Anim.Smooth)
+end
+
+-- Updates the sidebar profile name / avatar across all active windows
+function Library:_refreshProfile()
+    local show = self.ShowAvatar ~= false
+    local name = tostring(self.DisplayName or (LocalPlayer and LocalPlayer.Name) or "Player")
+    for _, w in ipairs(self._windows or {}) do
+        if w._profileAvatar then w._profileAvatar.Visible = show end
+        if w._profileName then
+            w._profileName.Text = name
+            w._profileName.Position = show and UDim2.fromOffset(38, 12) or UDim2.fromOffset(8, 12)
+            w._profileName.Size = show and UDim2.new(1, -44, 0, 18) or UDim2.new(1, -12, 0, 18)
+            w._profileName.TextXAlignment = show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+        end
+    end
 end
 
 --------------------------------------------------------------------
@@ -4224,6 +4278,15 @@ function Library:SetFlags(data)
                 if self._keyHint then
                     self._keyHint.Text = (self.ToggleKeybind and self.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
                 end
+            elseif k == "ProfileName" then
+                self.DisplayName = tostring(v)
+                if self.DisplayName == "" then
+                    self.DisplayName = LocalPlayer and LocalPlayer.Name or "Player"
+                end
+                self:_refreshProfile()
+            elseif k == "ShowAvatar" then
+                self.ShowAvatar = v and true or false
+                self:_refreshProfile()
             end
         end
     end
@@ -6051,6 +6114,29 @@ function Library:BuildSettingsSection(target)
     tab._settingsBuilt = true
 
     self:BuildConfigSection(tab)
+
+    -- Profile: sidebar display name and avatar visibility
+    local profileBox = tab:AddLeftGroupbox("Profile", "people")
+    profileBox:AddInput("ProfileName", {
+        Text = "Display name",
+        Default = self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
+        Placeholder = LocalPlayer and LocalPlayer.Name or "name",
+        Callback = function(v)
+            self.DisplayName = tostring(v)
+            if self.DisplayName == "" then
+                self.DisplayName = LocalPlayer and LocalPlayer.Name or "Player"
+            end
+            self:_refreshProfile()
+        end,
+    })
+    profileBox:AddToggle("ShowAvatar", {
+        Text = "Show avatar",
+        Default = self.ShowAvatar,
+        Callback = function(v)
+            self.ShowAvatar = v and true or false
+            self:_refreshProfile()
+        end,
+    })
 
     -- Themes: pre-made looks (including multicolor) + custom colour builder
     local themeBox = tab:AddRightGroupbox("Themes", "diamond")
