@@ -1306,7 +1306,7 @@ local function makeGroup(col, title, iconName, tab)
     themed(headerBg, "BackgroundColor3", "CardHover")
 
     local textX = 12
-    local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 36), 1, 0), UDim2.fromOffset(textX, 0), 12, Library.FontBold)
+    local titleLbl = textLabel(header, title, "Text", UDim2.new(1, -(textX + 36), 1, 0), UDim2.fromOffset(textX, 0), 13, Library.FontBold)
 
     local chevron = icon(header, "chevron", 8, "TextMuted")
     chevron.Position = UDim2.new(1, -20, 0.5, -4)
@@ -1415,7 +1415,7 @@ function Group:AddButton(opts)
         Size = UDim2.fromScale(1, 1),
         Text = tostring(opts.Text or opts.Name or "Button"),
         Font = Library.FontMedium,
-        TextSize = 12,
+        TextSize = 13,
         AutoButtonColor = false,
         BorderSizePixel = 0,
         ClipsDescendants = true,
@@ -1507,7 +1507,7 @@ function Group:AddToggle(idx, opts)
     Library._toggleGrads[tgrad] = { Obj = obj, Track = box }
 
     local label = textLabel(r, opts.Text or tostring(idx), "TextDim",
-        UDim2.new(1, -28, 1, 0), UDim2.fromOffset(24, 0), 12, Library.FontMedium)
+        UDim2.new(1, -28, 1, 0), UDim2.fromOffset(24, 0), 13, Library.FontMedium)
 
     local function paint(on)
         themedTween(box, "BackgroundColor3", on and "Accent" or "Field", Anim.Quick)
@@ -1561,7 +1561,7 @@ function Group:AddSlider(idx, opts)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
     local labelStr = tostring(opts.Text or tostring(idx))
-    textLabel(r, labelStr, "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
+    textLabel(r, labelStr, "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 13, Library.FontMedium)
 
     -- Inline bar with the live value printed inside it
     local bar = new("Frame", {
@@ -1601,10 +1601,10 @@ function Group:AddSlider(idx, opts)
     themed(marker, "BackgroundColor3", "AccentGlow")
 
     local valueLbl = textLabel(bar, "", "Text",
-        UDim2.new(0.6, 0, 1, 0), UDim2.fromOffset(8, 0), 11, Library.FontMedium)
+        UDim2.new(0.6, 0, 1, 0), UDim2.fromOffset(8, 0), 12, Library.FontMedium)
     valueLbl.ZIndex = 3
     local maxLbl = textLabel(bar, Util.format(maxV, rounding, suffix), "TextMuted",
-        UDim2.fromOffset(62, 10), UDim2.new(1, -68, 0, 3), 10, Library.FontMedium)
+        UDim2.fromOffset(62, 10), UDim2.new(1, -68, 0, 3), 11, Library.FontMedium)
     maxLbl.TextXAlignment = Enum.TextXAlignment.Right
     maxLbl.ZIndex = 3
 
@@ -1717,7 +1717,7 @@ function Group:AddDropdown(idx, opts)
     local r = newRow(self, 42)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 13, Library.FontMedium)
 
     local box = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 24),
@@ -1738,7 +1738,7 @@ function Group:AddDropdown(idx, opts)
         Size = UDim2.new(1, -30, 1, 0),
         Position = UDim2.fromOffset(8, 0),
         Font = Library.FontMedium,
-        TextSize = 13,
+        TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = box,
@@ -2191,7 +2191,7 @@ function Group:AddInput(idx, opts)
     local r = newRow(self, 42)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), nil, 12, Library.FontMedium)
+    local label = textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, 0, 0, 14), nil, 13, Library.FontMedium)
 
     local box = new("TextBox", {
         Size = UDim2.new(1, 0, 0, 24),
@@ -2201,7 +2201,7 @@ function Group:AddInput(idx, opts)
         PlaceholderText = opts.Placeholder or "",
         ClearTextOnFocus = false,
         Font = Library.Font,
-        TextSize = 13,
+        TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
         Parent = r,
     })
@@ -2260,7 +2260,7 @@ function Group:AddColorPicker(idx, opts)
 
     local r = newRow(self, 24)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -34, 1, 0), nil, 12, Library.FontMedium)
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -34, 1, 0), nil, 13, Library.FontMedium)
 
     local swatch = new("TextButton", {
         Size = UDim2.fromOffset(20, 20),
@@ -2503,14 +2503,14 @@ function Group:AddKeyPicker(idx, opts)
     local r = newRow(self, 28)
     rowHover(r)
     attachTooltip(r, opts.Tooltip)
-    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -80, 1, 0), nil, 12, Library.FontMedium)
+    textLabel(r, opts.Text or tostring(idx), "TextDim", UDim2.new(1, -80, 1, 0), nil, 13, Library.FontMedium)
 
     local btn = new("TextButton", {
         Size = UDim2.fromOffset(70, 24),
         Position = UDim2.new(1, -70, 0.5, -12),
         Text = tostring(default),
         Font = Library.FontMedium,
-        TextSize = 11,
+        TextSize = 12,
         AutoButtonColor = false,
         BorderSizePixel = 0,
         Parent = r,
@@ -2712,7 +2712,7 @@ function Library:CreateWindow(config)
         self.Brand = words
 
         local brandFont = Enum.Font.Code or Library.FontBold
-        local baseSize = isMobile and 9 or 11
+        local baseSize = isMobile and 10 or 12
         local railW = isMobile and 52 or sideW
         local avail = railW - (isMobile and 8 or 10)
         local longest = 0
@@ -2807,11 +2807,11 @@ function Library:CreateWindow(config)
     self._brandRefresh = buildBrandTypewriter
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
-        UDim2.new(1, -16, 0, 10), UDim2.fromOffset(8, 14), 8, Library.FontBold)
+        UDim2.new(1, -16, 0, 10), UDim2.fromOffset(8, 14), 9, Library.FontBold)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -10, 1, -140),
+        Size = UDim2.new(1, -10, 1, -154),
         Position = UDim2.fromOffset(5, 30),
         BackgroundTransparency = 1,
         ZIndex = 2,
@@ -2824,24 +2824,29 @@ function Library:CreateWindow(config)
     -- Player profile block below the tabs
     local profile = new("Frame", {
         Name = "Profile",
-        Size = UDim2.new(1, -12, 0, 40),
-        Position = UDim2.fromOffset(6, -102),
-        BackgroundTransparency = 0.55,
+        Size = UDim2.new(1, -12, 0, 48),
+        Position = UDim2.fromOffset(6, -114),
+        BackgroundTransparency = 0.25,
         BorderSizePixel = 0,
         ZIndex = 3,
         Parent = sidebar,
     })
-    themed(profile, "BackgroundColor3", "CardHover")
+    themed(profile, "BackgroundColor3", "Card")
     corner(profile, 2)
-    local profileStroke = stroke(profile, "Border", 1, 0.22)
+    local profileStroke = stroke(profile, "Border", 1, 0.14)
     profileStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     local avatarUrl = ""
     if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
         avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150"
+        pcall(function()
+            local url = Players:GetUserThumbnailAsync(
+                LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+            if typeof(url) == "string" and url ~= "" then avatarUrl = url end
+        end)
     end
     local avatar = new("ImageLabel", {
-        Size = UDim2.fromOffset(26, 26),
-        Position = UDim2.fromOffset(7, 7),
+        Size = UDim2.fromOffset(32, 32),
+        Position = UDim2.fromOffset(8, 8),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Image = avatarUrl,
@@ -2851,7 +2856,7 @@ function Library:CreateWindow(config)
     corner(avatar, 2)
     themed(avatar, "BackgroundColor3", "AccentSoft")
     local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
-        "Text", UDim2.new(1, -44, 0, 18), UDim2.fromOffset(38, 11), 10, Library.FontMedium)
+        "Text", UDim2.new(1, -50, 0, 20), UDim2.fromOffset(46, 14), 12, Library.FontBold)
     profileName.TextTruncate = Enum.TextTruncate.AtEnd
     profileName.ZIndex = 2
 
@@ -2876,13 +2881,13 @@ function Library:CreateWindow(config)
     themed(statusDot, "BackgroundColor3", "Success")
 
     local statusLbl = textLabel(sidebar, "ONLINE", "TextMuted",
-        UDim2.new(1, -40, 0, 12), UDim2.fromOffset(26, -37), 9, Library.FontBold)
+        UDim2.new(1, -40, 0, 12), UDim2.fromOffset(26, -37), 10, Library.FontBold)
     statusLbl.Visible = not isMobile
     Library._status = { dot = statusDot, label = statusLbl }
 
     if not isMobile then
         local keyHint = textLabel(sidebar, "RSHIFT  ·  TOGGLE", "TextMuted",
-            UDim2.new(1, -24, 0, 10), UDim2.fromOffset(14, -18), 8, Library.FontMedium)
+            UDim2.new(1, -24, 0, 10), UDim2.fromOffset(14, -18), 9, Library.FontMedium)
         keyHint.Text = (self.ToggleKeybind and self.ToggleKeybind.Name or "NONE") .. "  ·  TOGGLE"
         self._keyHint = keyHint
     end
@@ -2912,10 +2917,10 @@ function Library:CreateWindow(config)
     })
 
     local pageTitle = textLabel(topBar, config.Title or "Hollowoodz", "Text",
-        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(14, 7), 15, Library.FontBold)
+        UDim2.new(1, -120, 0, 22), UDim2.fromOffset(14, 6), 16, Library.FontBold)
     pageTitle.ZIndex = 6
     local pageSub = textLabel(topBar, "HOLLOWOODZ  /  CONTROL", "TextMuted",
-        UDim2.fromOffset(220, 12), UDim2.new(1, -230, 0, 12), 9, Library.FontMedium)
+        UDim2.fromOffset(220, 12), UDim2.new(1, -230, 0, 11), 10, Library.FontMedium)
     pageSub.TextXAlignment = Enum.TextXAlignment.Right
     pageSub.ZIndex = 6
 
@@ -3206,7 +3211,7 @@ function Library:CreateWindow(config)
         local tabText = textLabel(btn, name, "TextMuted",
             isMobile and UDim2.new(1, -6, 1, 0) or UDim2.new(1, -20, 1, 0),
             isMobile and UDim2.fromOffset(3, 0) or UDim2.fromOffset(10, 0),
-            isMobile and 10 or 13, Library.FontMedium)
+            isMobile and 11 or 14, Library.FontMedium)
         if isMobile then
             tabText.TextXAlignment = Enum.TextXAlignment.Center
             tabText.TextTruncate = Enum.TextTruncate.AtEnd
@@ -3495,8 +3500,8 @@ function Library:_refreshProfile()
         if w._profileAvatar then w._profileAvatar.Visible = show end
         if w._profileName then
             w._profileName.Text = name
-            w._profileName.Position = show and UDim2.fromOffset(38, 12) or UDim2.fromOffset(8, 12)
-            w._profileName.Size = show and UDim2.new(1, -44, 0, 18) or UDim2.new(1, -12, 0, 18)
+            w._profileName.Position = show and UDim2.fromOffset(46, 14) or UDim2.fromOffset(8, 14)
+            w._profileName.Size = show and UDim2.new(1, -50, 0, 20) or UDim2.new(1, -12, 0, 20)
             w._profileName.TextXAlignment = show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
         end
     end
@@ -3550,15 +3555,15 @@ refreshKeyList = function()
         rowHover(rowFrame)
         pad(rowFrame, 10, 0, 10, 0)
         local nameL = textLabel(rowFrame, tostring(entry.name), entry.textKey or "TextDim",
-            UDim2.new(1, -110, 1, 0), UDim2.fromOffset(0, 0), 12, Library.FontMedium)
+            UDim2.new(1, -110, 1, 0), UDim2.fromOffset(0, 0), 13, Library.FontMedium)
         nameL.ZIndex = 2
         if entry.tip then attachTooltip(nameL, entry.tip) end
         local keyL = textLabel(rowFrame, string.format("[%s]", tostring(entry.key)), "AccentGlow",
-            UDim2.new(0, 76, 1, 0), UDim2.new(1, -108, 0, 0), 11, Library.FontBold)
+            UDim2.new(0, 76, 1, 0), UDim2.new(1, -108, 0, 0), 12, Library.FontBold)
         keyL.TextXAlignment = Enum.TextXAlignment.Right
         keyL.ZIndex = 2
         local stateL = textLabel(rowFrame, entry.state or "OFF", entry.stateKey or "TextMuted",
-            UDim2.new(0, 30, 1, 0), UDim2.new(1, -34, 0, 0), 9, Library.FontBold)
+            UDim2.new(0, 30, 1, 0), UDim2.new(1, -34, 0, 0), 10, Library.FontBold)
         stateL.TextXAlignment = Enum.TextXAlignment.Right
         stateL.ZIndex = 2
         if not isLast then
@@ -3612,7 +3617,7 @@ function Library:ShowKeybindList(enabled)
         themed(header, "BackgroundColor3", "Card")
         pad(header, 12, 0, 12, 0)
         textLabel(header, "KEYBIND LIST", "Text",
-            UDim2.new(1, -24, 1, 0), UDim2.new(), 10, Library.FontBold)
+            UDim2.new(1, -24, 1, 0), UDim2.new(), 11, Library.FontBold)
         local hrule = new("Frame", {
             Size = UDim2.new(1, -16, 0, 1),
             Position = UDim2.fromOffset(8, 27),
