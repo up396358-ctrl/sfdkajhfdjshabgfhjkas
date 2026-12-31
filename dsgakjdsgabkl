@@ -95,6 +95,7 @@ local Library = {
     ShowWatermark = true,
     ShowReactor   = true,
     SpotifyToken  = nil,
+    SpotifyDc     = nil,
     SpotifyBridge = nil,
     Brand         = { "Hollowoodz", "UI Studio" },
     Unloaded      = false,
@@ -6719,23 +6720,28 @@ end
 local function reactorTokenPath()
     return tostring(Library.ConfigFolder or "HollowoodzConfigs") .. "/spotify_session.txt"
 end
-local function reactorLoadSpotifyToken()
-    if type(isfile) ~= "function" or type(readfile) ~= "function" then return nil end
+-- Saved locally on the user's device ONLY. Never in the Lua source / git repo.
+-- Format: "bearer|<token>" or "dc|<sp_dc cookie>"
+local function reactorLoadSpotifyCreds()
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then return nil, nil end
     local ok, exists = pcall(isfile, reactorTokenPath())
-    if not ok or not exists then return nil end
-    local ok2, tok = pcall(readfile, reactorTokenPath())
-    if ok2 and type(tok) == "string" then
-        tok = string.gsub(tok, "^%s*(.-)%s*$", "%1")
-        if tok ~= "" then return tok end
-    end
-    return nil
+    if not ok or not exists then return nil, nil end
+    local ok2, raw = pcall(readfile, reactorTokenPath())
+    if not ok2 or type(raw) ~= "string" then return nil, nil end
+    local mode, val = string.match(raw, "^(bearer|dc)|(.+)$")
+    if not mode or not val then return nil, nil end
+    val = string.gsub(val, "^%s*(.-)%s*$", "%1")
+    if val == "" then return nil, nil end
+    if mode == "dc" then return nil, val end
+    return val, nil
 end
-local function reactorSaveSpotifyToken(token)
+local function reactorSaveSpotifyCreds(bearer, dc)
     if type(writefile) ~= "function" then return false end
     if type(makefolder) == "function" then
         pcall(makefolder, tostring(Library.ConfigFolder or "HollowoodzConfigs"))
     end
-    return pcall(writefile, reactorTokenPath(), token or "")
+    local payload = dc and ("dc|" .. dc) or (bearer and ("bearer|" .. bearer) or "")
+    return pcall(writefile, reactorTokenPath(), payload)
 end
 local function reactorDeleteSpotifyToken()
     if type(isfile) ~= "function" or type(delfile) ~= "function" then return end
@@ -7443,8 +7449,9 @@ function Library:BuildReactorWidgets()
     local po = 0
     local function pOrder() po = po + 1 return po end
 
-    local savedToken = reactorLoadSpotifyToken()
-    if savedToken then self.SpotifyToken = savedToken end
+    local savedBearer, savedDc = reactorLoadSpotifyCreds()
+    if savedBearer and not self.SpotifyToken then self.SpotifyToken = savedBearer end
+    if savedDc and not self.SpotifyDc then self.SpotifyDc = savedDc end
     local bridge = self.SpotifyBridge or reactorFindSpotifyBridge()
     if type(bridge) ~= "table" then bridge = nil else self.SpotifyBridge = bridge end
     self._setSpotifyBridge = function(b) bridge = type(b) == "table" and b or nil end
@@ -7494,14 +7501,47 @@ function Library:BuildReactorWidgets()
 
     -- Official Spotify Web API (needs a user Bearer token with
     -- user-read-playback-state + user-modify-playback-state and an active device)
+    local function spotifyAccessToken()
+        if self.SpotifyToken then return self.SpotifyToken end
+        if not self.SpotifyDc then return nil end
+        local ok, body = reactorHttp("GET",
+            "https://open.spotify.com/get_access_token?reason=transport&productType=web_player",
+            { ["Cookie"] = "sp_dc=" .. self.SpotifyDc })
+        if ok and body then
+            local p, d = pcall(function()
+                return reactorService("HttpService"):JSONDecode(body)
+            end)
+            if p and type(d) == "table" and type(d.accessToken) == "string"
+                and d.accessToken ~= "" then
+                self.SpotifyToken = d.accessToken -- session memory only
+                return self.SpotifyToken
+            end
+        end
+        return nil
+    end
+
     local function spotifyCall(method, path, payload, cb)
-        local token = self.SpotifyToken
-        if not token then return false end
+        if not self.SpotifyToken and not self.SpotifyDc then return false end
         reactorAsync(function()
+            local token = spotifyAccessToken()
+            if not token then
+                self:Notify("Spotify connect failed (check sp_dc / HTTP)", 3, "error")
+                return
+            end
             local ok, body, status = reactorHttp(method,
                 "https://api.spotify.com/v1" .. path,
                 { ["Authorization"] = "Bearer " .. token,
                   ["Content-Type"] = "application/json" }, payload)
+            if not ok and self.SpotifyDc and tostring(status):find("401") then
+                self.SpotifyToken = nil
+                token = spotifyAccessToken()
+                if token then
+                    ok, body, status = reactorHttp(method,
+                        "https://api.spotify.com/v1" .. path,
+                        { ["Authorization"] = "Bearer " .. token,
+                          ["Content-Type"] = "application/json" }, payload)
+                end
+            end
             if not ok then
                 if status then self:Notify("Spotify: " .. tostring(status), 3, "error") end
                 return
@@ -7512,7 +7552,7 @@ function Library:BuildReactorWidgets()
     end
 
     syncSpotifyPlayer = function()
-        if not self.SpotifyToken then return end
+        if not self.SpotifyToken and not self.SpotifyDc then return end
         spotifyCall("GET", "/me/player", nil, function(body)
             local ok, d = pcall(function()
                 return reactorService("HttpService"):JSONDecode(body)
@@ -7541,7 +7581,7 @@ function Library:BuildReactorWidgets()
         pcall(function()
             task.defer(function()
                 if not self.Unloaded then
-                    self:Notify("Connect Spotify: paste your session token in the Spotify widget (saved locally)", 6, "info")
+                    self:Notify("Connect Spotify: paste your token or sp_dc in the Spotify widget (saved on this device only)", 6, "info")
                 end
             end)
         end)
@@ -7623,12 +7663,13 @@ function Library:BuildReactorWidgets()
         bridge and "Spotify connected" or (self.SpotifyToken and "Spotify connected" or "Preview + Spotify"),
         "Accent", UDim2.new(1, -98, 0, 12), UDim2.fromOffset(56, 40), 8, Library.FontMedium)
     local function refreshLyricsHint()
-        lyricsLbl.Text = (self.SpotifyToken or bridge)
+        lyricsLbl.Text = (self.SpotifyToken or self.SpotifyDc or bridge)
             and "Connected to Spotify. Search a song or press Open to play in your app."
-            or "Connect once with a session token — saved only on this device, never in the script."
+            or "Connect once with your token or sp_dc — saved only on this device, never in the script."
     end
     self._refreshSpotifyMode = function()
-        spMode.Text = (bridge or self.SpotifyToken) and "Spotify connected" or "Preview + Spotify"
+        spMode.Text = (bridge or self.SpotifyToken or self.SpotifyDc)
+            and "Spotify connected" or "Preview + Spotify"
         if lyricsLbl then refreshLyricsHint() end
     end
 
@@ -7672,7 +7713,7 @@ function Library:BuildReactorWidgets()
     spDur.TextXAlignment = Enum.TextXAlignment.Right
 
     nextTrack = function()
-        if self.SpotifyToken then
+        if self.SpotifyToken or self.SpotifyDc then
             spotifyCall("POST", "/me/player/next", nil, syncSpotifyPlayer)
             return
         end
@@ -7689,7 +7730,7 @@ function Library:BuildReactorWidgets()
         renderQueue()
     end
     local function prevTrack()
-        if self.SpotifyToken then
+        if self.SpotifyToken or self.SpotifyDc then
             spotifyCall("POST", "/me/player/previous", nil, syncSpotifyPlayer)
             return
         end
@@ -7708,7 +7749,7 @@ function Library:BuildReactorWidgets()
     local _, ctrlButtons = reactorMiniStrip(sbb, pOrder(), {
         { Text = "Prev", Func = prevTrack },
         { Text = "Play", Func = function()
-            if self.SpotifyToken then
+            if self.SpotifyToken or self.SpotifyDc then
                 if sp.Playing then
                     spotifyCall("PUT", "/me/player/pause", nil, syncSpotifyPlayer)
                 else
@@ -7781,7 +7822,7 @@ function Library:BuildReactorWidgets()
         sp.Volume = math.clamp((input.Position.X - volBg.AbsolutePosition.X) / aw, 0, 1)
         volFill.Size = UDim2.new(sp.Volume, 0, 0, 3)
         if sound then pcall(function() sound.Volume = sp.Volume end) end
-        if self.SpotifyToken then
+        if self.SpotifyToken or self.SpotifyDc then
             spotifyCall("PUT", "/me/player/volume?volume_percent="
                 .. tostring(math.floor(sp.Volume * 100)))
         end
@@ -7791,7 +7832,7 @@ function Library:BuildReactorWidgets()
         if not isPointer(input) then return end
         local aw = math.max(1, progBg.AbsoluteSize.X)
         sp.Progress = math.clamp((input.Position.X - progBg.AbsolutePosition.X) / aw, 0, 1) * sp.Duration
-        if self.SpotifyToken then
+        if self.SpotifyToken or self.SpotifyDc then
             spotifyCall("PUT", "/me/player/seek?position_ms="
                 .. tostring(math.floor(sp.Progress * 1000)))
         end
@@ -7855,12 +7896,31 @@ function Library:BuildReactorWidgets()
         pad(tb, 6, 0, 5, 0)
         return tb
     end
-    local tokenInput = searchField("Spotify session token (saved locally)", 18, 0)
-    tokenInput.Size = UDim2.new(1, -78, 0, 18)
+    local dcMode = self.SpotifyDc ~= nil
+    local tokenInput = searchField("Token or sp_dc (saved locally)", 18, 0)
+    tokenInput.Size = UDim2.new(1, -116, 0, 18)
     tokenInput.Text = ""
-    if self.SpotifyToken then tokenInput.PlaceholderText = "Connected · saved locally" end
+    if self.SpotifyToken or self.SpotifyDc then tokenInput.PlaceholderText = "Connected · saved locally" end
+    local dcBtn = new("TextButton", {
+        Size = UDim2.fromOffset(30, 18),
+        Position = UDim2.new(1, -70, 0, 0),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Text = "DC",
+        Font = Library.FontBold,
+        TextSize = 8,
+        AutoButtonColor = false,
+        Parent = searchPane,
+    })
+    themed(dcBtn, "BackgroundColor3", "CardHover")
+    themed(dcBtn, "TextColor3", dcMode and "Accent" or "TextDim")
+    corner(dcBtn, Radius.Tiny)
+    dcBtn.MouseButton1Click:Connect(function()
+        dcMode = not dcMode
+        themedTween(dcBtn, "TextColor3", dcMode and "Accent" or "TextDim", Anim.Quick)
+    end)
     local clearTokenBtn = new("TextButton", {
-        Size = UDim2.fromOffset(34, 18),
+        Size = UDim2.fromOffset(32, 18),
         Position = UDim2.new(1, -36, 0, 0),
         BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
@@ -7875,7 +7935,7 @@ function Library:BuildReactorWidgets()
     corner(clearTokenBtn, Radius.Tiny)
     clearTokenBtn.MouseButton1Click:Connect(function()
         tokenInput.Text = ""
-        tokenInput.PlaceholderText = "Spotify session token (saved locally)"
+        tokenInput.PlaceholderText = "Token or sp_dc (saved locally)"
         self:SetSpotifyToken(nil)
         self:Notify("Spotify connection removed from this device", 2, "info")
     end)
@@ -7909,7 +7969,7 @@ function Library:BuildReactorWidgets()
             or ("https://open.spotify.com/search/"
                 .. reactorUrlEncode(t.Title .. " " .. (t.Artist or "")))
         pcall(function() art.Image = t.Image or "" end)
-        if t.Uri and self.SpotifyToken then
+        if t.Uri and (self.SpotifyToken or self.SpotifyDc) then
             sp.Uri = t.Uri
             sp.Playing = true
             spotifyCall("PUT", "/me/player/play", { uris = { t.Uri } }, syncSpotifyPlayer)
@@ -8009,13 +8069,14 @@ function Library:BuildReactorWidgets()
             end)
             return
         end
-        local token = string.gsub(tostring(tokenInput.Text or ""), "^%s*(.-)%s*$", "%1")
-        if token ~= "" then self:SetSpotifyToken(token) end
-        token = self.SpotifyToken
-            or (type(getgenv) == "function" and (function()
-                local ok, g = pcall(getgenv)
-                return ok and type(g) == "table" and g.SpotifyToken or nil
-            end)())
+        local entered = string.gsub(tostring(tokenInput.Text or ""), "^%s*(.-)%s*$", "%1")
+        if entered ~= "" then self:SetSpotifyToken(entered, true, dcMode) end
+        if not self.SpotifyToken and not self.SpotifyDc and type(getgenv) == "function" then
+            local ok, g = pcall(getgenv)
+            if ok and type(g) == "table" and g.SpotifyToken then
+                self.SpotifyToken = g.SpotifyToken
+            end
+        end
 
         -- Executor-provided Spotify bridge: search through the user's own app
         if bridge and type(bridge.Search) == "function" then
@@ -8049,12 +8110,17 @@ function Library:BuildReactorWidgets()
             return
         end
 
-        if token then
+        if self.SpotifyToken or self.SpotifyDc then
             reactorAsync(function()
+                local access = spotifyAccessToken()
+                if not access then
+                    self:Notify("Spotify connect failed (check sp_dc / HTTP)", 3, "error")
+                    return
+                end
                 local url = "https://api.spotify.com/v1/search?q="
                     .. reactorUrlEncode(raw) .. "&type=track&limit=20"
                 local body = reactorHttpGet(url, {
-                    ["Authorization"] = "Bearer " .. token,
+                    ["Authorization"] = "Bearer " .. access,
                 })
                 if not body then
                     self:Notify("Spotify search failed (check token / HTTP)", 3, "error")
@@ -8222,7 +8288,7 @@ function Library:BuildReactorWidgets()
     local tickAccum, pollAccum = 0, 0
     connect(RunService.RenderStepped, function(dt)
         if Library.Unloaded or not spCard.Parent then return end
-        if self.SpotifyToken then
+        if self.SpotifyToken or self.SpotifyDc then
             pollAccum = pollAccum + dt
             if pollAccum >= 2 then
                 pollAccum = 0
@@ -8402,19 +8468,38 @@ function Library:BuildReactorWidgets()
 end
 
 -- Sets the Spotify Web API Bearer token used by the reactor music search.
-function Library:SetSpotifyToken(token, persist)
-    token = (type(token) == "string" and token ~= "")
-        and string.gsub(token, "^%s*(.-)%s*$", "%1") or nil
-    self.SpotifyToken = token
-    if token then
-        if persist ~= false then reactorSaveSpotifyToken(token) end
+-- Accepts either an OAuth Bearer token or an sp_dc cookie.
+-- Stored locally on the user's device only; never embedded in this script.
+function Library:SetSpotifyToken(input, persist, forceDc)
+    local val = (type(input) == "string" and input ~= "")
+        and string.gsub(input, "^%s*(.-)%s*$", "%1") or nil
+    if val then
+        local dc = forceDc == true
+            or string.sub(string.lower(val), 1, 6) == "sp_dc="
+        if dc then
+            val = string.gsub(val, "^[sS][pP]_[dD][cC]=?", "")
+            self.SpotifyDc = val ~= "" and val or nil
+            self.SpotifyToken = nil -- refreshed from sp_dc on demand
+        else
+            self.SpotifyToken = val
+            self.SpotifyDc = nil
+        end
+        if persist ~= false then
+            reactorSaveSpotifyCreds(self.SpotifyToken, self.SpotifyDc)
+        end
         if self._refreshSpotifyMode then self._refreshSpotifyMode() end
         if self._syncSpotifyPlayer then self:_syncSpotifyPlayer() end
     else
+        self.SpotifyToken = nil
+        self.SpotifyDc = nil
         reactorDeleteSpotifyToken()
         if self._refreshSpotifyMode then self._refreshSpotifyMode() end
     end
-    return token ~= nil
+    return (self.SpotifyToken ~= nil or self.SpotifyDc ~= nil)
+end
+
+function Library:SetSpotifyDc(sp_dc, persist)
+    return self:SetSpotifyToken(sp_dc, persist, true)
 end
 
 -- Registers an optional executor Spotify bridge with Play/Pause/Next/Previous/
@@ -8512,6 +8597,7 @@ function Library:Unload()
     self._reactorWidgets = nil
     -- Clear session-only credentials on unload
     self.SpotifyToken = nil
+    self.SpotifyDc = nil
     self.SpotifyBridge = nil
 
     table.clear(self.Keybinds)
