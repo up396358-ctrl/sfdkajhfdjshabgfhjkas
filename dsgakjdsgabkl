@@ -1329,7 +1329,7 @@ local function makeGroup(col, title, iconName, tab)
         ClipsDescendants = false,
         Parent = card,
     })
-    pad(body, 10, 9, 10, 0)
+    pad(body, 12, 9, 12, 0)
     vlist(body, 7)
     -- Explicit trailing spacer: Roblox's AutomaticSize often ignores bottom
     -- UIPadding, so a real child guarantees space above the outlined border.
@@ -2607,9 +2607,9 @@ function Library:CreateWindow(config)
 
     local isMobile = self.IsMobile
     local vp = viewport()
-    local width = math.min(config.Width or (isMobile and 260 or 590), vp.X - 24)
-    local height = math.min(config.Height or (isMobile and 340 or 410), vp.Y - 24)
-    local sideW = isMobile and 52 or 112
+    local width = math.min(config.Width or (isMobile and 270 or 610), vp.X - 24)
+    local height = math.min(config.Height or (isMobile and 350 or 425), vp.Y - 24)
+    local sideW = isMobile and 54 or 124
 
     if config.ToggleKey then
         self.ToggleKeybind = config.ToggleKey
@@ -2810,12 +2810,12 @@ function Library:CreateWindow(config)
     self._brandRefresh = buildBrandTypewriter
 
     local navCaption = textLabel(sidebar, "PAGES", "TextMuted",
-        UDim2.new(1, -16, 0, 10), UDim2.fromOffset(8, 14), 9, Library.FontBold)
+        UDim2.new(1, -20, 0, 10), UDim2.fromOffset(10, 14), 9, Library.FontBold)
     navCaption.Visible = not isMobile
 
     local navList = new("Frame", {
-        Size = UDim2.new(1, -10, 1, -166),
-        Position = UDim2.fromOffset(5, 30),
+        Size = UDim2.new(1, -12, 1, -166),
+        Position = UDim2.fromOffset(6, 30),
         BackgroundTransparency = 1,
         ZIndex = 2,
         Parent = sidebar,
@@ -2828,8 +2828,8 @@ function Library:CreateWindow(config)
     local profile = new("Frame", {
         Name = "Profile",
         AnchorPoint = Vector2.new(0, 1),
-        Size = UDim2.new(1, -12, 0, 52),
-        Position = UDim2.new(0, 6, 1, -62),
+        Size = UDim2.new(1, -14, 0, 52),
+        Position = UDim2.new(0, 7, 1, -64),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         ZIndex = 6,
@@ -2845,7 +2845,7 @@ function Library:CreateWindow(config)
     end
     local avatar = new("ImageLabel", {
         Size = UDim2.fromOffset(36, 36),
-        Position = UDim2.fromOffset(8, 8),
+        Position = UDim2.fromOffset(9, 8),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Image = avatarUrl,
@@ -2866,7 +2866,7 @@ function Library:CreateWindow(config)
         end)
     end
     local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
-        "Text", UDim2.new(1, -54, 0, 22), UDim2.fromOffset(50, 15), 13, Library.FontBold)
+        "Text", UDim2.new(1, -58, 0, 22), UDim2.fromOffset(52, 15), 13, Library.FontBold)
     profileName.TextColor3 = Theme.Text
     themed(profileName, "TextColor3", "Text")
     profileName.TextTransparency = 0
@@ -3513,8 +3513,8 @@ function Library:_refreshProfile()
         if w._profileAvatar then w._profileAvatar.Visible = show end
         if w._profileName then
             w._profileName.Text = name
-            w._profileName.Position = show and UDim2.fromOffset(50, 15) or UDim2.fromOffset(8, 15)
-            w._profileName.Size = show and UDim2.new(1, -54, 0, 22) or UDim2.new(1, -12, 0, 22)
+            w._profileName.Position = show and UDim2.fromOffset(52, 15) or UDim2.fromOffset(8, 15)
+            w._profileName.Size = show and UDim2.new(1, -58, 0, 22) or UDim2.new(1, -14, 0, 22)
             w._profileName.TextXAlignment = show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
         end
     end
@@ -3942,8 +3942,8 @@ function Library:SetWindowSize(w, h)
     local win = self.Window
     if not win then return end
     local vp = viewport()
-    w = math.clamp(math.floor(tonumber(w) or 590), 320, math.max(320, math.floor(vp.X - 24)))
-    h = math.clamp(math.floor(tonumber(h) or 410), 260, math.max(260, math.floor(vp.Y - 24)))
+    w = math.clamp(math.floor(tonumber(w) or 610), 320, math.max(320, math.floor(vp.X - 24)))
+    h = math.clamp(math.floor(tonumber(h) or 425), 260, math.max(260, math.floor(vp.Y - 24)))
     self._winW, self._winH = w, h
     local outer = win._outer
     outer.Size = UDim2.fromOffset(w, h)
@@ -3953,7 +3953,7 @@ end
 function Library:SetSidebarWidth(sw)
     local win = self.Window
     if not win then return end
-    sw = math.clamp(math.floor(tonumber(sw) or 112), 90, 320)
+    sw = math.clamp(math.floor(tonumber(sw) or 124), 90, 320)
     win._sidebar.Size = UDim2.new(0, sw, 1, 0)
     win._main.Size = UDim2.new(1, -sw, 1, 0)
     win._main.Position = UDim2.fromOffset(sw, 0)
@@ -3965,8 +3965,8 @@ function Library:ResetCustomization()
     self:SetTextScale(1)
     self:SetSpacingScale(1)
     self:SetPanelTransparency(0)
-    self:SetWindowSize(590, 410)
-    self:SetSidebarWidth(112)
+    self:SetWindowSize(610, 425)
+    self:SetSidebarWidth(124)
     self:applyBuilderOptions({
         Layout = "Sidebar", HeaderStyle = "Standard", HeaderAlign = "Left",
         ShowBrand = true, ShowNavCaption = true, ShowHeaderRule = true,
