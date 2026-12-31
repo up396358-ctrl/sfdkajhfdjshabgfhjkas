@@ -6709,16 +6709,12 @@ local function reactorService(name)
 end
 
 local function reactorHttpGet(url)
-    local http = reactorService("HttpService")
-    if http then
-        local ok, body = pcall(function() return http:GetAsync(url, false) end)
-        if ok and type(body) == "string" and body ~= "" then return body end
-    end
+    -- Prefer executor-native HTTP (fast, doesn't hang on HttpEnabled=false)
     local req
     if type(getgenv) == "function" then
         local g = getgenv()
         if type(g) == "table" then
-            req = g.request or (type(g.syn) == "table" and g.syn.request)
+            req = g.request or g.http_request or (type(g.syn) == "table" and g.syn.request)
         end
     end
     if type(req) ~= "function" and type(rawget(_G, "request")) == "function" then
@@ -6726,9 +6722,14 @@ local function reactorHttpGet(url)
     end
     if type(req) == "function" then
         local ok, res = pcall(req, { Url = url, Method = "GET" })
-        if ok and type(res) == "table" and type(res.Body) == "string" then
+        if ok and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
             return res.Body
         end
+    end
+    local http = reactorService("HttpService")
+    if http then
+        local ok, body = pcall(function() return http:GetAsync(url, false) end)
+        if ok and type(body) == "string" and body ~= "" then return body end
     end
     return nil
 end
@@ -6925,6 +6926,12 @@ function Library:BuildReactorWidgets()
         return wd
     end
 
+    -- Create every widget first so a slow/failing panel can never stop the others
+    local srvW = make("Servers", "Servers", w, serverH, srvPos)
+    local spW = make("Spotify", "Spotify", w, spotifyH, spPos)
+    local plW = make("Players", "Players", w, playersH, plPos)
+    local refreshServers
+
     local playerSvc = reactorService("Players")
     local function getPlayersSafe()
         if not playerSvc then return {} end
@@ -6939,7 +6946,7 @@ function Library:BuildReactorWidgets()
     ----------------------------------------------------------------
     -- Servers widget
     ----------------------------------------------------------------
-    local srvW = make("Servers", "Servers", w, serverH, srvPos)
+    local okSrv, errSrv = pcall(function()
     local sb = srvW.Body
     local so = 0
     local function sOrder() so = so + 1 return so end
@@ -6953,7 +6960,6 @@ function Library:BuildReactorWidgets()
     srvSub.TextWrapped = true
 
     local serverData, selectedServer, sortSmallest = {}, nil, true
-    local refreshServers
 
     local function hopTo(jobId)
         if not jobId or jobId == "" then
@@ -6995,7 +7001,7 @@ function Library:BuildReactorWidgets()
         end },
         { Text = "Smallest", Func = function()
             sortSmallest = not sortSmallest
-            task.spawn(refreshServers)
+            task.defer(function() pcall(refreshServers) end)
         end },
         { Text = "Copy ID", Func = function()
             copyJobId(selectedServer and selectedServer.id or tostring(game.JobId or ""))
@@ -7051,7 +7057,7 @@ function Library:BuildReactorWidgets()
     smallBtn(jobRow, "Join", 38, -40, function() hopTo(tostring(jobInput.Text or "")) end)
     smallBtn(jobRow, "Most", 40, -82, function()
         sortSmallest = false
-        task.spawn(refreshServers)
+        task.defer(function() pcall(refreshServers) end)
     end, true)
 
     local srvList = reactorScrollList(sb, sOrder(),
@@ -7145,12 +7151,14 @@ function Library:BuildReactorWidgets()
             addServerRow(s, i)
         end
     end
-    task.spawn(refreshServers)
+    end) -- end Servers build
+    if not okSrv then self:Notify("Servers panel: " .. tostring(errSrv), 4, "error") end
+    task.defer(function() if refreshServers then pcall(refreshServers) end end)
 
     ----------------------------------------------------------------
     -- Spotify widget
     ----------------------------------------------------------------
-    local spW = make("Spotify", "Spotify", w, spotifyH, spPos)
+    local okSp, errSp = pcall(function()
     local sbb = spW.Body
     local po = 0
     local function pOrder() po = po + 1 return po end
@@ -7512,10 +7520,13 @@ function Library:BuildReactorWidgets()
         end
     end)
 
+    end) -- end Spotify build
+    if not okSp then self:Notify("Spotify panel: " .. tostring(errSp), 4, "error") end
+
     ----------------------------------------------------------------
     -- Players widget
     ----------------------------------------------------------------
-    local plW = make("Players", "Players", w, playersH, plPos)
+    local okPl, errPl = pcall(function()
     local pb = plW.Body
     local lo = 0
     local function lOrder() lo = lo + 1 return lo end
@@ -7664,6 +7675,8 @@ function Library:BuildReactorWidgets()
         end)
     end
     refreshPlayers()
+    end) -- end Players build
+    if not okPl then self:Notify("Players panel: " .. tostring(errPl), 4, "error") end
 
     return widgets
 end
