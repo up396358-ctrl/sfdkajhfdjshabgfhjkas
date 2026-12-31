@@ -91,6 +91,7 @@ local Library = {
     Version       = "13.0.0",
     DisplayName   = LocalPlayer and LocalPlayer.Name or "Player",
     ShowAvatar    = true,
+    ShowProfile   = true,
     ShowWatermark = true,
     Brand         = { "Hollowoodz", "UI Studio" },
     Unloaded      = false,
@@ -2909,6 +2910,8 @@ function Library:CreateWindow(config)
     })
     corner(avatar, 4)
     themed(avatar, "BackgroundColor3", "AccentSoft")
+    local avatarStroke = stroke(avatar, "Accent", 1, 0.15)
+    avatarStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
     if avatarUrl ~= "" then
         task.defer(function()
             local ok, url = pcall(function()
@@ -2921,9 +2924,8 @@ function Library:CreateWindow(config)
         end)
     end
     local profileName = textLabel(profile, self.DisplayName or (LocalPlayer and LocalPlayer.Name or "Player"),
-        "Text", UDim2.new(1, -42, 0, 18), UDim2.fromOffset(36, 9), 12, Library.FontBold)
-    profileName.TextColor3 = Theme.Text
-    themed(profileName, "TextColor3", "Text")
+        "Accent", UDim2.new(1, -42, 0, 18), UDim2.fromOffset(36, 9), 12, Library.FontBold)
+    themed(profileName, "TextColor3", "Accent")
     profileName.TextTransparency = 0
     profileName.TextTruncate = Enum.TextTruncate.AtEnd
     profileName.ZIndex = 6
@@ -3116,7 +3118,9 @@ function Library:CreateWindow(config)
     }
 
     window._backdrop = backdrop
+    window._profileCard = profile
     window._profileAvatar = avatar
+    window._profileAvatarStroke = avatarStroke
     window._profileName = profileName
     self:_refreshProfile()
     window._sidebar = sidebar
@@ -3614,9 +3618,11 @@ end
 
 -- Updates the sidebar profile name / avatar across all active windows
 function Library:_refreshProfile()
+    local showCard = self.ShowProfile ~= false
     local show = self.ShowAvatar ~= false
     local name = tostring(self.DisplayName or (LocalPlayer and LocalPlayer.Name) or "Player")
     for _, w in ipairs(self._windows or {}) do
+        if w._profileCard then w._profileCard.Visible = showCard end
         if w._profileAvatar then w._profileAvatar.Visible = show end
         if w._profileName then
             w._profileName.Text = name
@@ -4506,6 +4512,9 @@ function Library:SetFlags(data)
             elseif k == "ShowAvatar" then
                 self.ShowAvatar = v and true or false
                 self:_refreshProfile()
+            elseif k == "ShowProfile" then
+                self.ShowProfile = v and true or false
+                self:_refreshProfile()
             elseif k == "ShowWatermark" then
                 self.ShowWatermark = v and true or false
                 self:_refreshWatermark()
@@ -4727,20 +4736,88 @@ function Library:BuildConfigSection(tab)
     local nameInput = box:AddInput("CfgName", {
         Text = "Config name",
         Default = "default",
-        Placeholder = "name",
+        Placeholder = "new name...",
     })
+    local function initialList()
+        local list = Library:ListConfigs()
+        if #list == 0 then list = { "No saved configs" } end
+        return list
+    end
+    local saved = box:AddDropdown("SavedConfig", {
+        Text = "Saved configs",
+        Values = initialList(),
+        Callback = function(v)
+            if v and v ~= "No saved configs" then
+                nameInput:SetValue(v, true)
+            end
+        end,
+    })
+    local status = box:AddLabel("Loading configs...", { Color = "TextMuted", Wrap = true })
+
+    local function currentName()
+        local v = saved.Value
+        if v and v ~= "No saved configs" then return v end
+        local n = tostring(nameInput.Value or "")
+        if n == "" then n = "default" end
+        return n
+    end
+
+    local function refreshList(select)
+        local list = Library:ListConfigs()
+        local chosen = select or (saved.Value ~= "No saved configs" and saved.Value or nil)
+        if #list == 0 then
+            list = { "No saved configs" }
+            status.Text = Env.CanListFiles and "No saved configs yet" or "File listing unavailable"
+        else
+            status.Text = #list .. " saved config" .. (#list == 1 and "" or "s")
+                .. " in " .. Library.ConfigFolder
+        end
+        saved:SetValues(list)
+        if chosen and table.find(list, chosen) then saved:SetValue(chosen, true) end
+    end
+    self._refreshConfigList = refreshList
+    refreshList()
+
     box:AddButton({
         Text = "Save config",
-        Func = function() Library:SaveConfig(nameInput.Value) end,
+        Func = function()
+            local name = tostring(nameInput.Value or "")
+            if name == "" then name = "default" end
+            nameInput:SetValue(name, true)
+            if Library:SaveConfig(name) then refreshList(name) end
+        end,
     })
     box:AddButton({
-        Text = "Load config",
-        Func = function() Library:LoadConfig(nameInput.Value) end,
+        Text = "Load selected",
+        Func = function()
+            local name = currentName()
+            nameInput:SetValue(name, true)
+            Library:LoadConfig(name)
+        end,
     })
     box:AddButton({
-        Text = "Delete config",
+        Text = "Delete selected",
         Risky = true,
-        Func = function() Library:DeleteConfig(nameInput.Value) end,
+        Func = function()
+            local name = currentName()
+            if Library:DeleteConfig(name) then refreshList() end
+        end,
+    })
+    box:AddButton({
+        Text = "Refresh list",
+        Func = function() refreshList() end,
+    })
+    box:AddButton({
+        Text = "Use selected for auto-load",
+        Func = function()
+            local name = currentName()
+            self.AutoLoadName = name
+            self.AutoLoadConfig = true
+            if self.Options["AutoName"] then self.Options["AutoName"]:SetValue(name, true) end
+            if self.Toggles["AutoLoad"] then self.Toggles["AutoLoad"]:SetValue(true, true) end
+            if self._autoStatus then self._autoStatus.Text = "Auto target: " .. name end
+            self:Notify("Auto-load set to " .. name, 2, "success")
+        end,
     })
     return box
 end
@@ -6351,8 +6428,16 @@ function Library:BuildSettingsSection(target)
             self:_refreshProfile()
         end,
     })
+    profileBox:AddToggle("ShowProfile", {
+        Text = "Show profile card",
+        Default = self.ShowProfile,
+        Callback = function(v)
+            self.ShowProfile = v and true or false
+            self:_refreshProfile()
+        end,
+    })
     profileBox:AddToggle("ShowAvatar", {
-        Text = "Show avatar",
+        Text = "Show avatar photo",
         Default = self.ShowAvatar,
         Callback = function(v)
             self.ShowAvatar = v and true or false
