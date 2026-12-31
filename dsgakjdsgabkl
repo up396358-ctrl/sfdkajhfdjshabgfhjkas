@@ -6722,6 +6722,35 @@ local function reactorService(name)
 end
 
 -- Opens a URL in the user's browser if their executor exposes an opener.
+-- Auto-detects a Spotify bridge provided by the executor / environment.
+-- No credentials are read, stored, or required by this library.
+local function reactorFindSpotifyBridge()
+    local candidates = {}
+    if type(getgenv) == "function" then
+        local ok, g = pcall(getgenv)
+        if ok and type(g) == "table" then
+            table.insert(candidates, g.SpotifyAPI)
+            table.insert(candidates, g.SpotifyBridge)
+            table.insert(candidates, g.Spotify)
+            table.insert(candidates, g.ReactorSpotify)
+            table.insert(candidates, g.spotify)
+            if type(g.syn) == "table" then table.insert(candidates, g.syn.spotify) end
+        end
+    end
+    table.insert(candidates, rawget(_G, "SpotifyAPI"))
+    table.insert(candidates, rawget(_G, "SpotifyBridge"))
+    table.insert(candidates, rawget(_G, "Spotify"))
+    for _, c in ipairs(candidates) do
+        if type(c) == "table" then
+            for _, k in ipairs({ "Play", "play", "PlayTrack", "Search", "search",
+                "Pause", "Next", "GetCurrentTrack", "GetTrack" }) do
+                if type(c[k]) == "function" then return c end
+            end
+        end
+    end
+    return nil
+end
+
 local function reactorOpenUrl(url)
     local openers = {}
     if type(getgenv) == "function" then
@@ -7337,13 +7366,7 @@ function Library:BuildReactorWidgets()
     local po = 0
     local function pOrder() po = po + 1 return po end
 
-    local bridge = self.SpotifyBridge or rawget(_G, "SpotifyAPI")
-    if type(getgenv) == "function" then
-        local ok, g = pcall(getgenv)
-        if ok and type(g) == "table" then
-            bridge = bridge or g.SpotifyAPI or g.SpotifyBridge
-        end
-    end
+    local bridge = self.SpotifyBridge or reactorFindSpotifyBridge()
     if type(bridge) ~= "table" then bridge = nil else self.SpotifyBridge = bridge end
     self._setSpotifyBridge = function(b) bridge = type(b) == "table" and b or nil end
     local updateSpotify, setSpotifyTab, renderQueue, nextTrack, syncSpotifyPlayer
@@ -7898,6 +7921,38 @@ function Library:BuildReactorWidgets()
                 return ok and type(g) == "table" and g.SpotifyToken or nil
             end)())
 
+        -- Executor-provided Spotify bridge: search through the user's own app
+        if bridge and type(bridge.Search) == "function" then
+            reactorAsync(function()
+                local ok, res = pcall(bridge.Search, bridge, raw)
+                if not ok then ok, res = pcall(bridge.Search, raw) end
+                if not ok or type(res) ~= "table" then
+                    self:Notify("Spotify bridge search failed", 3, "error")
+                    return
+                end
+                local items = res.items or res.tracks or res.data
+                    or (type(res[1]) == "table" and res or nil)
+                if type(items) ~= "table" then return end
+                reactorClearList(resultsList)
+                local n = 0
+                for _, it in ipairs(items) do
+                    if type(it) == "table" then
+                        n = n + 1
+                        addResultRow({
+                            Title = tostring(it.title or it.name or "Unknown"),
+                            Artist = tostring(it.artist or it.artistName or "Spotify"),
+                            Duration = tonumber(it.duration or it.duration_ms or 180),
+                            Image = it.image or it.cover or it.thumbnail_url or it.artwork,
+                            AudioUrl = it.preview or it.audioUrl,
+                            Uri = it.uri or it.id,
+                        }, n)
+                    end
+                end
+                if n == 0 then self:Notify("No Spotify results", 2, "info") end
+            end)
+            return
+        end
+
         if token then
             reactorAsync(function()
                 local url = "https://api.spotify.com/v1/search?q="
@@ -8251,6 +8306,15 @@ end
 
 -- Registers an optional executor Spotify bridge with Play/Pause/Next/Previous/
 -- PlayTrack/SetVolume methods for real Spotify control.
+-- Re-probes for an executor-provided Spotify bridge and binds it automatically.
+function Library:ConnectSpotify()
+    local bridge = reactorFindSpotifyBridge()
+    self.SpotifyBridge = bridge
+    if self._setSpotifyBridge then self._setSpotifyBridge(bridge) end
+    if self._refreshSpotifyMode then self._refreshSpotifyMode() end
+    return bridge ~= nil
+end
+
 function Library:SetSpotifyBridge(bridge)
     self.SpotifyBridge = type(bridge) == "table" and bridge or nil
     if self._setSpotifyBridge then self._setSpotifyBridge(self.SpotifyBridge) end
