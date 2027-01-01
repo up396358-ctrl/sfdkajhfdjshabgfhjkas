@@ -7320,10 +7320,17 @@ end
 --------------------------------------------------------------------
 --------------------------------------------------------------------
 -- 20c. ESP Preview Widget — hidden until an ESP toggle is ON
--- Shows the local player's real character facing forward, slowly spinning,
--- with an empty 2D overlay for your own ESP system to draw into.
--- Auto-hooks global DrawESP / RenderESP / ESPPreviewDraw / ESP.Draw, or call
--- Library:RegisterESPSystem(fn) once.
+-- Shows the local player's real character slowly spinning with an empty
+-- overlay for YOUR ESP system to draw into.
+--
+-- Wire your ESP (one line):
+--   Library:RegisterESPSystem(function(preview)
+--       -- preview.Overlay : 2D frame for boxes, skeleton lines, labels, etc.
+--       -- preview.Viewport: 3D ViewportFrame (Parts / Highlights)
+--       -- preview.Model / preview.Parts : the preview character
+--   end)
+-- Or define DrawESP / RenderESP / ESPPreviewDraw / ESP.Draw in getgenv()
+-- and it will be picked up automatically.
 --------------------------------------------------------------------
 local function espMakeDummy(parent, player)
     local okM, model = pcall(function() return Instance.new("Model") end)
@@ -7438,7 +7445,7 @@ function Library:GetESPPreview()
     nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
     local port = new("ViewportFrame", {
-        Size = UDim2.fromOffset(150, 252),
+        Size = UDim2.fromOffset(150, 276),
         Position = UDim2.new(0.5, -75, 0, 56),
         BackgroundTransparency = 0.15,
         BorderSizePixel = 0,
@@ -7467,22 +7474,10 @@ function Library:GetESPPreview()
         Parent = port,
     })
 
-    local footRule = new("Frame", {
-        Size = UDim2.new(1, -24, 0, 1), Position = UDim2.fromOffset(12, 306),
-        BackgroundTransparency = 0.72, BorderSizePixel = 0, Parent = holder,
-    })
-    themed(footRule, "BackgroundColor3", "Border")
-    local distLbl = textLabel(holder, "420M", "TextDim",
-        UDim2.new(1, -12, 0, 16), UDim2.fromOffset(6, 316), 11, Library.FontMedium)
-    distLbl.TextXAlignment = Enum.TextXAlignment.Center
-    local clockLbl = textLabel(holder, "Clock 17", "TextMuted",
-        UDim2.new(1, -12, 0, 12), UDim2.fromOffset(6, 334), 9, Library.FontMedium)
-    clockLbl.TextXAlignment = Enum.TextXAlignment.Center
-
     local preview = {
         Gui = g, Holder = holder, Viewport = port, Overlay = overlay,
         Camera = cam, Model = nil, Parts = {},
-        NameLabel = nameLbl, DistanceLabel = distLbl, ClockLabel = clockLbl,
+        NameLabel = nameLbl,
         DrawCallbacks = {}, Enabled = false, Toggle = nil,
     }
     self._espPreview = preview
@@ -7559,8 +7554,15 @@ function Library:GetESPPreview()
         self:Draw()
     end
 
+    function preview:ClearDrawings()
+        for _, c in ipairs(self.Overlay:GetChildren()) do
+            pcall(function() c:Destroy() end)
+        end
+    end
+
     function preview:Draw()
         if not self.Enabled then return end
+        self:ClearDrawings()
         self.Overlay.Visible = true
         autoHookDraw(self)
         for _, fn in ipairs(self.DrawCallbacks) do
@@ -7627,11 +7629,14 @@ function Library:RegisterESPSystem(fn)
     return p
 end
 
-function Library:SetESPPreviewInfo(playerName, distance, clock)
+function Library:SetESPPreviewDraw(fn)
+    return self:RegisterESPSystem(fn)
+end
+Library.OnESPPreviewDraw = Library.SetESPPreviewDraw
+
+function Library:SetESPPreviewInfo(playerName)
     local p = self:GetESPPreview()
     if playerName ~= nil then p.NameLabel.Text = tostring(playerName) end
-    if distance ~= nil then p.DistanceLabel.Text = tostring(distance) end
-    if clock ~= nil then p.ClockLabel.Text = tostring(clock) end
 end
 
 function Library:_autoBindESPPreview()
