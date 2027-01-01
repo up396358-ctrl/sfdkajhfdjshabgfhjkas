@@ -1762,11 +1762,11 @@ end
 --------------------------------------------------------------------
 -- 11. Dropdown (single or multi, searchable)
 --------------------------------------------------------------------
-local DROP_ROW_H = 26
+local DROP_ROW_H = 22
 local DROP_ROW_GAP = 2
-local DROP_MAX_ROWS = 8
+local DROP_MAX_ROWS = 7
 local DROP_SEARCH_AT = 8
-local DROP_MIN_WIDTH = 150
+local DROP_MIN_WIDTH = 160
 
 -- opts: Text, Values, Default, Multi, Callback, Tooltip, Depends
 function Group:AddDropdown(idx, opts)
@@ -1912,7 +1912,7 @@ function Group:AddDropdown(idx, opts)
     themed(headerLbl, "TextColor3", "Text")
     local headerRule = new("Frame", {
         Size = UDim2.new(1, -12, 0, 1),
-        Position = UDim2.fromOffset(6, 24),
+        Position = UDim2.fromOffset(6, 20),
         BackgroundTransparency = 0.72,
         BorderSizePixel = 0,
         ZIndex = 52,
@@ -1931,8 +1931,8 @@ function Group:AddDropdown(idx, opts)
 
     local search = new("TextBox", {
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -12, 0, 24),
-        Position = UDim2.fromOffset(6, 28),
+        Size = UDim2.new(1, -12, 0, 22),
+        Position = UDim2.fromOffset(6, 24),
         Text = "",
         PlaceholderText = "Search...",
         ClearTextOnFocus = false,
@@ -1967,7 +1967,7 @@ function Group:AddDropdown(idx, opts)
     })
     themed(scroll, "ScrollBarImageColor3", "Accent")
     Library._scrolls[scroll] = true
-    pad(scroll, 4, 4, 4, 4)
+    pad(scroll, 4, 3, 4, 3)
     vlist(scroll, DROP_ROW_GAP)
 
     local emptyLbl = new("TextLabel", {
@@ -2125,11 +2125,11 @@ function Group:AddDropdown(idx, opts)
         local hasSearch = #values > DROP_SEARCH_AT
         search.Visible = hasSearch
         headerRule.Visible = not hasSearch
-        local headerH = hasSearch and 58 or 26
+        local headerH = hasSearch and 52 or 22
 
         local count = #rows
         local shown = count > 0 and math.min(count, DROP_MAX_ROWS) or 1
-        local bodyH = 8 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
+        local bodyH = 6 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
 
         scroll.Visible = count > 0
         scroll.Position = UDim2.fromOffset(0, headerH)
@@ -2139,7 +2139,9 @@ function Group:AddDropdown(idx, opts)
         emptyLbl.Position = UDim2.fromOffset(8, headerH + 6)
 
         local total = headerH + bodyH + 4
-        local width = r.AbsoluteSize.X > 8 and r.AbsoluteSize.X or DROP_MIN_WIDTH
+        local rawW = box.AbsoluteSize.X
+        local width = (type(rawW) == "number" and rawW > 8)
+            and math.clamp(rawW, 120, 200) or DROP_MIN_WIDTH
         return width, total
     end
 
@@ -2157,8 +2159,8 @@ function Group:AddDropdown(idx, opts)
     local followConn = nil
 
     local function applySize(width, total)
-        popup.Size = UDim2.new(1, 0, 0, total)
-        popupShadow.Size = UDim2.new(1, 0, 0, total)
+        popup.Size = UDim2.fromOffset(width, total)
+        popupShadow.Size = UDim2.fromOffset(width, total)
     end
 
     local followConn = nil
