@@ -7316,13 +7316,14 @@ end
 end
 
 --------------------------------------------------------------------
+--------------------------------------------------------------------
 -- 20c. ESP Preview Widget — hidden until an ESP toggle is ON
--- Exposes Library:GetESPPreview() so your own ESP code can draw into
--- preview.Overlay (2D) or preview.Viewport (3D) freely.
+-- Shows the local player's real character in a ViewportFrame with a 2D
+-- ESP overlay (preview.Overlay) for your own ESP code to draw into.
 --------------------------------------------------------------------
 local function espMakeDummy(parent, player)
     local okM, model = pcall(function() return Instance.new("Model") end)
-    if not okM then return nil end
+    if not okM then return nil, {} end
     model.Name = "ESPPreviewDummy"
     model.Parent = parent
 
@@ -7452,27 +7453,28 @@ function Library:GetESPPreview()
     local cam
     pcall(function()
         cam = Instance.new("Camera")
-        cam.CFrame = CFrame.new(0, 2.4, 6.1) * CFrame.Angles(0, math.rad(12), 0)
+        cam.CFrame = CFrame.new(0, 2.75, 7.2)
+        cam.FieldOfView = 45
         port.CurrentCamera = cam
     end)
-    local okD, dummy, parts = pcall(espMakeDummy, port, LocalPlayer)
-    if not okD then dummy, parts = nil, nil end
 
-    -- 2D overlay: your ESP code can freely add boxes, tracers, skeleton lines,
-    -- health bars, labels, etc. directly into this frame.
+    -- 2D overlay above the 3D character: your ESP boxes, tracers, lines,
+    -- health bars and labels go here.
     local overlay = new("Frame", {
         Name = "ESPDrawOverlay",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
+        ZIndex = 2,
         Parent = port,
     })
     local defaultBox = new("Frame", {
         Name = "DefaultESPBox",
-        Size = UDim2.new(0.56, 0, 0.74, 0),
-        Position = UDim2.new(0.22, 0, 0.13, 0),
+        Size = UDim2.new(0.62, 0, 0.72, 0),
+        Position = UDim2.new(0.19, 0, 0.14, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
+        ZIndex = 3,
         Parent = overlay,
     })
     local boxStroke = stroke(defaultBox, "Accent", 1, 0.12)
@@ -7486,18 +7488,84 @@ function Library:GetESPPreview()
 
     local preview = {
         Gui = g, Holder = holder, Viewport = port, Overlay = overlay,
-        Camera = cam, Model = dummy, Parts = parts,
+        Camera = cam, Model = nil, Parts = {},
         NameLabel = nameLbl, DistanceLabel = distLbl, ClockLabel = clockLbl,
         DefaultBox = defaultBox, DefaultBoxStroke = boxStroke,
         DrawCallbacks = {}, Enabled = false, Toggle = nil,
     }
     self._espPreview = preview
 
+    function preview:RefreshCharacter()
+        -- Clear previous preview model
+        for _, child in ipairs(port:GetChildren()) do
+            if child:IsA("Model") then pcall(function() child:Destroy() end) end
+        end
+        local char = LocalPlayer and LocalPlayer.Character
+        local cloneOk = false
+        if char then
+            local okC, clone = pcall(function() return char:Clone() end)
+            if okC and clone then
+                clone.Name = "ESPPreviewCharacter"
+                local okRoot, root = pcall(function()
+                    return char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart")
+                end)
+                local baseCF = okRoot and root and root.CFrame or nil
+                local parts = {}
+                local extY = 5.5
+                pcall(function()
+                    local ext = char:GetExtentsSize()
+                    if ext and ext.Y and ext.Y > 0 then extY = ext.Y end
+                end)
+                pcall(function()
+                    for _, d in ipairs(clone:GetDescendants()) do
+                        if d:IsA("BasePart") then
+                            if baseCF then
+                                pcall(function()
+                                    d.CFrame = baseCF:Inverse() * d.CFrame
+                                        + Vector3.new(0, extY / 2, 0)
+                                end)
+                            end
+                            d.Anchored = true
+                            d.CanCollide = false
+                            table.insert(parts, d)
+                        elseif d:IsA("Humanoid") or d:IsA("LocalScript")
+                            or d:IsA("Script") or d:IsA("ParticleEmitter") then
+                            pcall(function() d:Destroy() end)
+                        end
+                    end
+                    clone.Parent = port
+                end)
+                if clone.Parent == port then
+                    self.Model = clone
+                    self.Parts = parts
+                    cloneOk = true
+                end
+            end
+        end
+        if not cloneOk then
+            local okD, dummy, parts = pcall(espMakeDummy, port, LocalPlayer)
+            if okD then
+                self.Model = dummy
+                self.Parts = parts or {}
+            end
+        end
+        nameLbl.Text = LocalPlayer and LocalPlayer.Name or "Player"
+        self:Draw()
+    end
+
     function preview:Draw()
+        self.Overlay.Visible = true
         for _, fn in ipairs(self.DrawCallbacks) do
             pcall(fn, self)
         end
     end
+
+    preview:RefreshCharacter()
+    pcall(function()
+        connect(LocalPlayer.CharacterAdded, function()
+            if preview.Enabled then preview:RefreshCharacter() end
+        end)
+    end)
     return preview
 end
 
@@ -7506,7 +7574,10 @@ function Library:SetESPPreviewEnabled(on)
     p.Enabled = on and true or false
     p.Holder.Visible = p.Enabled
     p.Gui.Enabled = p.Enabled
-    if p.Enabled then p:Draw() end
+    if p.Enabled then
+        p:RefreshCharacter()
+        p:Draw()
+    end
     return p.Enabled
 end
 
