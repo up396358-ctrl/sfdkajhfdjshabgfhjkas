@@ -3162,6 +3162,7 @@ function Library:CreateWindow(config)
         Library:_closePopup()
         outer.Visible = v
         if self._refreshMobilePill then self._refreshMobilePill() end
+        if Library._refreshExtrasVisibility then Library:_refreshExtrasVisibility() end
     end
 
     closeBtn.MouseButton1Click:Connect(function()
@@ -4682,6 +4683,7 @@ function Library:SaveConfig(name, silent)
         return false
     end
     local wrote = pcall(writefile, configPath(name), json)
+    if wrote and self._refreshAutoConfigList then self:_refreshAutoConfigList() end
     if not silent then
         if wrote then
             self:Notify("Saved " .. name, 2, "success")
@@ -4732,6 +4734,7 @@ function Library:DeleteConfig(name)
         return false
     end
     local ok = pcall(delfile, configPath(name))
+    if ok and self._refreshAutoConfigList then self:_refreshAutoConfigList() end
     self:Notify(ok and ("Deleted " .. name) or ("Delete failed: " .. name), 2, ok and "success" or "error")
     return ok
 end
@@ -6480,8 +6483,42 @@ function Library:BuildSettingsSection(target)
         Callback = function(v)
             self.AutoLoadName = tostring(v)
             if self._autoStatus then self._autoStatus.Text = "Auto target: " .. self.AutoLoadName end
+            self._refreshAutoConfigList()
         end,
     })
+    local function autoList()
+        local list = self:ListConfigs()
+        if #list == 0 then list = { "No saved configs" } end
+        return list
+    end
+    local autoValues = autoList()
+    local autoDefault = table.find(autoValues, self.AutoLoadName)
+        and self.AutoLoadName or autoValues[1]
+    auto:AddDropdown("AutoConfigPick", {
+        Text = "Saved configs",
+        Values = autoValues,
+        Default = autoDefault,
+        Callback = function(v)
+            if v and v ~= "No saved configs" then
+                self.AutoLoadName = v
+                if self.Options["AutoName"] then
+                    self.Options["AutoName"]:SetValue(v, true)
+                end
+                if self._autoStatus then
+                    self._autoStatus.Text = "Auto target: " .. v
+                end
+            end
+        end,
+    })
+    self._refreshAutoConfigList = function()
+        local dd = self.Options["AutoConfigPick"]
+        if not dd then return end
+        local list = autoList()
+        dd:SetValues(list)
+        if table.find(list, self.AutoLoadName) then
+            dd:SetValue(self.AutoLoadName, true)
+        end
+    end
     auto:AddButton({
         Text = "Load auto config now",
         Func = function() self:LoadConfig(self.AutoLoadName) end,
@@ -6491,7 +6528,7 @@ function Library:BuildSettingsSection(target)
 
     local menu = tab:AddRightGroupbox("Menu", "sliders")
     menu:AddToggle("ShowReactor", {
-        Text = "Show reactor widgets", Default = self.ShowReactor ~= false,
+        Text = "Show extra", Default = self.ShowReactor ~= false,
         Callback = function(on)
             self.ShowReactor = on and true or false
             self:ShowReactorWidgets(self.ShowReactor)
@@ -7278,8 +7315,18 @@ Library._reactorWidgets = {
     Players = { Gui = gui, Holder = plWin },
     Servers = { Gui = gui, Holder = srvWin },
 }
+function Library:_refreshExtrasVisibility()
+    local uiOpen = not self.Window or self.Window.Visible ~= false
+    if self._reactorWidgets and self._reactorWidgets.Players then
+        self._reactorWidgets.Players.Gui.Enabled = uiOpen and self.ShowReactor ~= false
+    end
+    if self._espPreview then
+        self._espPreview.Gui.Enabled = uiOpen and self._espPreview.Enabled == true
+    end
+end
 Library.ShowReactorWidgets = function(self, enabled)
-    gui.Enabled = enabled ~= false
+    self.ShowReactor = enabled ~= false
+    self:_refreshExtrasVisibility()
 end
 
 -- Explicitly register the main Players/Servers surfaces with the theme
@@ -7699,7 +7746,7 @@ function Library:SetESPPreviewEnabled(on)
     local p = self:GetESPPreview()
     p.Enabled = on and true or false
     p.Holder.Visible = p.Enabled
-    p.Gui.Enabled = p.Enabled
+    if self._refreshExtrasVisibility then self:_refreshExtrasVisibility() end
     if p.Enabled then
         p:RefreshCharacter()
         p:Draw()
