@@ -7361,7 +7361,7 @@ local function espMakeDummy(parent, player)
             local inst = Instance.new("Part")
             inst.Name = s[1]
             inst.Size = s[2]
-            inst.CFrame = CFrame.new(s[3].X, s[3].Y, s[3].Z) * CFrame.Angles(0, math.pi, 0)
+            inst.CFrame = CFrame.new(s[3].X, s[3].Y, s[3].Z)
             inst.Color = s[4]
             inst.Material = Enum.Material.SmoothPlastic
             inst.Anchored = true
@@ -7526,9 +7526,8 @@ function Library:GetESPPreview()
                         if d:IsA("BasePart") then
                             if baseCF then
                                 pcall(function()
-                                    -- Flip 180 deg so the character faces the camera
+                                    -- Keep the character's natural facing (toward camera)
                                     d.CFrame = (baseCF:Inverse() * d.CFrame)
-                                        * CFrame.Angles(0, math.pi, 0)
                                         + Vector3.new(0, extY / 2, 0)
                                 end)
                             end
