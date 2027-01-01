@@ -1252,7 +1252,8 @@ local function textLabel(parent, text, key, size, pos, textSize, font)
             base = base, font = l.Font }
         pcall(function()
             task.defer(function()
-                if l.Parent and not l.TextWrapped and l.AbsoluteSize.X > 8 then
+                if l.Parent and not l.TextWrapped and not info.wrapped
+                    and l.AbsoluteSize.X > 8 then
                     fitLabel(l, l.AbsoluteSize.X - 2, info.height, info.base, info.font)
                 end
             end)
@@ -1464,17 +1465,16 @@ end
 
 function Group:AddLabel(text, opts)
     opts = opts or {}
-    local wrap = opts.Wrap == true
-    local r = newRow(self, wrap and 0 or 18)
-    if wrap then
-        r.AutomaticSize = Enum.AutomaticSize.Y
-    end
-    local l = textLabel(r, text, opts.Color or "TextDim", wrap and UDim2.new(1, 0, 0, 0) or UDim2.new(1, 0, 1, 0), nil, 13)
-    l.TextWrapped = wrap
-    if wrap then
-        l.AutomaticSize = Enum.AutomaticSize.Y
-        l.TextYAlignment = Enum.TextYAlignment.Top
-    end
+    -- Always wrap long sentences onto multiple lines with automatic height so
+    -- the full text is readable and never overlaps neighbouring controls.
+    local r = newRow(self, 0)
+    r.AutomaticSize = Enum.AutomaticSize.Y
+    local l = textLabel(r, text, opts.Color or "TextDim", UDim2.new(1, 0, 0, 0), nil, 13)
+    l.TextWrapped = true
+    l.TextTruncate = Enum.TextTruncate.None
+    l.AutomaticSize = Enum.AutomaticSize.Y
+    l.TextYAlignment = Enum.TextYAlignment.Top
+    if Library._textFit[l] then Library._textFit[l].wrapped = true end
     bindDependency(r, opts)
     return l
 end
@@ -1869,25 +1869,29 @@ function Group:AddDropdown(idx, opts)
         end)
     end
 
-    -- Popup parts live on the overlay
+    -- Popup is parented to this dropdown's own row, positioned directly
+    -- beneath the trigger — no AbsolutePosition math, never opens upward.
     local popupShadow = new("Frame", {
+        Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
+        Position = UDim2.fromOffset(0, 43),
         BackgroundColor3 = Theme.Shadow,
         BackgroundTransparency = 0.88,
         BorderSizePixel = 0,
         Visible = false,
-        ZIndex = 49,
-        Parent = overlay(),
+        ZIndex = 99,
+        Parent = r,
     })
     corner(popupShadow, 1)
 
     local popup = new("Frame", {
+        Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
+        Position = UDim2.fromOffset(0, 42),
         BorderSizePixel = 0,
         Visible = false,
         ClipsDescendants = true,
         BackgroundTransparency = 0,
-        Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
-        ZIndex = 50,
-        Parent = overlay(),
+        ZIndex = 100,
+        Parent = r,
     })
     themed(popup, "BackgroundColor3", "Card")
     corner(popup, 1)
@@ -1903,7 +1907,7 @@ function Group:AddDropdown(idx, opts)
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Text = tostring(opts.Text or tostring(idx)),
-        ZIndex = 52,
+        ZIndex = 102,
         Parent = popup,
     })
     themed(headerLbl, "TextColor3", "Text")
@@ -1912,7 +1916,7 @@ function Group:AddDropdown(idx, opts)
         Position = UDim2.fromOffset(6, 24),
         BackgroundTransparency = 0.72,
         BorderSizePixel = 0,
-        ZIndex = 52,
+        ZIndex = 102,
         Parent = popup,
     })
     themed(headerRule, "BackgroundColor3", "Border")
@@ -1921,7 +1925,7 @@ function Group:AddDropdown(idx, opts)
         Position = UDim2.fromOffset(1, 0),
         BackgroundTransparency = 0.82,
         BorderSizePixel = 0,
-        ZIndex = 52,
+        ZIndex = 102,
         Parent = popup,
     })
     themed(popEdge, "BackgroundColor3", "Accent")
@@ -1936,7 +1940,7 @@ function Group:AddDropdown(idx, opts)
         Font = Library.Font,
         TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 52,
+        ZIndex = 102,
         Parent = popup,
     })
     themed(search, "BackgroundColor3", "Field")
@@ -1959,7 +1963,7 @@ function Group:AddDropdown(idx, opts)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 3,
         ScrollBarImageTransparency = 0.25,
-        ZIndex = 51,
+        ZIndex = 101,
         Parent = popup,
     })
     themed(scroll, "ScrollBarImageColor3", "Accent")
@@ -1973,7 +1977,7 @@ function Group:AddDropdown(idx, opts)
         Font = Library.Font,
         TextSize = 12,
         Text = "No results",
-        ZIndex = 52,
+        ZIndex = 102,
         Visible = false,
         Parent = popup,
     })
@@ -2021,7 +2025,7 @@ function Group:AddDropdown(idx, opts)
             Text = "",
             AutoButtonColor = false,
             LayoutOrder = order,
-            ZIndex = 52,
+            ZIndex = 102,
             Parent = scroll,
         })
         themed(row, "BackgroundColor3", "CardHover")
@@ -2037,7 +2041,7 @@ function Group:AddDropdown(idx, opts)
             TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
-            ZIndex = 53,
+            ZIndex = 103,
             Parent = row,
         })
         themed(lbl, "TextColor3", "Text")
@@ -2054,7 +2058,7 @@ function Group:AddDropdown(idx, opts)
                 Size = UDim2.fromOffset(14, 14),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ZIndex = 53,
+                ZIndex = 103,
                 Parent = row,
             })
             corner(cbox, 4)
@@ -2063,7 +2067,7 @@ function Group:AddDropdown(idx, opts)
                 Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ZIndex = 54,
+                ZIndex = 104,
                 Parent = cbox,
             })
             corner(rw.checkFill, 4)
@@ -2136,83 +2140,52 @@ function Group:AddDropdown(idx, opts)
         emptyLbl.Position = UDim2.fromOffset(8, headerH + 6)
 
         local total = headerH + bodyH + 4
-        -- Never grow upward over the trigger: shrink the visible row count to
-        -- whatever fits below it and let the list scroll for the rest.
-        local ap, as = box.AbsolutePosition, box.AbsoluteSize
-        local available = viewport().Y - 8 - (ap.Y + as.Y)
-        if available < total then
-            local maxBody = math.max(DROP_ROW_H + 8, available - headerH - 4)
-            local maxShown = math.max(1, math.floor(
-                (maxBody - 8 + DROP_ROW_GAP) / (DROP_ROW_H + DROP_ROW_GAP)))
-            shown = math.min(shown, maxShown)
-            bodyH = 8 + shown * DROP_ROW_H + math.max(0, shown - 1) * DROP_ROW_GAP
-            scroll.Size = UDim2.new(1, 0, 0, bodyH)
-            total = headerH + bodyH + 4
-        end
-        local width = as.X > 8 and as.X or DROP_MIN_WIDTH
+        local width = r.AbsoluteSize.X > 8 and r.AbsoluteSize.X or DROP_MIN_WIDTH
         return width, total
     end
 
-    -- Always opens directly beneath the dropdown button; never covers it.
+    -- Parented to `r`: y=42 is directly beneath the 42px row holding the
+    -- trigger. There is no AbsolutePosition math and no way to open upward.
     local function placePopup(width, total)
-        local ap, as = box.AbsolutePosition, box.AbsoluteSize
-        local vp = viewport()
-        local x = math.clamp(ap.X, 8, math.max(8, vp.X - width - 8))
-        -- Hard floor: popup top can NEVER be above the trigger's bottom edge.
-        local y = ap.Y + as.Y + 4
-        popup.Position = UDim2.fromOffset(x, y)
-        popupShadow.Position = UDim2.fromOffset(x, y + 2)
+        popup.Position = UDim2.fromOffset(0, 42)
+        popupShadow.Position = UDim2.fromOffset(0, 43)
     end
 
     local isOpen = false
     local followConn = nil
 
     local function applySize(width, total)
-        popup.Size = UDim2.fromOffset(width, total)
-        popupShadow.Size = UDim2.fromOffset(width + 4, total + 4)
+        popup.Size = UDim2.new(1, 0, 0, total)
+        popupShadow.Size = UDim2.new(1, 0, 0, total)
     end
 
-    local function stopFollow()
-        if followConn then
-            followConn:Disconnect()
-            for i, c in ipairs(Library._connections) do
-                if c == followConn then
-                    table.remove(Library._connections, i)
-                    break
+    -- Temporarily disable clipping on ancestor containers so the popup can
+    -- render below the card without being cut off by the scrolling column.
+    local clipSaved = nil
+    local function setAncestorClipping(off)
+        if off then
+            if clipSaved then return end
+            clipSaved = {}
+            local cur = r.Parent
+            while cur and not cur:IsA("ScreenGui") do
+                if cur:IsA("GuiObject") and cur.ClipsDescendants then
+                    table.insert(clipSaved, cur)
+                    cur.ClipsDescendants = false
                 end
+                cur = cur.Parent
             end
-            followConn = nil
+        else
+            for _, obj in ipairs(clipSaved or {}) do
+                if obj.Parent then obj.ClipsDescendants = true end
+            end
+            clipSaved = nil
         end
-    end
-
-    -- Keeps the popup attached to the box while the window moves or scrolls
-    local function startFollow()
-        stopFollow()
-        followConn = RunService.RenderStepped:Connect(function()
-            if not isOpen or Library.Unloaded then return end
-            if not box.Parent or not box.Visible then
-                closeList()
-                return
-            end
-            local clip = box:FindFirstAncestorWhichIsA("ScrollingFrame")
-            if clip then
-                local cp, cs = clip.AbsolutePosition, clip.AbsoluteSize
-                local bp, bs = box.AbsolutePosition, box.AbsoluteSize
-                if bp.Y < cp.Y - 2 or bp.Y + bs.Y > cp.Y + cs.Y + 2 then
-                    closeList()
-                    return
-                end
-            end
-            local width, total = measure()
-            placePopup(width, total)
-        end)
-        table.insert(Library._connections, followConn)
     end
 
     closeList = function()
         if not isOpen then return end
         isOpen = false
-        stopFollow()
+        setAncestorClipping(false)
         popup.Visible = false
         popupShadow.Visible = false
         arrow.Rotation = 0
@@ -2243,14 +2216,11 @@ function Group:AddDropdown(idx, opts)
         tween(boxStroke, { Transparency = 0.12 }, Anim.Quick)
 
         Library._popup = { frame = popup, anchor = box, close = closeList }
-        startFollow()
-        -- Re-measure once layout has settled so stale AbsolutePosition can
-        -- never place the popup over the trigger on the opening frame.
+        setAncestorClipping(true)
         pcall(function()
             task.defer(function()
                 if isOpen and popup.Parent then
                     local w2, t2 = measure()
-                    placePopup(w2, t2)
                     applySize(w2, t2)
                 end
             end)
@@ -4061,6 +4031,7 @@ function Library:_applyTheme()
         if w._refreshNav then pcall(w._refreshNav) end
     end
     self:_refreshMulticolor()
+    if self._syncClassicWidgets then pcall(self._syncClassicWidgets) end
 end
 
 local function colorSeq(c1, c2, c3)
@@ -4243,7 +4214,8 @@ function Library:SetTextScale(v)
     for obj, info in pairs(self._textFit) do
         if obj.Parent then
             pcall(function()
-                local w = info.width or (not obj.TextWrapped and obj.AbsoluteSize.X - 2 or nil)
+                local w = info.width or (not obj.TextWrapped and not info.wrapped
+                    and obj.AbsoluteSize.X - 2 or nil)
                 if w and w > 8 then
                     fitLabel(obj, w, info.height,
                         math.max(6, math.floor(info.base * v + 0.5)), info.font)
@@ -7019,7 +6991,7 @@ local plScroll = mk("ScrollingFrame", {
     Size = UDim2.new(1, -12, 1, -58), Position = UDim2.fromOffset(6, 56),
     BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(),
     AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2,
-    ScrollBarImageColor3 = Theme.Accent, ScrollBarImageTransparency = 0.4,
+    ScrollBarImageColor3 = Theme.Border, ScrollBarImageTransparency = 0.55,
 }, plWin)
 mk("UIListLayout", { Padding = UDim.new(0, 2) }, plScroll)
 pad(plScroll, 0, 0, 6, 0)
@@ -7065,7 +7037,7 @@ local function refreshPlayers()
     for i, p in ipairs(others) do
         local row = mk("Frame", {
             Size = UDim2.new(1, -2, 0, 28),
-            BackgroundColor3 = (p == selectedPlayer) and Theme.AccentDim or Theme.Row,
+            BackgroundColor3 = Theme.Row,
             BorderSizePixel = 0, LayoutOrder = i,
         }, plScroll)
         corner(row, 2)
@@ -7078,23 +7050,10 @@ local function refreshPlayers()
         corner(av, 10)
 
         mk("TextLabel", {
-            Size = UDim2.new(1, -96, 0, 15), Position = UDim2.fromOffset(30, 6),
+            Size = UDim2.new(1, -38, 0, 15), Position = UDim2.fromOffset(30, 6),
             BackgroundTransparency = 1, Font = F_Med, TextSize = 9, TextColor3 = Theme.Text,
             TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
             Text = p.Name,
-        }, row)
-
-        local dist = getDistance(p)
-        local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-        local hpPct = hum and (hum.Health / math.max(hum.MaxHealth, 1)) or 0
-        local hpColor = hpPct > 0.5 and Theme.Green or (hpPct > 0.25 and Theme.Yellow or Theme.Red)
-
-        mk("TextLabel", {
-            Size = UDim2.fromOffset(56, 14),
-            Position = UDim2.new(1, -62, 0.5, -7),
-            BackgroundTransparency = 1, Font = F_Code, TextSize = 8,
-            TextColor3 = hpColor, TextXAlignment = Enum.TextXAlignment.Right,
-            Text = dist and (dist .. "st") or "—",
         }, row)
 
         local hit = mk("TextButton", {
@@ -7108,27 +7067,6 @@ local function refreshPlayers()
         table.insert(playerRows, { row = row, player = p })
     end
 end
-
-task.spawn(function()
-    while gui.Parent do
-        task.wait(0.5)
-        for _, item in ipairs(playerRows) do
-            local p = item.player
-            if p and p.Parent then
-                local dist = getDistance(p)
-                local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-                local hpPct = hum and (hum.Health / math.max(hum.MaxHealth, 1)) or 0
-                local hpColor = hpPct > 0.5 and Theme.Green or (hpPct > 0.25 and Theme.Yellow or Theme.Red)
-                for _, child in ipairs(item.row:GetChildren()) do
-                    if child:IsA("TextLabel") and child.TextSize == 8 then
-                        child.Text = dist and (dist .. "st") or "—"
-                        child.TextColor3 = hpColor
-                    end
-                end
-            end
-        end
-    end
-end)
 
 plSearch:GetPropertyChangedSignal("Text"):Connect(refreshPlayers)
 Players.PlayerAdded:Connect(function() task.wait(0.2) refreshPlayers() end)
@@ -7430,6 +7368,46 @@ Library._reactorWidgets = {
 }
 Library.ShowReactorWidgets = function(self, enabled)
     gui.Enabled = enabled ~= false
+end
+
+-- Link the classic widget palette to the UI theme so preset changes recolor
+-- the panels, headers, rows, inputs, borders, accents and text automatically.
+do
+    local classicByColor = {}
+    for k, c in pairs(Theme) do classicByColor[c] = k end
+    local themeMap = {
+        Panel = "Card", HeaderBg = "Background", Row = "CardHover",
+        RowHover = "CardHover", Input = "Field", Border = "Border",
+        Accent = "Accent", AccentDim = "AccentSoft", Green = "Success",
+        Red = "Risk", Yellow = "AccentGlow", Text = "Text",
+        TextDim = "TextDim", TextMute = "TextMuted",
+    }
+    local props = { "BackgroundColor3", "TextColor3", "Color",
+        "ScrollBarImageColor3", "PlaceholderColor3" }
+    local keys = setmetatable({}, { __mode = "k" })
+    Library._syncClassicWidgets = function()
+        for _, obj in ipairs(gui:GetDescendants()) do
+            local rec = keys[obj]
+            if not rec then rec = {} keys[obj] = rec end
+            for _, prop in ipairs(props) do
+                local ok, c = pcall(function() return obj[prop] end)
+                if ok and typeof(c) == "Color3" then
+                    local key = rec[prop]
+                    if not key then
+                        local ck = classicByColor[c]
+                        if ck and themeMap[ck] then
+                            key = themeMap[ck]
+                            rec[prop] = key
+                        end
+                    end
+                    if key and Library.Theme[key] then
+                        pcall(function() obj[prop] = Library.Theme[key] end)
+                    end
+                end
+            end
+        end
+    end
+    Library:_syncClassicWidgets()
 end
     return self._reactorWidgets
 end
