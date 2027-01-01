@@ -3865,7 +3865,7 @@ function Library:SetWatermark(text)
         local bar = new("Frame", {
             Name = "WatermarkBar",
             AnchorPoint = Vector2.new(0.5, 0),
-            Size = UDim2.fromOffset(420, 28),
+            Size = UDim2.fromOffset(360, 24),
             Position = UDim2.new(0.5, 0, 0, 56),
             BackgroundTransparency = 0.05,
             BorderSizePixel = 0,
@@ -3873,7 +3873,7 @@ function Library:SetWatermark(text)
             Parent = g,
         })
         themed(bar, "BackgroundColor3", "Card")
-        corner(bar, 14)
+        corner(bar, 12)
         local ws = stroke(bar, "Border", 1, 0.24)
         ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
         connect(bar.MouseEnter, function()
@@ -3886,8 +3886,8 @@ function Library:SetWatermark(text)
         end)
 
         local sheen = new("Frame", {
-            Size = UDim2.new(1, -24, 0, 1),
-            Position = UDim2.fromOffset(12, 0),
+            Size = UDim2.new(1, -20, 0, 1),
+            Position = UDim2.fromOffset(10, 0),
             BackgroundTransparency = 0.90,
             BorderSizePixel = 0,
             Parent = bar,
@@ -3905,8 +3905,10 @@ function Library:SetWatermark(text)
             return d
         end
         local function stat(str, key, size, font)
-            return textLabel(bar, str, key, UDim2.fromOffset(60, 18), nil,
+            local l = textLabel(bar, str, key, UDim2.fromOffset(60, 18), nil,
                 size or 10, font or Library.FontMedium)
+            Library._textFit[l] = nil -- width is computed dynamically by _layoutWatermark
+            return l
         end
 
         local titleLbl = stat("", "Text", 11, Library.FontBold)
@@ -3943,6 +3945,7 @@ function Library:SetWatermark(text)
                 local secs = math.floor(os.clock() - wm.Start)
                 wm.Time.Text = string.format("%02d:%02d:%02d",
                     math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
+                self:_layoutWatermark()
             end
         end)
     end
@@ -3955,35 +3958,43 @@ end
 function Library:_layoutWatermark()
     local wm = self._watermark
     if not wm then return end
-    local titleW = math.max(92, #wm.Title.Text * 7 + 18)
-    local x = 16
-    wm.Title.Size = UDim2.fromOffset(titleW, 18)
-    wm.Title.Position = UDim2.fromOffset(x, 5)
-    x = x + titleW + 14
-
+    local pad, gap, h = 10, 8, 24
+    local x = pad
+    local function textWidth(lbl)
+        local txt = tostring(lbl.Text or "")
+        local w = 0
+        local okSvc, svc = pcall(function() return game:GetService("TextService") end)
+        if okSvc and svc then
+            local okM, m = pcall(function()
+                return svc:GetTextSize(txt, lbl.TextSize, lbl.Font, Vector2.new(1200, 40))
+            end)
+            if okM then w = m.X end
+        end
+        if w <= 0 then w = #txt * lbl.TextSize * 0.56 end
+        return math.ceil(w) + 2
+    end
+    local function placeLabel(lbl)
+        local w = textWidth(lbl)
+        lbl.Size = UDim2.fromOffset(w, 18)
+        lbl.Position = UDim2.fromOffset(x, 3)
+        x = x + w + gap
+    end
     local function placeDivider(div)
-        div.Position = UDim2.fromOffset(x, 8)
-        div.Size = UDim2.fromOffset(1, 12)
-        x = x + 15
+        div.Position = UDim2.fromOffset(x, 7)
+        div.Size = UDim2.fromOffset(1, 10)
+        x = x + 1 + gap
     end
     local divs = wm.Dividers
-
+    placeLabel(wm.Title)
     placeDivider(divs[1])
-    wm.Fps.Size = UDim2.fromOffset(64, 18)
-    wm.Fps.Position = UDim2.fromOffset(x, 5)
-    x = x + 64 + 14
-
+    placeLabel(wm.Fps)
     placeDivider(divs[2])
-    wm.Ping.Size = UDim2.fromOffset(58, 18)
-    wm.Ping.Position = UDim2.fromOffset(x, 5)
-    x = x + 58 + 14
-
+    placeLabel(wm.Ping)
     placeDivider(divs[3])
-    wm.Time.Size = UDim2.fromOffset(76, 18)
-    wm.Time.Position = UDim2.fromOffset(x, 5)
-    x = x + 76 + 16
-
-    wm.Bar.Size = UDim2.fromOffset(math.min(x, math.max(200, viewport().X - 24)), 28)
+    placeLabel(wm.Time)
+    local total = x - gap + pad
+    wm.Bar.Size = UDim2.fromOffset(
+        math.min(total, math.max(160, viewport().X - 24)), h)
 end
 
 function Library:_refreshWatermark()
