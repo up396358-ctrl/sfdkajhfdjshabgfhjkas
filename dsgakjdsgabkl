@@ -1215,6 +1215,12 @@ local function newValue(kind, idx, default, callback)
     Library.Flags[obj.Idx] = default
     if kind == "Toggle" then
         Library.Toggles[obj.Idx] = obj
+        -- Auto-bind the ESP preview as soon as a toggle named with "esp" is
+        -- created, independent of when deferred auto-setup runs.
+        if string.find(string.lower(obj.Idx), "esp", 1, true)
+            and Library.BindESPToggle and not (Library._espPreview and Library._espPreview.BoundToggle) then
+            pcall(function() Library:BindESPToggle(obj) end)
+        end
     else
         Library.Options[obj.Idx] = obj
     end
@@ -3457,6 +3463,7 @@ function Library:CreateWindow(config)
             if not window._settingsBuilt then
                 self:BuildSettingsSection(window)
             end
+            self:_autoBindESPPreview()
             self:TryAutoLoad()
         end
     end)
@@ -7308,6 +7315,252 @@ end
     return self._reactorWidgets
 end
 
+--------------------------------------------------------------------
+-- 20c. ESP Preview Widget — hidden until an ESP toggle is ON
+-- Exposes Library:GetESPPreview() so your own ESP code can draw into
+-- preview.Overlay (2D) or preview.Viewport (3D) freely.
+--------------------------------------------------------------------
+local function espMakeDummy(parent, player)
+    local okM, model = pcall(function() return Instance.new("Model") end)
+    if not okM then return nil end
+    model.Name = "ESPPreviewDummy"
+    model.Parent = parent
+
+    local bodyColors = nil
+    pcall(function()
+        local ch = player and player.Character
+        bodyColors = ch and ch:FindFirstChildOfClass("BodyColors")
+    end)
+    local function partColor(default, bcProp)
+        if bodyColors then
+            local okC, c = pcall(function() return bodyColors[bcProp] end)
+            if okC and typeof(c) == "Color3" then return c end
+        end
+        return default
+    end
+    local skin = partColor(Color3.fromRGB(224, 178, 142), "HeadColor3")
+    local shirt = partColor(Color3.fromRGB(232, 72, 78), "TorsoColor3")
+    local pants = partColor(Color3.fromRGB(58, 60, 74), "LeftLegColor3")
+
+    local specs = {
+        { "Head",      Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4.55, 0), skin },
+        { "Torso",     Vector3.new(2, 2, 1),       Vector3.new(0, 2.95, 0), shirt },
+        { "Left Arm",  Vector3.new(1, 2, 1),       Vector3.new(-1.5, 2.95, 0), skin },
+        { "Right Arm", Vector3.new(1, 2, 1),       Vector3.new(1.5, 2.95, 0), skin },
+        { "Left Leg",  Vector3.new(1, 2, 1),       Vector3.new(-0.5, 0.95, 0), pants },
+        { "Right Leg", Vector3.new(1, 2, 1),       Vector3.new(0.5, 0.95, 0), pants },
+    }
+    local parts = {}
+    for _, s in ipairs(specs) do
+        local okP, p = pcall(function()
+            local inst = Instance.new("Part")
+            inst.Name = s[1]
+            inst.Size = s[2]
+            inst.Position = s[3]
+            inst.Color = s[4]
+            inst.Material = Enum.Material.SmoothPlastic
+            inst.Anchored = true
+            inst.CanCollide = false
+            inst.Parent = model
+            return inst
+        end)
+        if okP and p then table.insert(parts, p) end
+    end
+    return model, parts
+end
+
+function Library:GetESPPreview()
+    if self._espPreview then return self._espPreview end
+    local vp = viewport()
+    local g = screenGui("HollowoodzESPPreview", 190)
+    local holder = new("Frame", {
+        Name = "ESPPreviewWidget",
+        Size = UDim2.fromOffset(150, 258),
+        Position = UDim2.fromOffset(math.max(8, vp.X - 158), 56),
+        BackgroundTransparency = 0.02,
+        BorderSizePixel = 0,
+        Active = true,
+        Visible = false,
+        Parent = g,
+    })
+    themed(holder, "BackgroundColor3", "Card")
+    corner(holder, Radius.Card)
+    local hs = stroke(holder, "Border", 1, 0.18)
+    hs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    local sheen = new("Frame", {
+        Size = UDim2.new(1, -2, 0, 1), Position = UDim2.fromOffset(1, 0),
+        BackgroundTransparency = 0.92, BorderSizePixel = 0, ZIndex = 2, Parent = holder,
+    })
+    themed(sheen, "BackgroundColor3", "Highlight")
+
+    local header = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1,
+        Text = "", AutoButtonColor = false, ZIndex = 2, Parent = holder,
+    })
+    local dot = new("Frame", {
+        Size = UDim2.fromOffset(3, 11), Position = UDim2.fromOffset(9, 7.5),
+        BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 3, Parent = header,
+    })
+    corner(dot, 999)
+    themed(dot, "BackgroundColor3", "Accent")
+    local hdrLbl = textLabel(header, "ESP Preview", "Text",
+        UDim2.new(1, -32, 1, 0), UDim2.fromOffset(20, 0), 12, Library.FontBold)
+    hdrLbl.ZIndex = 3
+    local rule = new("Frame", {
+        Size = UDim2.new(1, -12, 0, 1), Position = UDim2.fromOffset(6, 26),
+        BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 2, Parent = holder,
+    })
+    themed(rule, "BackgroundColor3", "Border")
+
+    local dragging, dragStart, origin, moved = false, nil, nil, false
+    header.InputBegan:Connect(function(input)
+        if not isPointer(input) then return end
+        dragging, moved = true, false
+        dragStart, origin = input.Position, holder.Position
+    end)
+    connect(UserInputService.InputChanged, function(input)
+        if not dragging or not isMove(input) then return end
+        local d = input.Position - dragStart
+        if math.abs(d.X) > 3 or math.abs(d.Y) > 3 then moved = true end
+        if moved then
+            holder.Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X,
+                origin.Y.Scale, origin.Y.Offset + d.Y)
+        end
+    end)
+    connect(UserInputService.InputEnded, function(input)
+        if not dragging or not isPointer(input) then return end
+        dragging = false
+    end)
+
+    local nameLbl = textLabel(holder, LocalPlayer and LocalPlayer.Name or "Player", "Text",
+        UDim2.new(1, -12, 0, 16), UDim2.fromOffset(6, 32), 10, Library.FontBold)
+    nameLbl.TextXAlignment = Enum.TextXAlignment.Center
+    nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+    local port = new("ViewportFrame", {
+        Size = UDim2.fromOffset(96, 168),
+        Position = UDim2.new(0.5, -48, 0, 54),
+        BackgroundTransparency = 0.15,
+        BorderSizePixel = 0,
+        Parent = holder,
+    })
+    themed(port, "BackgroundColor3", "Background")
+    corner(port, Radius.Control)
+    local portStroke = stroke(port, "Border", 1, 0.28)
+    portStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+
+    local cam
+    pcall(function()
+        cam = Instance.new("Camera")
+        cam.CFrame = CFrame.new(0, 2.4, 6.1) * CFrame.Angles(0, math.rad(12), 0)
+        port.CurrentCamera = cam
+    end)
+    local okD, dummy, parts = pcall(espMakeDummy, port, LocalPlayer)
+    if not okD then dummy, parts = nil, nil end
+
+    -- 2D overlay: your ESP code can freely add boxes, tracers, skeleton lines,
+    -- health bars, labels, etc. directly into this frame.
+    local overlay = new("Frame", {
+        Name = "ESPDrawOverlay",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Parent = port,
+    })
+    local defaultBox = new("Frame", {
+        Name = "DefaultESPBox",
+        Size = UDim2.new(0.56, 0, 0.74, 0),
+        Position = UDim2.new(0.22, 0, 0.13, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Parent = overlay,
+    })
+    local boxStroke = stroke(defaultBox, "Accent", 1, 0.12)
+
+    local distLbl = textLabel(holder, "420M", "TextDim",
+        UDim2.new(1, -12, 0, 14), UDim2.fromOffset(6, 226), 10, Library.FontMedium)
+    distLbl.TextXAlignment = Enum.TextXAlignment.Center
+    local clockLbl = textLabel(holder, "Clock 17", "TextMuted",
+        UDim2.new(1, -12, 0, 12), UDim2.fromOffset(6, 240), 9, Library.FontMedium)
+    clockLbl.TextXAlignment = Enum.TextXAlignment.Center
+
+    local preview = {
+        Gui = g, Holder = holder, Viewport = port, Overlay = overlay,
+        Camera = cam, Model = dummy, Parts = parts,
+        NameLabel = nameLbl, DistanceLabel = distLbl, ClockLabel = clockLbl,
+        DefaultBox = defaultBox, DefaultBoxStroke = boxStroke,
+        DrawCallbacks = {}, Enabled = false, Toggle = nil,
+    }
+    self._espPreview = preview
+
+    function preview:Draw()
+        for _, fn in ipairs(self.DrawCallbacks) do
+            pcall(fn, self)
+        end
+    end
+    return preview
+end
+
+function Library:SetESPPreviewEnabled(on)
+    local p = self:GetESPPreview()
+    p.Enabled = on and true or false
+    p.Holder.Visible = p.Enabled
+    p.Gui.Enabled = p.Enabled
+    if p.Enabled then p:Draw() end
+    return p.Enabled
+end
+
+-- Connects the preview to any Toggle object (from AddToggle).
+function Library:BindESPToggle(toggle)
+    local p = self:GetESPPreview()
+    if p.BoundToggle == toggle then
+        self:SetESPPreviewEnabled(toggle.Value == true)
+        return true
+    end
+    p.Toggle = toggle
+    p.BoundToggle = toggle
+    if not toggle then return false end
+    toggle:OnChanged(function(v)
+        self:SetESPPreviewEnabled(v == true)
+    end)
+    self:SetESPPreviewEnabled(toggle.Value == true)
+    return true
+end
+
+-- Register your own ESP drawing function: fn(preview)
+-- preview.Overlay  -> 2D GuiObject parent (boxes, lines, labels...)
+-- preview.Viewport -> 3D ViewportFrame (Parts, Highlights...)
+function Library:RegisterESPSystem(fn)
+    local p = self:GetESPPreview()
+    if type(fn) == "function" then
+        table.insert(p.DrawCallbacks, fn)
+        if p.Enabled then pcall(fn, p) end
+    end
+    return p
+end
+
+function Library:SetESPPreviewInfo(playerName, distance, clock)
+    local p = self:GetESPPreview()
+    if playerName ~= nil then p.NameLabel.Text = tostring(playerName) end
+    if distance ~= nil then p.DistanceLabel.Text = tostring(distance) end
+    if clock ~= nil then p.ClockLabel.Text = tostring(clock) end
+end
+
+-- Automatically binds to the first toggle whose name/id/title mentions ESP.
+function Library:_autoBindESPPreview()
+    local best = nil
+    for _, t in pairs(self.Toggles or {}) do
+        local idx = string.lower(tostring(t.Idx or ""))
+        if string.find(idx, "esp", 1, true) then
+            best = t
+            break
+        end
+        if not best and idx == "enabled" then best = t end
+    end
+    if best then self:BindESPToggle(best) end
+end
+
+
 -- 21. Visibility, popups, callbacks, lifecycle
 --------------------------------------------------------------------
 function Library:Show()
@@ -7365,6 +7618,7 @@ function Library:Unload()
         self._overlay,
         self._notifyGui,
         self._watermark and self._watermark.Gui,
+        self._espPreview and self._espPreview.Gui,
         keyListGui,
     }
     for _, w in pairs(self._reactorWidgets or {}) do
@@ -7374,6 +7628,7 @@ function Library:Unload()
         pcall(function() g:Destroy() end)
     end
     self._reactorWidgets = nil
+    self._espPreview = nil
     -- Clear session-only credentials on unload
     self.SpotifyToken = nil
     self.SpotifyDc = nil
