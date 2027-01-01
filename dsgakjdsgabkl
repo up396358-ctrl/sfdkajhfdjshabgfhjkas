@@ -89,7 +89,6 @@ local Env = {
 --------------------------------------------------------------------
 local Library = {
     Version       = "13.0.0",
-    Animate       = true,
     DisplayName   = LocalPlayer and LocalPlayer.Name or "Player",
     ShowAvatar    = true,
     ShowProfile   = true,
@@ -628,17 +627,6 @@ function Util.tween(obj, props, info)
     return t
 end
 local tween = Util.tween
-
--- Cancels any in-flight tween on the same object before starting a new one,
--- so rapid show/hide, tab-switch or collapse clicks never fight each other.
-local activeTweens = setmetatable({}, { __mode = "k" })
-local function smoothTween(obj, props, dur)
-    local prev = activeTweens[obj]
-    if prev then pcall(function() prev:Cancel() end) end
-    local t = tween(obj, props, dur or 0.22)
-    activeTweens[obj] = t
-    return t
-end
 
 -- Sets a property to a theme color and remembers the key for live recoloring
 function Util.themed(obj, prop, key)
@@ -1446,36 +1434,11 @@ local function makeGroup(col, title, iconName, tab)
     })
 
     local open = true
-    local animGen = 0
-    local cardScale = new("UIScale", { Scale = 1, Parent = card })
     header.MouseButton1Click:Connect(function()
         open = not open
-        animGen = animGen + 1
-        local gen = animGen
-        if not Library.Animate then
-            divider.Visible = open
-            body.Visible = open
-            chevron.Rotation = open and 0 or -90
-            return
-        end
-        smoothTween(chevron, { Rotation = open and 0 or -90 }, 0.22)
-        smoothTween(cardScale, { Scale = open and 1 or 0.985 }, 0.22)
-        if open then
-            divider.Visible = true
-            body.Visible = true
-            body.Position = UDim2.fromOffset(0, 8)
-            local tb = smoothTween(body, { Position = UDim2.fromOffset(0, 0) }, 0.24)
-            tb.Completed:Connect(function()
-                if gen == animGen and open and divider.Parent then divider.Visible = true end
-            end)
-        else
-            divider.Visible = false
-            body.Position = UDim2.fromOffset(0, 0)
-            local tb = smoothTween(body, { Position = UDim2.fromOffset(0, -6) }, 0.18)
-            tb.Completed:Connect(function()
-                if gen == animGen and not open and body.Parent then body.Visible = false end
-            end)
-        end
+        divider.Visible = open
+        body.Visible = open
+        chevron.Rotation = open and 0 or -90
     end)
     header.MouseEnter:Connect(function()
         themedTween(card, "BackgroundColor3", "CardHover", Anim.Quick)
@@ -1497,24 +1460,7 @@ end
 -- 10. Groupbox controls
 --------------------------------------------------------------------
 function Group:SetVisible(v)
-    local card = self.Card
-    if Library.Animate then
-        local sc = card:FindFirstChildOfClass("UIScale")
-            or new("UIScale", { Parent = card })
-        self._animGen = (self._animGen or 0) + 1
-        local gen = self._animGen
-        if v then
-            card.Visible = true
-            smoothTween(sc, { Scale = 1 }, 0.22)
-        else
-            local t = smoothTween(sc, { Scale = 0.97 }, 0.18)
-            t.Completed:Connect(function()
-                if gen == self._animGen and card.Parent then card.Visible = false end
-            end)
-        end
-    else
-        card.Visible = v and true or false
-    end
+    self.Card.Visible = v and true or false
 end
 
 function Group:AddLabel(text, opts)
@@ -2134,19 +2080,12 @@ function Group:AddDropdown(idx, opts)
         return topH + bodyH + 2
     end
 
-    local ddAnimGen = 0
     closeList = function()
         if not isOpen then return end
         isOpen = false
-        ddAnimGen = ddAnimGen + 1
+        r.Size = UDim2.new(1, 0, 0, 42)
         listHolder.Visible = false
-        if Library.Animate then
-            smoothTween(r, { Size = UDim2.new(1, 0, 0, 42) }, 0.2)
-            smoothTween(arrow, { Rotation = 0 }, 0.2)
-        else
-            r.Size = UDim2.new(1, 0, 0, 42)
-            arrow.Rotation = 0
-        end
+        arrow.Rotation = 0
         themedTween(boxStroke, "Color", "FieldBorder", Anim.Quick)
         tween(boxStroke, { Transparency = 0.26 }, Anim.Quick)
         if Library._popup and Library._popup.frame == listHolder then
@@ -2164,14 +2103,8 @@ function Group:AddDropdown(idx, opts)
         local h = measure()
         listHolder.Size = UDim2.new(1, 0, 0, h)
         listHolder.Visible = true
-        if Library.Animate then
-            ddAnimGen = ddAnimGen + 1
-            smoothTween(r, { Size = UDim2.new(1, 0, 0, 44 + h) }, 0.22)
-            smoothTween(arrow, { Rotation = 180 }, 0.22)
-        else
-            r.Size = UDim2.new(1, 0, 0, 44 + h)
-            arrow.Rotation = 180
-        end
+        r.Size = UDim2.new(1, 0, 0, 44 + h)
+        arrow.Rotation = 180
         themedTween(boxStroke, "Color", "Accent", Anim.Quick)
         tween(boxStroke, { Transparency = 0.12 }, Anim.Quick)
         Library._popup = { frame = listHolder, anchor = box, close = closeList }
@@ -2197,11 +2130,7 @@ function Group:AddDropdown(idx, opts)
         rebuildRows()
         local h = measure()
         listHolder.Size = UDim2.new(1, 0, 0, h)
-        if Library.Animate then
-            smoothTween(r, { Size = UDim2.new(1, 0, 0, 44 + h) }, 0.18)
-        else
-            r.Size = UDim2.new(1, 0, 0, 44 + h)
-        end
+        r.Size = UDim2.new(1, 0, 0, 44 + h)
     end)
 
     obj._visual = function()
@@ -3185,9 +3114,6 @@ function Library:CreateWindow(config)
 
     makeDraggable(brand, outer, function() return window.Locked end)
     makeDraggable(topBar, outer, function() return window.Locked end)
-    local winScale = new("UIScale", { Scale = 1, Parent = outer })
-    window._winScale = winScale
-    local winAnimGen = 0
 
     function window:SetVisible(v)
         v = v and true or false
@@ -3202,25 +3128,7 @@ function Library:CreateWindow(config)
             end
         end
         Library:_closePopup()
-        if Library.Animate then
-            winAnimGen = winAnimGen + 1
-            local gen = winAnimGen
-            if v then
-                outer.Visible = true
-                smoothTween(winScale, { Scale = 1 }, 0.24)
-                smoothTween(outer, { BackgroundTransparency = 0 }, 0.22)
-            else
-                smoothTween(winScale, { Scale = 0.96 }, 0.18)
-                local t = smoothTween(outer, { BackgroundTransparency = 0.3 }, 0.18)
-                t.Completed:Connect(function()
-                    if gen == winAnimGen and not self.Visible and outer.Parent then
-                        outer.Visible = false
-                    end
-                end)
-            end
-        else
-            outer.Visible = v
-        end
+        outer.Visible = v
         if self._refreshMobilePill then self._refreshMobilePill() end
     end
 
@@ -3340,19 +3248,11 @@ function Library:CreateWindow(config)
         end
         if not target then return false end
 
-        local prev = self.ActiveTab
         self.ActiveTab = target
         Library:_closePopup()
         setHeader(target)
         for _, t in ipairs(self.Tabs) do
             t._setActive(t == target)
-        end
-        if Library.Animate and prev and prev ~= target and target._page then
-            target._page.Position = UDim2.fromOffset(0, 10)
-            smoothTween(target._page, { Position = UDim2.fromOffset(0, 0) }, 0.26)
-            if target._navBar then
-                smoothTween(target._navBar, { Size = UDim2.fromOffset(3, 20) }, 0.26)
-            end
         end
         return true
     end
