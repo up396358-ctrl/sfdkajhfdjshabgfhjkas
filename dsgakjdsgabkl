@@ -3865,7 +3865,7 @@ function Library:SetWatermark(text)
         local bar = new("Frame", {
             Name = "WatermarkBar",
             AnchorPoint = Vector2.new(0.5, 0),
-            Size = UDim2.fromOffset(320, 30),
+            Size = UDim2.fromOffset(340, 34),
             Position = UDim2.new(0.5, 0, 0, 56),
             BackgroundTransparency = 0.05,
             BorderSizePixel = 0,
@@ -3873,10 +3873,18 @@ function Library:SetWatermark(text)
             Parent = g,
         })
         themed(bar, "BackgroundColor3", "Card")
-        corner(bar, 15)
-        local ws = stroke(bar, "Border", 1, 0.24)
+        corner(bar, 17)
+        local ws = stroke(bar, "Border", 1, 0.22)
         ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        pad(bar, 14, 0, 14, 0)
+        local sheen = new("Frame", {
+            Size = UDim2.new(1, -24, 0, 1),
+            Position = UDim2.fromOffset(12, 0),
+            BackgroundTransparency = 0.88,
+            BorderSizePixel = 0,
+            Parent = bar,
+        })
+        themed(sheen, "BackgroundColor3", "Highlight")
+        pad(bar, 16, 0, 16, 0)
         connect(bar.MouseEnter, function()
             themedTween(ws, "Color", "Accent", Anim.Quick)
             tween(ws, { Transparency = 0.10 }, Anim.Quick)
@@ -3888,10 +3896,12 @@ function Library:SetWatermark(text)
 
         local lbl = new("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(0, 22),
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.fromOffset(0, 24),
             AutomaticSize = Enum.AutomaticSize.X,
             Font = Library.FontBold,
-            TextSize = 14,
+            TextSize = 16,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "",
             Parent = bar,
@@ -3954,7 +3964,7 @@ function Library:_layoutWatermark()
         if okM then w = m.X end
     end
     if w <= 0 then w = #tostring(wm.Label.Text) * wm.Label.TextSize * 0.55 end
-    wm.Bar.Size = UDim2.fromOffset(math.ceil(w) + 28, 30)
+    wm.Bar.Size = UDim2.fromOffset(math.ceil(w) + 32, 34)
 end
 
 function Library:_refreshWatermark()
