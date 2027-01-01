@@ -7582,16 +7582,15 @@ function Library:GetESPPreview()
         end
     end
 
-    -- Gentle bounded turn in place (about +/-20 deg) around the Model's own
-    -- pivot: the camera stays fixed and the character never leaves view.
+    -- Slow continuous in-place spin around the Model's own pivot using
+    -- PivotTo (stable, centered, never drifts out of view).
     local spin = 0
     connect(RunService.RenderStepped, function(dt)
         if not preview.Enabled or not cam then return end
-        spin = spin + dt * 0.8
-        local sway = math.sin(spin) * 0.35
+        spin = (spin + dt * 0.45) % (math.pi * 2)
         pcall(function()
             if preview.Model and preview.Model.Parent and preview.BasePivot then
-                preview.Model:PivotTo(preview.BasePivot * CFrame.Angles(0, sway, 0))
+                preview.Model:PivotTo(preview.BasePivot * CFrame.Angles(0, spin, 0))
             end
         end)
     end)
