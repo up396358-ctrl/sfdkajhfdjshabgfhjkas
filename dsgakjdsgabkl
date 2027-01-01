@@ -3865,7 +3865,7 @@ function Library:SetWatermark(text)
         local bar = new("Frame", {
             Name = "WatermarkBar",
             AnchorPoint = Vector2.new(0.5, 0),
-            Size = UDim2.fromOffset(280, 24),
+            Size = UDim2.fromOffset(320, 30),
             Position = UDim2.new(0.5, 0, 0, 56),
             BackgroundTransparency = 0.05,
             BorderSizePixel = 0,
@@ -3873,10 +3873,10 @@ function Library:SetWatermark(text)
             Parent = g,
         })
         themed(bar, "BackgroundColor3", "Card")
-        corner(bar, 12)
+        corner(bar, 15)
         local ws = stroke(bar, "Border", 1, 0.24)
         ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-        pad(bar, 12, 0, 12, 0)
+        pad(bar, 14, 0, 14, 0)
         connect(bar.MouseEnter, function()
             themedTween(ws, "Color", "Accent", Anim.Quick)
             tween(ws, { Transparency = 0.10 }, Anim.Quick)
@@ -3888,10 +3888,10 @@ function Library:SetWatermark(text)
 
         local lbl = new("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(0, 18),
+            Size = UDim2.fromOffset(0, 22),
             AutomaticSize = Enum.AutomaticSize.X,
-            Font = Library.FontMedium,
-            TextSize = 11,
+            Font = Library.FontBold,
+            TextSize = 14,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "",
             Parent = bar,
@@ -3954,7 +3954,7 @@ function Library:_layoutWatermark()
         if okM then w = m.X end
     end
     if w <= 0 then w = #tostring(wm.Label.Text) * wm.Label.TextSize * 0.55 end
-    wm.Bar.Size = UDim2.fromOffset(math.ceil(w) + 24, 24)
+    wm.Bar.Size = UDim2.fromOffset(math.ceil(w) + 28, 30)
 end
 
 function Library:_refreshWatermark()
