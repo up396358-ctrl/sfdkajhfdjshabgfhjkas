@@ -2160,22 +2160,38 @@ function Group:AddDropdown(idx, opts)
     -- Raise the dropdown's ancestor chain while open so the row-parented popup
     -- paints above sibling controls even if the executor forces ParentChild
     -- ZIndex, and disable ancestor clipping so it extends past the card.
+    local childOffsets = {}
+    for _, c in ipairs(popup:GetDescendants()) do
+        if c:IsA("GuiObject") then childOffsets[c] = c.ZIndex - 200 end
+    end
     local raised, unclipped = nil, nil
     local function liftChain(on)
         if on then
             if raised then return end
             raised, unclipped = {}, {}
+            local chain = {}
+            local maxZ = 200
             local cur = r
             while cur and not cur:IsA("ScreenGui") do
                 if cur:IsA("GuiObject") then
-                    table.insert(raised, { obj = cur, z = cur.ZIndex })
-                    cur.ZIndex = 200
-                    if cur.ClipsDescendants then
-                        table.insert(unclipped, cur)
-                        cur.ClipsDescendants = false
-                    end
+                    table.insert(chain, cur)
+                    if cur.ZIndex > maxZ then maxZ = cur.ZIndex end
                 end
                 cur = cur.Parent
+            end
+            for _, obj in ipairs(chain) do
+                table.insert(raised, { obj = obj, z = obj.ZIndex })
+                obj.ZIndex = math.max(obj.ZIndex, maxZ + 10)
+                if obj.ClipsDescendants then
+                    table.insert(unclipped, obj)
+                    obj.ClipsDescendants = false
+                end
+            end
+            local base = maxZ + 20
+            popup.ZIndex = base
+            popupShadow.ZIndex = base - 1
+            for c, off in pairs(childOffsets) do
+                if c.Parent then c.ZIndex = base + off end
             end
         else
             for _, rec in ipairs(raised or {}) do
