@@ -7315,8 +7315,15 @@ do
                     keys[obj] = rec
                 end
                 for prop, key in pairs(rec) do
-                    local c = Library.Theme[key]
-                    if c and obj[prop] ~= c then obj[prop] = c end
+                    -- Register with the main theme system so every preset
+                    -- switch recolours this object via _applyTheme directly.
+                    local entry = Library._registry[obj]
+                    if not entry or entry[prop] ~= key then
+                        themed(obj, prop, key)
+                    else
+                        local c = Library.Theme[key]
+                        if c and obj[prop] ~= c then obj[prop] = c end
+                    end
                 end
             end)
         end
