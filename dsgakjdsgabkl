@@ -7282,8 +7282,41 @@ Library.ShowReactorWidgets = function(self, enabled)
     gui.Enabled = enabled ~= false
 end
 
--- Link the classic widget palette to the UI theme so preset changes recolor
--- the panels, headers, rows, inputs, borders, accents and text automatically.
+-- Explicitly register the main Players/Servers surfaces with the theme
+-- registry so their backgrounds always track Theme.Background on presets.
+do
+    local function reg(obj, prop, key)
+        if obj then themed(obj, prop, key) end
+    end
+    local function regStroke(parent, key)
+        if parent then
+            for _, c in ipairs(parent:GetChildren()) do
+                if c:IsA("UIStroke") then reg(c, "Color", key) end
+            end
+        end
+    end
+    reg(plWin, "BackgroundColor3", "Background")
+    reg(srvWin, "BackgroundColor3", "Background")
+    reg(plHead, "BackgroundColor3", "Card")
+    reg(srvHead, "BackgroundColor3", "Card")
+    regStroke(plWin, "Border")
+    regStroke(srvWin, "Border")
+    reg(plScroll, "ScrollBarImageColor3", "Accent")
+    reg(srvScroll, "ScrollBarImageColor3", "Accent")
+    reg(plSearch, "BackgroundColor3", "Field")
+    reg(plSearch, "TextColor3", "Text")
+    reg(plSearch, "PlaceholderColor3", "TextMuted")
+    reg(jobInput, "BackgroundColor3", "Field")
+    reg(jobInput, "TextColor3", "Text")
+    reg(jobInput, "PlaceholderColor3", "TextMuted")
+    reg(filterBtn, "BackgroundColor3", "CardHover")
+    reg(filterBtn, "TextColor3", "Text")
+    reg(joinJobBtn, "BackgroundColor3", "CardHover")
+    reg(joinJobBtn, "TextColor3", "Text")
+end
+
+-- Link the remaining classic widget palette to the UI theme (rows, borders,
+-- accents and text) so preset changes recolor everything automatically.
 do
     local classicByColor = {}
     for k, c in pairs(Theme) do classicByColor[c] = k end
