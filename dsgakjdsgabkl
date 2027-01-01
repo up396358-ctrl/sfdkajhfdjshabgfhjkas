@@ -1956,9 +1956,32 @@ function Group:AddDropdown(idx, opts)
 
     local closeList
 
+    -- Measures how tall an option row must be to show the full name wrapped.
+    local function optionHeight(txt, avail, font, size)
+        avail = math.max(40, avail)
+        local h = size * 1.4
+        local okSvc, svc = pcall(function() return game:GetService("TextService") end)
+        if okSvc and svc then
+            local okM, m = pcall(function()
+                return svc:GetTextSize(tostring(txt), size, font, Vector2.new(avail, 1000))
+            end)
+            if okM then h = math.max(size * 1.4, m.Y + 6) end
+        else
+            local perLine = math.max(8, math.floor(avail / (size * 0.56)))
+            local lines = math.max(1, math.ceil(#tostring(txt) / perLine))
+            h = lines * (size * 1.35) + 6
+        end
+        return math.ceil(math.max(22, h))
+    end
+
     local function makeRow(v, order)
+        local rightInset = multi and 34 or 10
+        local rawW = box.AbsoluteSize.X
+        local avail = (type(rawW) == "number" and rawW > 40 and rawW < 1000)
+            and (rawW - 10 - rightInset - 6) or (160 - 10 - rightInset)
+        local rowH = optionHeight(v, avail, Library.FontMedium, 12)
         local row = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 22),
+            Size = UDim2.new(1, 0, 0, rowH),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Text = "",
@@ -1969,22 +1992,23 @@ function Group:AddDropdown(idx, opts)
         themed(row, "BackgroundColor3", "CardHover")
         corner(row, Radius.Tiny)
 
-        local rightInset = multi and 34 or 10
         local lbl = new("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, -(10 + rightInset), 1, 0),
-            Position = UDim2.fromOffset(10, 0),
+            Size = UDim2.new(1, -(10 + rightInset), 1, -4),
+            Position = UDim2.fromOffset(10, 2),
             Text = v,
             Font = Library.FontMedium,
             TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextWrapped = true,
+            TextTruncate = Enum.TextTruncate.None,
             Parent = row,
         })
         themed(lbl, "TextColor3", "Text")
-        pcall(function() fitLabel(lbl, lbl.Size.X.Offset, 22, 12, lbl.Font) end)
+        Library._textFit[lbl] = nil
 
-        local rw = { frame = row, value = v, label = lbl, hover = false }
+        local rw = { frame = row, value = v, label = lbl, height = rowH, hover = false }
         if multi then
             local cbox = new("Frame", {
                 AnchorPoint = Vector2.new(1, 0.5),
@@ -2043,7 +2067,11 @@ function Group:AddDropdown(idx, opts)
         local topH = hasSearch and 30 or 4
         local count = #rows
         local shown = count > 0 and math.min(count, DROP_MAX_ROWS) or 1
-        local bodyH = 4 + shown * 22 + math.max(0, shown - 1) * 2
+        local bodyH = 4
+        for i = 1, shown do
+            bodyH = bodyH + (rows[i] and rows[i].height or 22)
+                + (i > 1 and 2 or 0)
+        end
         scroll.Visible = count > 0
         scroll.Position = UDim2.fromOffset(0, topH)
         scroll.Size = UDim2.new(1, 0, 0, bodyH)
