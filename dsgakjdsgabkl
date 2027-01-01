@@ -73,6 +73,32 @@ local TextService      = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
 
+-- Remove any previous Hollowoodz instance before building a new one.
+-- Prevents duplicate menus, stale tweens/loops and the resulting UI lag when
+-- the script is re-executed or an older build is still running.
+pcall(function()
+    local function sweep(root)
+        if not root or type(root.GetChildren) ~= "function" then return end
+        for _, child in ipairs(root:GetChildren()) do
+            if child:IsA("ScreenGui") then
+                local n = tostring(child.Name)
+                if string.sub(n, 1, 10) == "Hollowoodz" or n == "ClassicWidgetSuite" then
+                    pcall(function() child:Destroy() end)
+                end
+            end
+        end
+    end
+    local okHui, hui = pcall(gethui)
+    sweep(okHui and hui or nil)
+    sweep(CoreGui)
+    if LocalPlayer then
+        local okPg, pg = pcall(function()
+            return LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        end)
+        sweep(okPg and pg or nil)
+    end
+end)
+
 -- Executor capabilities, checked once so every feature degrades cleanly
 local Env = {
     CanWriteFiles = type(writefile) == "function",
