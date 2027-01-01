@@ -3921,13 +3921,23 @@ end
 
 function Library:_applyTheme()
     self:_ensureTextContrast()
+    -- One pcall per object (not per property) and skip unchanged colours to
+    -- keep preset switching instant even with thousands of themed instances.
+    local cache = {}
+    local function colorOf(key)
+        local c = cache[key]
+        if c == nil then c = Theme[key] cache[key] = c end
+        return c
+    end
     for obj, props in pairs(self._registry) do
-        for prop, key in pairs(props) do
-            local c = Theme[key]
-            if c then
-                pcall(function() obj[prop] = c end)
+        pcall(function()
+            for prop, key in pairs(props) do
+                local c = colorOf(key)
+                if c and obj[prop] ~= c then
+                    obj[prop] = c
+                end
             end
-        end
+        end)
     end
     -- Reapply active/inactive tab states so navigation always matches the theme
     for _, w in ipairs(self._windows) do
@@ -4067,8 +4077,7 @@ function Library:SetPreset(name)
     end
     self:_recomputeDerived()
     self.CurrentPreset = name
-    self:_applyTheme()
-    self:_refreshMulticolor()
+    self:_applyTheme() -- already refreshes multicolor gradients
     return true
 end
 
@@ -7279,7 +7288,7 @@ do
     local classicByColor = {}
     for k, c in pairs(Theme) do classicByColor[c] = k end
     local themeMap = {
-        Panel = "Card", HeaderBg = "Background", Row = "CardHover",
+        Panel = "Background", HeaderBg = "Card", Row = "CardHover",
         RowHover = "CardHover", Input = "Field", Border = "Border",
         Accent = "Accent", AccentDim = "AccentSoft", Green = "Success",
         Red = "Risk", Yellow = "AccentGlow", Text = "Text",
@@ -7289,25 +7298,27 @@ do
         "ScrollBarImageColor3", "PlaceholderColor3" }
     local keys = setmetatable({}, { __mode = "k" })
     Library._syncClassicWidgets = function()
+        -- One pcall per instance and cache each property's theme key, so
+        -- switching presets doesn't allocate thousands of closures per frame.
         for _, obj in ipairs(gui:GetDescendants()) do
-            local rec = keys[obj]
-            if not rec then rec = {} keys[obj] = rec end
-            for _, prop in ipairs(props) do
-                local ok, c = pcall(function() return obj[prop] end)
-                if ok and typeof(c) == "Color3" then
-                    local key = rec[prop]
-                    if not key then
-                        local ck = classicByColor[c]
-                        if ck and themeMap[ck] then
-                            key = themeMap[ck]
-                            rec[prop] = key
+            pcall(function()
+                local rec = keys[obj]
+                if not rec then
+                    rec = {}
+                    for _, prop in ipairs(props) do
+                        local c = obj[prop]
+                        if typeof(c) == "Color3" then
+                            local ck = classicByColor[c]
+                            if ck and themeMap[ck] then rec[prop] = themeMap[ck] end
                         end
                     end
-                    if key and Library.Theme[key] then
-                        pcall(function() obj[prop] = Library.Theme[key] end)
-                    end
+                    keys[obj] = rec
                 end
-            end
+                for prop, key in pairs(rec) do
+                    local c = Library.Theme[key]
+                    if c and obj[prop] ~= c then obj[prop] = c end
+                end
+            end)
         end
     end
     Library:_syncClassicWidgets()
@@ -7384,18 +7395,27 @@ end
 function Library:GetESPPreview()
     if self._espPreview then return self._espPreview end
     local vp = viewport()
+    local win = self.Window
+    local wx, wy = vp.X / 2 - 300, vp.Y / 2 - 207
+    if win and win._outer then
+        local okP, pos = pcall(function() return win._outer.AbsolutePosition end)
+        if okP and type(pos) == "userdata" then wx, wy = pos.X, pos.Y end
+    end
+    local px = wx + 600 + 8
+    if px + 210 > vp.X - 8 then px = wx - 210 - 8 end
+    if px < 8 then px = math.max(8, vp.X - 218) end
     local g = screenGui("HollowoodzESPPreview", 190)
     local holder = new("Frame", {
         Name = "ESPPreviewWidget",
         Size = UDim2.fromOffset(210, 360),
-        Position = UDim2.fromOffset(math.max(8, vp.X - 218), 56),
+        Position = UDim2.fromOffset(px, wy),
         BackgroundTransparency = 0.04,
         BorderSizePixel = 0,
         Active = true,
         Visible = false,
         Parent = g,
     })
-    themed(holder, "BackgroundColor3", "Card")
+    themed(holder, "BackgroundColor3", "Background")
     corner(holder, Radius.Card)
     local hs = stroke(holder, "Border", 1, 0.16)
     hs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
@@ -7451,7 +7471,7 @@ function Library:GetESPPreview()
         BorderSizePixel = 0,
         Parent = holder,
     })
-    themed(port, "BackgroundColor3", "Background")
+    themed(port, "BackgroundColor3", "Card")
     corner(port, Radius.Card)
     local portStroke = stroke(port, "Border", 1, 0.22)
     portStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
