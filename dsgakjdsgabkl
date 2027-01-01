@@ -3865,7 +3865,7 @@ function Library:SetWatermark(text)
         local bar = new("Frame", {
             Name = "WatermarkBar",
             AnchorPoint = Vector2.new(0.5, 0),
-            Size = UDim2.fromOffset(360, 24),
+            Size = UDim2.fromOffset(280, 24),
             Position = UDim2.new(0.5, 0, 0, 56),
             BackgroundTransparency = 0.05,
             BorderSizePixel = 0,
@@ -3876,6 +3876,7 @@ function Library:SetWatermark(text)
         corner(bar, 12)
         local ws = stroke(bar, "Border", 1, 0.24)
         ws.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        pad(bar, 12, 0, 12, 0)
         connect(bar.MouseEnter, function()
             themedTween(ws, "Color", "Accent", Anim.Quick)
             tween(ws, { Transparency = 0.10 }, Anim.Quick)
@@ -3885,44 +3886,22 @@ function Library:SetWatermark(text)
             tween(ws, { Transparency = 0.24 }, Anim.Quick)
         end)
 
-        local sheen = new("Frame", {
-            Size = UDim2.new(1, -20, 0, 1),
-            Position = UDim2.fromOffset(10, 0),
-            BackgroundTransparency = 0.90,
-            BorderSizePixel = 0,
+        local lbl = new("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(0, 18),
+            AutomaticSize = Enum.AutomaticSize.X,
+            Font = Library.FontMedium,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Text = "",
             Parent = bar,
         })
-        themed(sheen, "BackgroundColor3", "Highlight")
-
-        local function divider()
-            local d = new("Frame", {
-                Size = UDim2.fromOffset(1, 12),
-                BackgroundTransparency = 0.35,
-                BorderSizePixel = 0,
-                Parent = bar,
-            })
-            themed(d, "BackgroundColor3", "Border")
-            return d
-        end
-        local function stat(str, key, size, font)
-            local l = textLabel(bar, str, key, UDim2.fromOffset(60, 18), nil,
-                size or 10, font or Library.FontMedium)
-            Library._textFit[l] = nil -- width is computed dynamically by _layoutWatermark
-            return l
-        end
-
-        local titleLbl = stat("", "Text", 11, Library.FontBold)
-        local d1 = divider()
-        local fpsLbl = stat("60 fps", "AccentGlow", 10, Library.FontBold)
-        local d2 = divider()
-        local pingLbl = stat("0 ms", "TextDim")
-        local d3 = divider()
-        local timeLbl = stat("00:00:00", "TextDim")
+        themed(lbl, "TextColor3", "Text")
 
         wm = {
-            Gui = g, Bar = bar, Title = titleLbl, Fps = fpsLbl, Ping = pingLbl,
-            Time = timeLbl, Dividers = { d1, d2, d3 },
-            Frames = 0, Elapsed = 0, FpsValue = 0, Start = os.clock(),
+            Gui = g, Bar = bar, Label = lbl,
+            Name = "", Fps = 0, Ping = 0, Time = "00:00:00",
+            Frames = 0, Elapsed = 0, Start = os.clock(),
         }
         self._watermark = wm
         makeDraggable(bar, bar)
@@ -3932,69 +3911,50 @@ function Library:SetWatermark(text)
             wm.Frames = wm.Frames + 1
             wm.Elapsed = wm.Elapsed + dt
             if wm.Elapsed >= 0.5 then
-                wm.FpsValue = math.floor(wm.Frames / wm.Elapsed + 0.5)
+                wm.Fps = math.floor(wm.Frames / wm.Elapsed + 0.5)
                 wm.Frames = 0
                 wm.Elapsed = 0
-                wm.Fps.Text = tostring(wm.FpsValue) .. " fps"
                 local ping = 0
                 pcall(function()
                     local stats = game:GetService("Stats")
                     ping = math.floor(stats.Network.ServerStatsItem["Data Ping"]:GetValue() + 0.5)
                 end)
-                wm.Ping.Text = tostring(ping) .. " ms"
+                wm.Ping = ping
                 local secs = math.floor(os.clock() - wm.Start)
-                wm.Time.Text = string.format("%02d:%02d:%02d",
+                wm.Time = string.format("%02d:%02d:%02d",
                     math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
-                self:_layoutWatermark()
+                self:_paintWatermark()
             end
         end)
     end
-    local name = tostring(text or "Hollowoodz v2")
-    wm.Title.Text = name
-    self:_layoutWatermark()
+    wm.Name = tostring(text or "Hollowoodz v2")
+    self:_paintWatermark()
     self:_refreshWatermark()
+end
+
+-- Single rich-text label: uniform spacing, no fixed-width segments or gaps.
+function Library:_paintWatermark()
+    local wm = self._watermark
+    if not wm then return end
+    wm.Label.Text = string.format("%s   %d fps   %d ms   %s",
+        tostring(wm.Name), wm.Fps, wm.Ping, tostring(wm.Time))
+    self:_layoutWatermark()
 end
 
 function Library:_layoutWatermark()
     local wm = self._watermark
-    if not wm then return end
-    local pad, gap, h = 10, 8, 24
-    local x = pad
-    local function textWidth(lbl)
-        local txt = tostring(lbl.Text or "")
-        local w = 0
-        local okSvc, svc = pcall(function() return game:GetService("TextService") end)
-        if okSvc and svc then
-            local okM, m = pcall(function()
-                return svc:GetTextSize(txt, lbl.TextSize, lbl.Font, Vector2.new(1200, 40))
-            end)
-            if okM then w = m.X end
-        end
-        if w <= 0 then w = #txt * lbl.TextSize * 0.56 end
-        return math.ceil(w) + 2
+    if not wm or not wm.Label then return end
+    local w = 0
+    local okSvc, svc = pcall(function() return game:GetService("TextService") end)
+    if okSvc and svc then
+        local okM, m = pcall(function()
+            return svc:GetTextSize(wm.Label.Text, wm.Label.TextSize, wm.Label.Font,
+                Vector2.new(1200, 40))
+        end)
+        if okM then w = m.X end
     end
-    local function placeLabel(lbl)
-        local w = textWidth(lbl)
-        lbl.Size = UDim2.fromOffset(w, 18)
-        lbl.Position = UDim2.fromOffset(x, 3)
-        x = x + w + gap
-    end
-    local function placeDivider(div)
-        div.Position = UDim2.fromOffset(x, 7)
-        div.Size = UDim2.fromOffset(1, 10)
-        x = x + 1 + gap
-    end
-    local divs = wm.Dividers
-    placeLabel(wm.Title)
-    placeDivider(divs[1])
-    placeLabel(wm.Fps)
-    placeDivider(divs[2])
-    placeLabel(wm.Ping)
-    placeDivider(divs[3])
-    placeLabel(wm.Time)
-    local total = x - gap + pad
-    wm.Bar.Size = UDim2.fromOffset(
-        math.min(total, math.max(160, viewport().X - 24)), h)
+    if w <= 0 then w = #tostring(wm.Label.Text) * wm.Label.TextSize * 0.55 end
+    wm.Bar.Size = UDim2.fromOffset(math.ceil(w) + 24, 24)
 end
 
 function Library:_refreshWatermark()
