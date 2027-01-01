@@ -1869,29 +1869,28 @@ function Group:AddDropdown(idx, opts)
         end)
     end
 
-    -- Popup is parented to this dropdown's own row, positioned directly
-    -- beneath the trigger — no AbsolutePosition math, never opens upward.
+    -- Popup lives on the top overlay ScreenGui (DisplayOrder 500) so it always
+    -- renders above every menu control regardless of ZIndexBehavior, and is
+    -- anchored to the trigger row's bottom edge every frame.
     local popupShadow = new("Frame", {
         Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
-        Position = UDim2.fromOffset(0, 43),
         BackgroundColor3 = Theme.Shadow,
         BackgroundTransparency = 0.88,
         BorderSizePixel = 0,
         Visible = false,
-        ZIndex = 99,
-        Parent = r,
+        ZIndex = 49,
+        Parent = overlay(),
     })
     corner(popupShadow, 1)
 
     local popup = new("Frame", {
         Size = UDim2.fromOffset(DROP_MIN_WIDTH, 0),
-        Position = UDim2.fromOffset(0, 42),
         BorderSizePixel = 0,
         Visible = false,
         ClipsDescendants = true,
         BackgroundTransparency = 0,
-        ZIndex = 100,
-        Parent = r,
+        ZIndex = 50,
+        Parent = overlay(),
     })
     themed(popup, "BackgroundColor3", "Card")
     corner(popup, 1)
@@ -1907,7 +1906,7 @@ function Group:AddDropdown(idx, opts)
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Text = tostring(opts.Text or tostring(idx)),
-        ZIndex = 102,
+        ZIndex = 52,
         Parent = popup,
     })
     themed(headerLbl, "TextColor3", "Text")
@@ -1916,7 +1915,7 @@ function Group:AddDropdown(idx, opts)
         Position = UDim2.fromOffset(6, 24),
         BackgroundTransparency = 0.72,
         BorderSizePixel = 0,
-        ZIndex = 102,
+        ZIndex = 52,
         Parent = popup,
     })
     themed(headerRule, "BackgroundColor3", "Border")
@@ -1925,7 +1924,7 @@ function Group:AddDropdown(idx, opts)
         Position = UDim2.fromOffset(1, 0),
         BackgroundTransparency = 0.82,
         BorderSizePixel = 0,
-        ZIndex = 102,
+        ZIndex = 52,
         Parent = popup,
     })
     themed(popEdge, "BackgroundColor3", "Accent")
@@ -1940,7 +1939,7 @@ function Group:AddDropdown(idx, opts)
         Font = Library.Font,
         TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 102,
+        ZIndex = 52,
         Parent = popup,
     })
     themed(search, "BackgroundColor3", "Field")
@@ -1963,7 +1962,7 @@ function Group:AddDropdown(idx, opts)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 3,
         ScrollBarImageTransparency = 0.25,
-        ZIndex = 101,
+        ZIndex = 51,
         Parent = popup,
     })
     themed(scroll, "ScrollBarImageColor3", "Accent")
@@ -1977,7 +1976,7 @@ function Group:AddDropdown(idx, opts)
         Font = Library.Font,
         TextSize = 12,
         Text = "No results",
-        ZIndex = 102,
+        ZIndex = 52,
         Visible = false,
         Parent = popup,
     })
@@ -2025,7 +2024,7 @@ function Group:AddDropdown(idx, opts)
             Text = "",
             AutoButtonColor = false,
             LayoutOrder = order,
-            ZIndex = 102,
+            ZIndex = 52,
             Parent = scroll,
         })
         themed(row, "BackgroundColor3", "CardHover")
@@ -2041,7 +2040,7 @@ function Group:AddDropdown(idx, opts)
             TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
-            ZIndex = 103,
+            ZIndex = 53,
             Parent = row,
         })
         themed(lbl, "TextColor3", "Text")
@@ -2058,7 +2057,7 @@ function Group:AddDropdown(idx, opts)
                 Size = UDim2.fromOffset(14, 14),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ZIndex = 103,
+                ZIndex = 53,
                 Parent = row,
             })
             corner(cbox, 4)
@@ -2067,7 +2066,7 @@ function Group:AddDropdown(idx, opts)
                 Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ZIndex = 104,
+                ZIndex = 54,
                 Parent = cbox,
             })
             corner(rw.checkFill, 4)
@@ -2144,11 +2143,14 @@ function Group:AddDropdown(idx, opts)
         return width, total
     end
 
-    -- Parented to `r`: y=42 is directly beneath the 42px row holding the
-    -- trigger. There is no AbsolutePosition math and no way to open upward.
+    -- Forced downward anchor: popup top is always the trigger row's bottom.
     local function placePopup(width, total)
-        popup.Position = UDim2.fromOffset(0, 42)
-        popupShadow.Position = UDim2.fromOffset(0, 43)
+        local rp = r.AbsolutePosition
+        local vp = viewport()
+        local x = math.clamp(rp.X, 8, math.max(8, vp.X - width - 8))
+        local y = rp.Y + 42
+        popup.Position = UDim2.fromOffset(x, y)
+        popupShadow.Position = UDim2.fromOffset(x, y + 2)
     end
 
     local isOpen = false
@@ -2159,33 +2161,39 @@ function Group:AddDropdown(idx, opts)
         popupShadow.Size = UDim2.new(1, 0, 0, total)
     end
 
-    -- Temporarily disable clipping on ancestor containers so the popup can
-    -- render below the card without being cut off by the scrolling column.
-    local clipSaved = nil
-    local function setAncestorClipping(off)
-        if off then
-            if clipSaved then return end
-            clipSaved = {}
-            local cur = r.Parent
-            while cur and not cur:IsA("ScreenGui") do
-                if cur:IsA("GuiObject") and cur.ClipsDescendants then
-                    table.insert(clipSaved, cur)
-                    cur.ClipsDescendants = false
+    local followConn = nil
+    local function stopFollow()
+        if followConn then
+            followConn:Disconnect()
+            for i, c in ipairs(Library._connections) do
+                if c == followConn then
+                    table.remove(Library._connections, i)
+                    break
                 end
-                cur = cur.Parent
             end
-        else
-            for _, obj in ipairs(clipSaved or {}) do
-                if obj.Parent then obj.ClipsDescendants = true end
-            end
-            clipSaved = nil
+            followConn = nil
         end
+    end
+    -- Keeps the popup locked below the trigger as the window moves or scrolls.
+    local function startFollow()
+        stopFollow()
+        followConn = RunService.RenderStepped:Connect(function()
+            if not isOpen or Library.Unloaded then return end
+            if not box.Parent or not box.Visible then
+                closeList()
+                return
+            end
+            local w2, t2 = measure()
+            placePopup(w2, t2)
+            applySize(w2, t2)
+        end)
+        table.insert(Library._connections, followConn)
     end
 
     closeList = function()
         if not isOpen then return end
         isOpen = false
-        setAncestorClipping(false)
+        stopFollow()
         popup.Visible = false
         popupShadow.Visible = false
         arrow.Rotation = 0
@@ -2216,11 +2224,12 @@ function Group:AddDropdown(idx, opts)
         tween(boxStroke, { Transparency = 0.12 }, Anim.Quick)
 
         Library._popup = { frame = popup, anchor = box, close = closeList }
-        setAncestorClipping(true)
+        startFollow()
         pcall(function()
             task.defer(function()
                 if isOpen and popup.Parent then
                     local w2, t2 = measure()
+                    placePopup(w2, t2)
                     applySize(w2, t2)
                 end
             end)
@@ -3901,7 +3910,8 @@ function Library:SetWatermark(text)
             Size = UDim2.fromOffset(0, 24),
             AutomaticSize = Enum.AutomaticSize.X,
             Font = Library.FontBold,
-            TextSize = 16,
+            RichText = true,
+            TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "",
             Parent = bar,
@@ -3946,8 +3956,11 @@ end
 function Library:_paintWatermark()
     local wm = self._watermark
     if not wm then return end
-    wm.Label.Text = string.format("%s   %d fps   %d ms   %s",
-        tostring(wm.Name), wm.Fps, wm.Ping, tostring(wm.Time))
+    local ac = Theme.AccentGlow or Theme.Accent or Color3.fromRGB(208, 178, 255)
+    local hex = string.format("#%02X%02X%02X",
+        math.floor(ac.R * 255 + 0.5), math.floor(ac.G * 255 + 0.5), math.floor(ac.B * 255 + 0.5))
+    wm.Label.Text = string.format('%s   <font color="%s">%d fps</font>   %d ms   %s',
+        tostring(wm.Name), hex, wm.Fps, wm.Ping, tostring(wm.Time))
     self:_layoutWatermark()
 end
 
@@ -3958,12 +3971,12 @@ function Library:_layoutWatermark()
     local okSvc, svc = pcall(function() return game:GetService("TextService") end)
     if okSvc and svc then
         local okM, m = pcall(function()
-            return svc:GetTextSize(wm.Label.Text, wm.Label.TextSize, wm.Label.Font,
+            return svc:GetTextSize(string.gsub(wm.Label.Text, "<[^>]+>", ""), wm.Label.TextSize, wm.Label.Font,
                 Vector2.new(1200, 40))
         end)
         if okM then w = m.X end
     end
-    if w <= 0 then w = #tostring(wm.Label.Text) * wm.Label.TextSize * 0.55 end
+    if w <= 0 then w = #string.gsub(tostring(wm.Label.Text), "<[^>]+>", "") * wm.Label.TextSize * 0.55 end
     wm.Bar.Size = UDim2.fromOffset(math.ceil(w) + 32, 34)
 end
 
