@@ -7315,6 +7315,49 @@ do
     reg(joinJobBtn, "TextColor3", "Text")
 end
 
+-- Per-frame enforcement: guarantees Players/Servers panels, headers, borders,
+-- inputs and rows always match the live UI theme even if a preset is switched
+-- through a path that bypasses _applyTheme. Only writes when colour differs.
+do
+    local targets = {
+        { plWin, "BackgroundColor3", "Background" },
+        { srvWin, "BackgroundColor3", "Background" },
+        { plHead, "BackgroundColor3", "Card" },
+        { srvHead, "BackgroundColor3", "Card" },
+        { plScroll, "ScrollBarImageColor3", "Accent" },
+        { srvScroll, "ScrollBarImageColor3", "Accent" },
+        { plSearch, "BackgroundColor3", "Field" },
+        { jobInput, "BackgroundColor3", "Field" },
+    }
+    for _, parent in ipairs({ plWin, srvWin }) do
+        for _, c in ipairs(parent:GetChildren()) do
+            if c:IsA("UIStroke") then
+                table.insert(targets, { c, "Color", "Border" })
+            end
+        end
+    end
+    connect(RunService.RenderStepped, function()
+        if not gui.Parent then return end
+        for _, t in ipairs(targets) do
+            local c = Library.Theme[t[3]]
+            local obj = t[1]
+            if c and obj.Parent and obj[t[2]] ~= c then
+                obj[t[2]] = c
+            end
+        end
+        local rowColor = Library.Theme.CardHover
+        if rowColor then
+            for _, sc in ipairs({ plScroll, srvScroll }) do
+                for _, row in ipairs(sc:GetChildren()) do
+                    if row:IsA("GuiObject") and row.BackgroundColor3 ~= rowColor then
+                        row.BackgroundColor3 = rowColor
+                    end
+                end
+            end
+        end
+    end)
+end
+
 -- Link the remaining classic widget palette to the UI theme (rows, borders,
 -- accents and text) so preset changes recolor everything automatically.
 do
