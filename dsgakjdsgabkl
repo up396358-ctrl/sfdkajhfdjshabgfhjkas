@@ -1,3 +1,68 @@
+--[[
+    Hollowoodz UI Library v13 — FINAL
+    ======================================================================
+    Clean, engineered workspace UI with a Linoria-compatible API.
+
+    v13 — UI editor + auto-configs
+        * Fixed left navigation sidebar with active accent bar.
+        * Header bar with page title, breadcrumb, and crisp window controls.
+        * Customize tab: staged UI editor with a LIVE PREVIEW that repaints
+          on every change, but does not touch the real menu until
+          "USE CUSTOMIZED UI" is pressed. Edit theme colours, window size,
+          sidebar width, corner radius, borders, spacing, text size,
+          nav style, toggle shape, visibility toggles and more.
+        * Settings tab: Configs + Auto config (auto load on start, debounced
+          auto save). Applied Customize looks save with configs too.
+        * Quick Bind: press any key, click any control, no setup needed.
+        * 10 complete theme presets, accessible from Customize.
+        * Two-column content canvas with flat, compact group cards.
+        * Sharp geometry, hairline borders, restrained graphite + violet.
+        * No bounce, springs, ripples, shadows, particles or decorative
+          motion: short colour fades only.
+        * Original control implementations and public library methods retained.
+
+    Layout
+        Left sidebar with brand block, vertical navigation, and status footer.
+        Top bar with active page title and breadcrumb.
+        Two scrolling columns per tab, filled with collapsible cards.
+        Static subtle sky tint inside the window.
+
+    Controls
+        Label, Divider, Button (optionally risky), Toggle, Slider,
+        Dropdown (single or multi, searchable), Input (text or numeric),
+        ColorPicker (SV square + hue strip), KeyPicker (Toggle / Hold / Always).
+        Any control can depend on a toggle with Depends = { toggle, value }.
+
+    Extras
+        Notifications with progress bars, a keybind list panel, a watermark
+        with FPS, config save / load / delete, and theme presets.
+
+    Everything is drawn with frames, so no glyphs or asset IDs are needed.
+
+    Quick start
+        local Library = loadstring(game:HttpGet("YOUR_URL"))()
+        local Window = Library:CreateWindow({
+            Title = "Hollowoodz", Status = "ready", Width = 900, Height = 610,
+        })
+        local Rage = Window:AddTab("Rage", "crosshair", "Aim assistance")
+        local Aim  = Rage:AddLeftGroupbox("Aimbot", "crosshair")
+
+        local Enabled = Aim:AddToggle("Enabled", { Text = "Enabled", Default = true })
+        Aim:AddSlider("FOV", { Text = "FOV", Min = 0, Max = 360, Default = 120, Suffix = "°" })
+        Aim:AddDropdown("Mode", { Text = "Mode", Values = { "Single", "Multishot" }, Default = 2 })
+        Aim:AddKeyPicker("AimKey", { Text = "Aim key", Default = "E", Mode = "Hold",
+            Callback = function(held) print("aim", held) end })
+        Aim:AddToggle("Silent", { Text = "Silent aim", Depends = { Enabled, true } })
+
+        Library:BuildConfigSection(Window:AddTab("Settings", "sliders", "Save and load"))
+        Library:ShowKeybindList(true)
+        Library:SetWatermark("Hollowoodz  |  {fps} fps")
+        Library:Notify("Loaded", 3, "success")
+]]
+
+--------------------------------------------------------------------
+-- 1. Services and environment
+--------------------------------------------------------------------
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -563,6 +628,17 @@ function Util.tween(obj, props, info)
     return t
 end
 local tween = Util.tween
+
+-- Cancels any in-flight tween on the same object before starting a new one,
+-- so rapid show/hide, tab-switch or collapse clicks never fight each other.
+local activeTweens = setmetatable({}, { __mode = "k" })
+local function smoothTween(obj, props, dur)
+    local prev = activeTweens[obj]
+    if prev then pcall(function() prev:Cancel() end) end
+    local t = tween(obj, props, dur or 0.22)
+    activeTweens[obj] = t
+    return t
+end
 
 -- Sets a property to a theme color and remembers the key for live recoloring
 function Util.themed(obj, prop, key)
@@ -1370,20 +1446,35 @@ local function makeGroup(col, title, iconName, tab)
     })
 
     local open = true
-    local cardBaseTrans = card.BackgroundTransparency
+    local animGen = 0
+    local cardScale = new("UIScale", { Scale = 1, Parent = card })
     header.MouseButton1Click:Connect(function()
         open = not open
-        divider.Visible = open
-        body.Visible = open
-        if Library.Animate then
-            tween(chevron, { Rotation = open and 0 or -90 }, 0.18)
-            tween(card, { BackgroundTransparency = open and cardBaseTrans or 0.22 }, 0.18)
-            if open then
-                body.Position = UDim2.fromOffset(0, 6)
-                tween(body, { Position = UDim2.fromOffset(0, 0) }, 0.2)
-            end
-        else
+        animGen = animGen + 1
+        local gen = animGen
+        if not Library.Animate then
+            divider.Visible = open
+            body.Visible = open
             chevron.Rotation = open and 0 or -90
+            return
+        end
+        smoothTween(chevron, { Rotation = open and 0 or -90 }, 0.22)
+        smoothTween(cardScale, { Scale = open and 1 or 0.985 }, 0.22)
+        if open then
+            divider.Visible = true
+            body.Visible = true
+            body.Position = UDim2.fromOffset(0, 8)
+            local tb = smoothTween(body, { Position = UDim2.fromOffset(0, 0) }, 0.24)
+            tb.Completed:Connect(function()
+                if gen == animGen and open and divider.Parent then divider.Visible = true end
+            end)
+        else
+            divider.Visible = false
+            body.Position = UDim2.fromOffset(0, 0)
+            local tb = smoothTween(body, { Position = UDim2.fromOffset(0, -6) }, 0.18)
+            tb.Completed:Connect(function()
+                if gen == animGen and not open and body.Parent then body.Visible = false end
+            end)
         end
     end)
     header.MouseEnter:Connect(function()
@@ -1406,22 +1497,23 @@ end
 -- 10. Groupbox controls
 --------------------------------------------------------------------
 function Group:SetVisible(v)
+    local card = self.Card
     if Library.Animate then
-        local sc = self.Card:FindFirstChildOfClass("UIScale")
-            or new("UIScale", { Parent = self.Card })
+        local sc = card:FindFirstChildOfClass("UIScale")
+            or new("UIScale", { Parent = card })
+        self._animGen = (self._animGen or 0) + 1
+        local gen = self._animGen
         if v then
-            self.Card.Visible = true
-            tween(sc, { Scale = 1 }, 0.18)
+            card.Visible = true
+            smoothTween(sc, { Scale = 1 }, 0.22)
         else
-            tween(sc, { Scale = 0.96 }, 0.15)
-            pcall(function()
-                task.delay(0.16, function()
-                    if self.Card and self.Card.Parent then self.Card.Visible = false end
-                end)
+            local t = smoothTween(sc, { Scale = 0.97 }, 0.18)
+            t.Completed:Connect(function()
+                if gen == self._animGen and card.Parent then card.Visible = false end
             end)
         end
     else
-        self.Card.Visible = v and true or false
+        card.Visible = v and true or false
     end
 end
 
@@ -2042,13 +2134,15 @@ function Group:AddDropdown(idx, opts)
         return topH + bodyH + 2
     end
 
+    local ddAnimGen = 0
     closeList = function()
         if not isOpen then return end
         isOpen = false
+        ddAnimGen = ddAnimGen + 1
         listHolder.Visible = false
         if Library.Animate then
-            tween(r, { Size = UDim2.new(1, 0, 0, 42) }, 0.16)
-            tween(arrow, { Rotation = 0 }, 0.16)
+            smoothTween(r, { Size = UDim2.new(1, 0, 0, 42) }, 0.2)
+            smoothTween(arrow, { Rotation = 0 }, 0.2)
         else
             r.Size = UDim2.new(1, 0, 0, 42)
             arrow.Rotation = 0
@@ -2071,8 +2165,9 @@ function Group:AddDropdown(idx, opts)
         listHolder.Size = UDim2.new(1, 0, 0, h)
         listHolder.Visible = true
         if Library.Animate then
-            tween(r, { Size = UDim2.new(1, 0, 0, 44 + h) }, 0.18)
-            tween(arrow, { Rotation = 180 }, 0.18)
+            ddAnimGen = ddAnimGen + 1
+            smoothTween(r, { Size = UDim2.new(1, 0, 0, 44 + h) }, 0.22)
+            smoothTween(arrow, { Rotation = 180 }, 0.22)
         else
             r.Size = UDim2.new(1, 0, 0, 44 + h)
             arrow.Rotation = 180
@@ -2102,7 +2197,11 @@ function Group:AddDropdown(idx, opts)
         rebuildRows()
         local h = measure()
         listHolder.Size = UDim2.new(1, 0, 0, h)
-        r.Size = UDim2.new(1, 0, 0, 44 + h)
+        if Library.Animate then
+            smoothTween(r, { Size = UDim2.new(1, 0, 0, 44 + h) }, 0.18)
+        else
+            r.Size = UDim2.new(1, 0, 0, 44 + h)
+        end
     end)
 
     obj._visual = function()
@@ -3088,6 +3187,7 @@ function Library:CreateWindow(config)
     makeDraggable(topBar, outer, function() return window.Locked end)
     local winScale = new("UIScale", { Scale = 1, Parent = outer })
     window._winScale = winScale
+    local winAnimGen = 0
 
     function window:SetVisible(v)
         v = v and true or false
@@ -3103,17 +3203,19 @@ function Library:CreateWindow(config)
         end
         Library:_closePopup()
         if Library.Animate then
+            winAnimGen = winAnimGen + 1
+            local gen = winAnimGen
             if v then
                 outer.Visible = true
-                tween(winScale, { Scale = 1 }, 0.22)
-                tween(outer, { BackgroundTransparency = 0 }, 0.2)
+                smoothTween(winScale, { Scale = 1 }, 0.24)
+                smoothTween(outer, { BackgroundTransparency = 0 }, 0.22)
             else
-                tween(winScale, { Scale = 0.94 }, 0.16)
-                tween(outer, { BackgroundTransparency = 0.35 }, 0.16)
-                pcall(function()
-                    task.delay(0.17, function()
-                        if not self.Visible and outer.Parent then outer.Visible = false end
-                    end)
+                smoothTween(winScale, { Scale = 0.96 }, 0.18)
+                local t = smoothTween(outer, { BackgroundTransparency = 0.3 }, 0.18)
+                t.Completed:Connect(function()
+                    if gen == winAnimGen and not self.Visible and outer.Parent then
+                        outer.Visible = false
+                    end
                 end)
             end
         else
@@ -3246,10 +3348,10 @@ function Library:CreateWindow(config)
             t._setActive(t == target)
         end
         if Library.Animate and prev and prev ~= target and target._page then
-            target._page.Position = UDim2.fromOffset(0, 8)
-            tween(target._page, { Position = UDim2.fromOffset(0, 0) }, 0.22)
+            target._page.Position = UDim2.fromOffset(0, 10)
+            smoothTween(target._page, { Position = UDim2.fromOffset(0, 0) }, 0.26)
             if target._navBar then
-                tween(target._navBar, { Size = UDim2.fromOffset(3, 20) }, Anim.Spring)
+                smoothTween(target._navBar, { Size = UDim2.fromOffset(3, 20) }, 0.26)
             end
         end
         return true
