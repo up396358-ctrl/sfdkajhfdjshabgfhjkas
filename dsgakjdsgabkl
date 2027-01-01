@@ -7556,6 +7556,14 @@ function Library:GetESPPreview()
                 self.Parts = parts or {}
             end
         end
+        -- Record each part's resting CFrame so we can rotate the character
+        -- in place around its vertical axis without moving the camera.
+        self.SpinParts = {}
+        for _, part in ipairs(self.Parts or {}) do
+            pcall(function()
+                table.insert(self.SpinParts, { Part = part, Base = part.CFrame })
+            end)
+        end
         nameLbl.Text = LocalPlayer and LocalPlayer.Name or "Player"
         self:Draw()
     end
@@ -7569,14 +7577,19 @@ function Library:GetESPPreview()
         end
     end
 
-    -- Slow continuous orbit so the character gently spins around.
+    -- Slow in-place rotation of the character; the camera stays fixed.
     local spin = 0
     connect(RunService.RenderStepped, function(dt)
         if not preview.Enabled or not cam then return end
-        spin = spin + dt * 0.35
-        pcall(function()
-            cam.CFrame = CFrame.new(math.sin(spin) * 9.2, 2.85, math.cos(spin) * 9.2)
-        end)
+        spin = (spin + dt * 0.45) % (math.pi * 2)
+        local rot = CFrame.Angles(0, spin, 0)
+        for _, rec in ipairs(preview.SpinParts or {}) do
+            pcall(function()
+                if rec.Part and rec.Part.Parent then
+                    rec.Part.CFrame = rot * rec.Base
+                end
+            end)
+        end
     end)
 
     preview:RefreshCharacter()
