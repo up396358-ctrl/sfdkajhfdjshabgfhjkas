@@ -7318,11 +7318,12 @@ end
 --------------------------------------------------------------------
 --------------------------------------------------------------------
 --------------------------------------------------------------------
+--------------------------------------------------------------------
 -- 20c. ESP Preview Widget — hidden until an ESP toggle is ON
--- Shows the local player's real character in a larger ViewportFrame with
--- a built-in ESP overlay that draws automatically (no wiring required).
--- Custom ESP systems: name a function DrawESP / ESP.Draw in getgenv(), or
--- call Library:RegisterESPSystem(fn) once.
+-- Shows the local player's real character facing forward, slowly spinning,
+-- with an empty 2D overlay for your own ESP system to draw into.
+-- Auto-hooks global DrawESP / RenderESP / ESPPreviewDraw / ESP.Draw, or call
+-- Library:RegisterESPSystem(fn) once.
 --------------------------------------------------------------------
 local function espMakeDummy(parent, player)
     local okM, model = pcall(function() return Instance.new("Model") end)
@@ -7360,7 +7361,7 @@ local function espMakeDummy(parent, player)
             local inst = Instance.new("Part")
             inst.Name = s[1]
             inst.Size = s[2]
-            inst.Position = s[3]
+            inst.CFrame = CFrame.new(s[3].X, s[3].Y, s[3].Z) * CFrame.Angles(0, math.pi, 0)
             inst.Color = s[4]
             inst.Material = Enum.Material.SmoothPlastic
             inst.Anchored = true
@@ -7379,8 +7380,8 @@ function Library:GetESPPreview()
     local g = screenGui("HollowoodzESPPreview", 190)
     local holder = new("Frame", {
         Name = "ESPPreviewWidget",
-        Size = UDim2.fromOffset(190, 330),
-        Position = UDim2.fromOffset(math.max(8, vp.X - 198), 56),
+        Size = UDim2.fromOffset(210, 360),
+        Position = UDim2.fromOffset(math.max(8, vp.X - 218), 56),
         BackgroundTransparency = 0.02,
         BorderSizePixel = 0,
         Active = true,
@@ -7442,8 +7443,8 @@ function Library:GetESPPreview()
     nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
     local port = new("ViewportFrame", {
-        Size = UDim2.fromOffset(130, 224),
-        Position = UDim2.new(0.5, -65, 0, 56),
+        Size = UDim2.fromOffset(150, 252),
+        Position = UDim2.new(0.5, -75, 0, 56),
         BackgroundTransparency = 0.15,
         BorderSizePixel = 0,
         Parent = holder,
@@ -7456,11 +7457,12 @@ function Library:GetESPPreview()
     local cam
     pcall(function()
         cam = Instance.new("Camera")
-        cam.CFrame = CFrame.new(0, 2.85, 8.4)
+        cam.CFrame = CFrame.new(0, 2.85, 9.2)
         cam.FieldOfView = 45
         port.CurrentCamera = cam
     end)
 
+    -- Empty 2D overlay: your own ESP drawings go here.
     local overlay = new("Frame", {
         Name = "ESPDrawOverlay",
         Size = UDim2.fromScale(1, 1),
@@ -7469,103 +7471,22 @@ function Library:GetESPPreview()
         ZIndex = 2,
         Parent = port,
     })
-    local espLayer = new("Frame", {
-        Name = "BuiltInESP",
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = 3,
-        Parent = overlay,
-    })
-    local defaultBox = new("Frame", {
-        Name = "DefaultESPBox",
-        Size = UDim2.new(0.58, 0, 0.80, 0),
-        Position = UDim2.new(0.21, 0, 0.10, 0),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = 3,
-        Parent = espLayer,
-    })
-    local boxStroke = stroke(defaultBox, "Accent", 1, 0.08)
-
-    -- Corner brackets for the built-in ESP look
-    local cornerLen = 12
-    local bracketPositions = {
-        UDim2.new(0.21, 0, 0.10, 0), UDim2.new(0.79, -cornerLen, 0.10, 0),
-        UDim2.new(0.21, 0, 0.90, -2), UDim2.new(0.79, -cornerLen, 0.90, -2),
-    }
-    for i, pos in ipairs(bracketPositions) do
-        local b = new("Frame", {
-            Size = UDim2.fromOffset(cornerLen, 2),
-            Position = pos,
-            BackgroundTransparency = 0.05,
-            BorderSizePixel = 0,
-            ZIndex = 4,
-            Parent = espLayer,
-        })
-        themed(b, "BackgroundColor3", "AccentGlow")
-    end
-    -- Simple skeleton overlay aligned with the avatar
-    local bones = {
-        { 0.50, 0.20, 0.50, 0.36 }, -- neck -> torso
-        { 0.34, 0.38, 0.66, 0.38 }, -- shoulders
-        { 0.34, 0.38, 0.30, 0.58 }, -- left arm
-        { 0.66, 0.38, 0.70, 0.58 }, -- right arm
-        { 0.44, 0.56, 0.40, 0.86 }, -- left leg
-        { 0.56, 0.56, 0.60, 0.86 }, -- right leg
-    }
-    for _, b in ipairs(bones) do
-        local x1, y1, x2, y2 = b[1], b[2], b[3], b[4]
-        local len = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
-        local ang = math.deg(math.atan(y2 - y1, x2 - x1))
-        local line = new("Frame", {
-            AnchorPoint = Vector2.new(0, 0.5),
-            Size = UDim2.new(len, 0, 0, 1),
-            Position = UDim2.new(x1, 0, y1, 0),
-            Rotation = ang,
-            BackgroundTransparency = 0.35,
-            BorderSizePixel = 0,
-            ZIndex = 4,
-            Parent = espLayer,
-        })
-        themed(line, "BackgroundColor3", "Accent")
-    end
-    -- Health bar above the box
-    local hpBg = new("Frame", {
-        Size = UDim2.new(0.58, 0, 0, 3),
-        Position = UDim2.new(0.21, 0, 0.06, 0),
-        BackgroundTransparency = 0.3,
-        BorderSizePixel = 0,
-        ZIndex = 4,
-        Parent = espLayer,
-    })
-    themed(hpBg, "BackgroundColor3", "Field")
-    local hpFill = new("Frame", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 0.05,
-        BorderSizePixel = 0,
-        ZIndex = 5,
-        Parent = hpBg,
-    })
-    themed(hpFill, "BackgroundColor3", "Success")
 
     local distLbl = textLabel(holder, "420M", "TextDim",
-        UDim2.new(1, -12, 0, 16), UDim2.fromOffset(6, 288), 11, Library.FontMedium)
+        UDim2.new(1, -12, 0, 16), UDim2.fromOffset(6, 316), 11, Library.FontMedium)
     distLbl.TextXAlignment = Enum.TextXAlignment.Center
     local clockLbl = textLabel(holder, "Clock 17", "TextMuted",
-        UDim2.new(1, -12, 0, 12), UDim2.fromOffset(6, 306), 9, Library.FontMedium)
+        UDim2.new(1, -12, 0, 12), UDim2.fromOffset(6, 334), 9, Library.FontMedium)
     clockLbl.TextXAlignment = Enum.TextXAlignment.Center
 
     local preview = {
         Gui = g, Holder = holder, Viewport = port, Overlay = overlay,
-        BuiltInESP = espLayer, Camera = cam, Model = nil, Parts = {},
+        Camera = cam, Model = nil, Parts = {},
         NameLabel = nameLbl, DistanceLabel = distLbl, ClockLabel = clockLbl,
-        DefaultBox = defaultBox, DefaultBoxStroke = boxStroke, HealthFill = hpFill,
         DrawCallbacks = {}, Enabled = false, Toggle = nil,
     }
     self._espPreview = preview
 
-    -- Automatically picks up common global ESP renderers without wiring.
     local function autoHookDraw(p)
         if type(getgenv) ~= "function" then return end
         local okG, genv = pcall(getgenv)
@@ -7605,7 +7526,9 @@ function Library:GetESPPreview()
                         if d:IsA("BasePart") then
                             if baseCF then
                                 pcall(function()
-                                    d.CFrame = baseCF:Inverse() * d.CFrame
+                                    -- Flip 180 deg so the character faces the camera
+                                    d.CFrame = (baseCF:Inverse() * d.CFrame)
+                                        * CFrame.Angles(0, math.pi, 0)
                                         + Vector3.new(0, extY / 2, 0)
                                 end)
                             end
@@ -7637,17 +7560,24 @@ function Library:GetESPPreview()
         self:Draw()
     end
 
-    function preview:SetBuiltInESP(show)
-        espLayer.Visible = show and true or false
-    end
-
     function preview:Draw()
+        if not self.Enabled then return end
         self.Overlay.Visible = true
         autoHookDraw(self)
         for _, fn in ipairs(self.DrawCallbacks) do
             pcall(fn, self)
         end
     end
+
+    -- Slow continuous orbit so the character gently spins around.
+    local spin = 0
+    connect(RunService.RenderStepped, function(dt)
+        if not preview.Enabled or not cam then return end
+        spin = spin + dt * 0.35
+        pcall(function()
+            cam.CFrame = CFrame.new(math.sin(spin) * 9.2, 2.85, math.cos(spin) * 9.2)
+        end)
+    end)
 
     preview:RefreshCharacter()
     pcall(function()
@@ -7670,7 +7600,6 @@ function Library:SetESPPreviewEnabled(on)
     return p.Enabled
 end
 
--- Connects the preview to any Toggle object (from AddToggle).
 function Library:BindESPToggle(toggle)
     local p = self:GetESPPreview()
     if p.BoundToggle == toggle then
@@ -7687,9 +7616,6 @@ function Library:BindESPToggle(toggle)
     return true
 end
 
--- Register your own ESP drawing function: fn(preview)
--- preview.Overlay  -> 2D GuiObject parent (boxes, lines, labels...)
--- preview.Viewport -> 3D ViewportFrame (Parts, Highlights...)
 function Library:RegisterESPSystem(fn)
     local p = self:GetESPPreview()
     if type(fn) == "function" then
@@ -7706,7 +7632,6 @@ function Library:SetESPPreviewInfo(playerName, distance, clock)
     if clock ~= nil then p.ClockLabel.Text = tostring(clock) end
 end
 
--- Automatically binds to the first toggle whose name/id/title mentions ESP.
 function Library:_autoBindESPPreview()
     local best = nil
     for _, t in pairs(self.Toggles or {}) do
